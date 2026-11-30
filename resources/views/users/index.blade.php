@@ -1,85 +1,89 @@
 <x-app-layout>
-    <x-slot name="header">Manajemen User</x-slot>
+    <x-slot name="header">Manajemen Pengguna</x-slot>
 
     @if(session('success'))
-        <div style="margin-bottom:14px; padding:10px 14px; border-radius:8px; background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.2); color:#34d399; font-size:0.8125rem;">
+        <div class="px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl shadow-xs">
             {{ session('success') }}
         </div>
     @endif
     @if(session('error'))
-        <div style="margin-bottom:14px; padding:10px 14px; border-radius:8px; background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.2); color:#f87171; font-size:0.8125rem;">
+        <div class="px-4 py-3 text-sm text-red-800 dark:text-red-300 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl shadow-xs">
             {{ session('error') }}
         </div>
     @endif
 
-    {{-- Toolbar --}}
-    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-        <a href="{{ route('users.create') }}" wire:navigate style="display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border-radius:6px; background:rgba(234,179,8,0.1); border:1px solid rgba(234,179,8,0.2); color:#facc15; font-size:0.8125rem; font-weight:600; text-decoration:none;">
-            <svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-            Tambah User
-        </a>
-    </div>
+    <div class="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+            <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Daftar Pengguna</h2>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Kelola akun pengguna dan peran hak akses mereka.</p>
+            </div>
+            <a href="{{ route('users.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#001F5B] hover:bg-[#001744] dark:bg-[#FFC000] dark:text-[#001F5B] dark:hover:bg-[#e6ac00] rounded-lg transition-colors">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                <span>Tambah Pengguna</span>
+            </a>
+        </div>
 
-    {{-- Table --}}
-    <div style="border-radius:10px; background:#111827; border:1px solid rgba(255,255,255,0.07); overflow:hidden;">
-        <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; min-width:560px;">
-                <thead>
-                    <tr style="border-bottom:1px solid rgba(255,255,255,0.07);">
-                        <th style="padding:10px 14px; text-align:left; font-size:0.6875rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:#475569; white-space:nowrap;">#</th>
-                        <th style="padding:10px 14px; text-align:left; font-size:0.6875rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:#475569; white-space:nowrap;">Pengguna</th>
-                        <th style="padding:10px 14px; text-align:left; font-size:0.6875rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:#475569; white-space:nowrap;">Username</th>
-                        <th style="padding:10px 14px; text-align:left; font-size:0.6875rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:#475569; white-space:nowrap;">Role</th>
-                        <th style="padding:10px 14px; text-align:center; font-size:0.6875rem; font-weight:600; text-transform:uppercase; letter-spacing:0.08em; color:#475569; white-space:nowrap;">Aksi</th>
+        <div class="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-xl">
+            <table class="w-full text-sm text-left divide-y divide-slate-200 dark:divide-slate-800">
+                <thead class="bg-slate-50 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 uppercase font-semibold text-xs tracking-wider">
+                    <tr>
+                        <th class="py-3.5 px-4">ID</th>
+                        <th class="py-3.5 px-4">Nama</th>
+                        <th class="py-3.5 px-4">Nama Pengguna</th>
+                        <th class="py-3.5 px-4">Email</th>
+                        <th class="py-3.5 px-4">Peran</th>
+                        <th class="py-3.5 px-4 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody>
-                    @foreach($users as $key => $user)
-                    <tr style="border-bottom:1px solid rgba(255,255,255,0.04); transition:background 0.1s;" onmouseover="this.style.background='rgba(255,255,255,0.02)'" onmouseout="this.style.background='transparent'">
-                        <td style="padding:10px 14px; font-size:0.8125rem; color:#475569;">{{ $users->firstItem() + $key }}</td>
-                        <td style="padding:10px 14px;">
-                            <div style="display:flex; align-items:center; gap:10px;">
-                                <div style="width:32px; height:32px; border-radius:50%; background:rgba(234,179,8,0.15); border:1px solid rgba(234,179,8,0.2); display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; color:#facc15; flex-shrink:0;">
-                                    {{ strtoupper(substr($user->name, 0, 1)) }}
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
+                    @forelse($users as $user)
+                        <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                            <td class="py-3.5 px-4 text-slate-500 dark:text-slate-400">{{ $user->id }}</td>
+                            <td class="py-3.5 px-4 font-medium text-slate-900 dark:text-slate-100">{{ $user->name }}</td>
+                            <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300 font-mono">{{ $user->username }}</td>
+                            <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">{{ $user->email }}</td>
+                            <td class="py-3.5 px-4">
+                                <div class="flex flex-wrap gap-1.5">
+                                    @forelse($user->roles as $role)
+                                        <span class="inline-block px-2.5 py-1 text-xs font-semibold border border-[#FFC000]/40 bg-[#FFC000]/10 text-[#001F5B] dark:text-[#FFC000] rounded-md">
+                                            {{ $role->name }}
+                                        </span>
+                                    @empty
+                                        <span class="inline-block px-2.5 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-md bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                                            {{ $user->role ?? 'user' }}
+                                        </span>
+                                    @endforelse
                                 </div>
-                                <div>
-                                    <p style="font-size:0.8125rem; font-weight:600; color:#e2e8f0; margin:0;">{{ $user->name }}</p>
-                                    <p style="font-size:0.6875rem; color:#475569; margin:0;">{{ $user->email }}</p>
+                            </td>
+                            <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-2">
+                                    <a href="{{ route('users.edit', $user) }}" class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                        Edit
+                                    </a>
+                                    @if(auth()->id() !== $user->id)
+                                        <form method="POST" action="{{ route('users.destroy', $user) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus pengguna ini?');" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-3.5 py-2 text-sm font-semibold border border-red-200 dark:border-red-900/40 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20 transition-colors">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    @endif
                                 </div>
-                            </div>
-                        </td>
-                        <td style="padding:10px 14px; font-size:0.8125rem; color:#64748b; font-family:monospace;">{{ \Str::limit($user->username, 15) }}</td>
-                        <td style="padding:10px 14px;">
-                            @if($user->role === 'developer')
-                                <span style="font-size:0.6875rem; font-weight:600; padding:2px 8px; border-radius:4px; background:rgba(168,85,247,0.1); color:#c084fc;">Developer</span>
-                            @else
-                                <span style="font-size:0.6875rem; font-weight:600; padding:2px 8px; border-radius:4px; background:rgba(16,185,129,0.1); color:#34d399;">User</span>
-                            @endif
-                        </td>
-                        <td style="padding:10px 14px; text-align:center; white-space:nowrap;">
-                            <div style="display:inline-flex; align-items:center; gap:10px;">
-                                <a href="{{ route('users.edit', $user->id) }}" wire:navigate title="Edit" style="color:#94a3b8; transition:color 0.15s;" onmouseover="this.style.color='#e2e8f0'" onmouseout="this.style.color='#94a3b8'">
-                                    <svg style="width:15px;height:15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                </a>
-                                <form action="{{ route('users.destroy', $user->id) }}" method="POST" onsubmit="return confirm('Yakin hapus user ini?')" style="display:inline;">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" title="Hapus" style="background:none; border:none; cursor:pointer; color:#64748b; padding:0; transition:color 0.15s;" onmouseover="this.style.color='#f87171'" onmouseout="this.style.color='#64748b'">
-                                        <svg style="width:15px;height:15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-                                    </button>
-                                </form>
-                            </div>
-                        </td>
-                    </tr>
-                    @endforeach
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="py-8 px-4 text-center text-sm text-slate-400">Tidak ada data pengguna.</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
-    </div>
 
-    @if($users->hasPages())
-        <div style="margin-top:14px;">
+        <div>
             {{ $users->links() }}
         </div>
-    @endif
-
+    </div>
 </x-app-layout>

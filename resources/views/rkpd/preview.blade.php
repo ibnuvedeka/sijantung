@@ -1,8 +1,8 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
+        <span class="text-base sm:text-lg font-bold text-[#001F5B] dark:text-[#FFC000]">
             {{ __('Smart Preview RKPD') }}
-        </h2>
+        </span>
     </x-slot>
 
     <style>
@@ -43,124 +43,115 @@
         }
     </style>
 
-    <div class="py-8 w-full px-4 mx-auto sm:px-6 lg:px-8">
-        <div class="bg-white/80 dark:bg-gray-800/90 backdrop-blur-xl p-6 md:p-8 shadow-2xl shadow-indigo-100/20 dark:shadow-none rounded-3xl border border-white/50 dark:border-gray-700 relative overflow-hidden">
-            <!-- Decorative background blobs -->
-            <div class="absolute top-0 right-0 -mr-20 -mt-20 w-72 h-72 rounded-full bg-gradient-to-br from-blue-100/50 to-purple-100/50 dark:from-blue-900/20 dark:to-purple-900/20 blur-3xl pointer-events-none"></div>
-            <div class="absolute bottom-0 left-0 -ml-20 -mb-20 w-80 h-80 rounded-full bg-gradient-to-tr from-emerald-100/30 to-teal-100/30 dark:from-emerald-900/20 dark:to-teal-900/20 blur-3xl pointer-events-none"></div>
+    <div class="bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs space-y-6">
+        <div class="flex items-center gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+            <div class="p-3 bg-[#001F5B]/10 dark:bg-[#FFC000]/10 text-[#001F5B] dark:text-[#FFC000] border border-slate-200 dark:border-slate-800 rounded-xl shrink-0">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-[#001F5B] dark:text-[#FFC000]">Smart Preview RKPD</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Cari, sorot, dan potong dokumen RKPD dengan tampilan interaktif.</p>
+            </div>
+        </div>
 
-            <div class="mb-8 relative z-10 flex items-center gap-4">
-                <div class="p-4 bg-gradient-to-br from-blue-500 to-indigo-600 text-white rounded-2xl shadow-lg shadow-blue-500/30">
-                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+        <div class="flex flex-col lg:flex-row gap-6">
+            <div class="w-full lg:w-1/4 bg-white dark:bg-[#0f172a] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs h-fit sticky top-6 space-y-5">
+                <div class="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                    <div class="p-2 bg-[#001F5B]/10 dark:bg-[#FFC000]/10 text-[#001F5B] dark:text-[#FFC000] rounded-lg">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Kontrol Area</h3>
                 </div>
+
                 <div>
-                    <h3 class="text-3xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-blue-700 to-indigo-600 dark:from-blue-400 dark:to-indigo-400">Smart Preview RKPD</h3>
-                    <p class="text-gray-500 dark:text-gray-400 mt-1">Cari, sorot, dan potong dokumen RKPD dengan tampilan interaktif.</p>
+                    <label class="block font-medium text-sm text-slate-700 dark:text-slate-300 mb-1.5">Cari Kode Program/Kegiatan</label>
+                    <div class="flex gap-2">
+                        <div class="relative w-full">
+                            <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+                                <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                            </div>
+                            <input type="text" id="input-cari" class="block w-full pl-9 pr-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000] text-sm" placeholder="Ketik kode...">
+                        </div>
+                        <button type="button" id="btn-cari-kode" onclick="jalankanPencarian()" class="bg-[#001F5B] hover:bg-[#001744] dark:bg-[#FFC000] dark:text-[#001F5B] dark:hover:bg-[#e6ac00] text-white font-semibold px-4 py-2.5 rounded-lg transition-colors text-sm whitespace-nowrap disabled:opacity-75 disabled:cursor-wait">Cari</button>
+                    </div>
+                    <div class="mt-3 flex items-start gap-2.5 bg-blue-50/70 dark:bg-slate-900 p-3.5 rounded-xl border border-blue-100 dark:border-slate-800">
+                        <svg class="w-5 h-5 text-[#001F5B] dark:text-[#FFC000] mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">Kotak penyorot bisa ditarik bebas. Anda juga bisa <strong class="font-bold text-[#001F5B] dark:text-[#FFC000]">Klik Ganda (Double-Click)</strong> area teks mana saja di dokumen PDF untuk langsung membuat potongan kotak di titik tersebut!</p>
+                    </div>
+                    <button type="button" onclick="buatKotakManual()" class="mt-3 w-full bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold py-2.5 px-4 rounded-lg transition-colors text-sm flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path></svg>
+                        <span>Munculkan Kotak Manual</span>
+                    </button>
                 </div>
+
+                <form id="form-potong" action="{{ route('rkpd.potong') }}" method="POST" class="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
+                    @csrf
+                    <input type="hidden" name="hl_halaman" id="hl-halaman">
+                    <input type="hidden" name="hl_y" id="hl-y">
+                    <input type="hidden" name="hl_x" id="hl-x">
+                    <input type="hidden" name="hl_h" id="hl-h">
+                    <input type="hidden" name="hl_w" id="hl-w">
+
+                    <div>
+                        <label class="block font-medium text-sm text-slate-700 dark:text-slate-300 mb-1.5">Pilih Dokumen RKPD</label>
+                        <select name="nama_file" id="pilih-dokumen" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000] py-2.5 px-3.5 text-sm truncate" required onchange="gantiDokumen()">
+                            <option value="" class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">-- Pilih File RKPD --</option>
+                            @if(isset($pdfFiles) && !empty($pdfFiles))
+                                @foreach($pdfFiles as $folder => $files)
+                                    <optgroup label="📂 {{ $folder }}" class="bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold">
+                                        @foreach($files as $file)
+                                            <option value="{{ $file['path'] }}" class="bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-normal">📄 {{ $file['nama_tampil'] }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            @endif
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block font-medium text-sm text-slate-700 dark:text-slate-300 mb-1.5">Potong Halaman Berapa?</label>
+                        <input type="text" name="halaman" id="input-halaman" placeholder="Contoh: 1-3, 5" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000] py-2.5 px-3.5 text-sm" required>
+                    </div>
+
+                    <button type="submit" class="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-2.5 px-4 rounded-lg transition-colors text-sm flex justify-center items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"></path></svg>
+                        <span>Ekspor PDF Baru</span>
+                    </button>
+                </form>
             </div>
 
-            <div class="flex flex-col lg:flex-row gap-8 relative z-10">
-                
-                <div class="w-full lg:w-1/4 bg-white/70 dark:bg-gray-800/70 backdrop-blur-md p-6 rounded-2xl shadow-lg shadow-gray-200/50 dark:shadow-none border border-white/60 dark:border-gray-600 h-fit sticky top-6 space-y-6">
-                    <div class="flex items-center gap-3 border-b border-gray-200 dark:border-gray-700 pb-4">
-                        <div class="p-2 bg-gradient-to-br from-blue-100 to-indigo-100 dark:from-blue-900 dark:to-indigo-900 text-indigo-600 dark:text-indigo-300 rounded-lg">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-                        </div>
-                        <h3 class="text-xl font-bold text-gray-800 dark:text-white">Kontrol Area</h3>
-                    </div>
-                    
-                    <div>
-                        <label class="block font-semibold text-sm text-gray-700 dark:text-gray-300 mb-2">Cari Kode Program/Kegiatan</label>
-                        <div class="flex gap-2">
-                            <div class="relative w-full">
-                                <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                </div>
-                                <input type="text" id="input-cari" class="block w-full pl-10 rounded-xl border border-gray-300 bg-white focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-800 dark:border-gray-600 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 transition-all shadow-sm py-2.5 text-sm font-medium" placeholder="Ketik kode...">
-                            </div>
-                            <button type="button" id="btn-cari-kode" onclick="jalankanPencarian()" class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl shadow-md shadow-blue-500/20 transition-all text-sm whitespace-nowrap disabled:opacity-90 disabled:cursor-wait">Cari</button>
-                        </div>
-                        <div class="mt-3 flex items-start gap-2 bg-blue-50 dark:bg-blue-900/20 p-3 rounded-lg border border-blue-100 dark:border-blue-800/30">
-                            <svg class="w-5 h-5 text-blue-500 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            <p class="text-xs text-blue-700 dark:text-blue-300 font-medium">Kotak penyorot bisa ditarik bebas. Anda juga bisa <strong class="font-extrabold text-blue-800 dark:text-blue-200">Klik Ganda (Double-Click)</strong> area teks mana saja di dokumen PDF untuk langsung membuat potongan kotak di titik tersebut!</p>
-                        </div>
-                        <button type="button" onclick="buatKotakManual()" class="mt-3 w-full bg-white dark:bg-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 font-bold py-2.5 px-4 rounded-xl shadow-sm transition-all text-sm flex items-center justify-center gap-2">
-                            <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z"></path></svg>
-                            Munculkan Kotak Manual
+            <div class="w-full lg:w-3/4 bg-white dark:bg-[#0f172a] p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col items-center min-h-[600px]">
+                <div class="flex flex-wrap items-center justify-between w-full gap-4 mb-5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3 rounded-xl">
+                    <div class="flex items-center gap-2.5">
+                        <button type="button" id="btn-prev" class="px-4 py-2 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg font-semibold text-sm text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                            <span>Mundur</span>
+                        </button>
+                        <span class="font-semibold text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap mx-2">
+                            Hal: <span id="page_num" class="text-[#001F5B] dark:text-[#FFC000] font-bold px-1">0</span> / <span id="page_count">0</span>
+                        </span>
+                        <button type="button" id="btn-next" class="px-4 py-2 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg font-semibold text-sm text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5">
+                            <span>Maju</span>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                         </button>
                     </div>
 
-                    <form id="form-potong" action="{{ route('rkpd.potong') }}" method="POST" class="space-y-5 pt-2 border-t border-gray-200 dark:border-gray-700">
-                        @csrf
-                        <input type="hidden" name="hl_halaman" id="hl-halaman">
-                        <input type="hidden" name="hl_y" id="hl-y">
-                        <input type="hidden" name="hl_x" id="hl-x">
-                        <input type="hidden" name="hl_h" id="hl-h">
-                        <input type="hidden" name="hl_w" id="hl-w">
-
-                        <div>
-                            <label class="block font-semibold text-sm text-gray-700 dark:text-gray-300 mb-2">Pilih Dokumen RKPD</label>
-                            <select name="nama_file" id="pilih-dokumen" class="w-full rounded-xl border-gray-200 bg-white dark:bg-gray-800 focus:ring-indigo-500 focus:border-indigo-500 dark:border-gray-600 text-gray-900 dark:text-white transition-all shadow-sm py-2.5 text-sm truncate" required onchange="gantiDokumen()">
-                                <option value="" class="bg-white dark:bg-gray-800 text-gray-900 dark:text-white">-- Pilih File RKPD --</option>
-                                @if(isset($pdfFiles) && !empty($pdfFiles))
-                                    @foreach($pdfFiles as $folder => $files)
-                                        <optgroup label="📂 {{ $folder }}" class="bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white font-bold">
-                                            @foreach($files as $file)
-                                                <option value="{{ $file['path'] }}" class="bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-normal">📄 {{ $file['nama_tampil'] }}</option>
-                                            @endforeach
-                                        </optgroup>
-                                    @endforeach
-                                @endif
-                            </select>
-                        </div>
-                        
-                        <div>
-                            <label class="block font-semibold text-sm text-gray-700 dark:text-gray-300 mb-2">Potong Halaman Berapa?</label>
-                            <input type="text" name="halaman" id="input-halaman" placeholder="Contoh: 1-3, 5" class="w-full rounded-xl border-gray-200 bg-white/50 focus:bg-white dark:bg-gray-900/50 focus:ring-indigo-500 focus:border-indigo-500 dark:border-gray-600 text-gray-900 dark:text-white transition-all shadow-sm py-2.5 text-sm" required>
-                        </div>
-                        
-                        <button type="submit" class="w-full bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-red-500/30 transition-all duration-300 transform hover:-translate-y-1 flex justify-center items-center gap-2">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"></path></svg>
-                            Ekspor PDF Baru
+                    <div class="flex items-center gap-2.5 md:border-l border-slate-200 dark:border-slate-800 md:pl-5">
+                        <button type="button" onclick="zoomOut()" class="w-9 h-9 flex items-center justify-center bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg font-bold text-slate-700 dark:text-slate-200 transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"></path></svg>
                         </button>
-                    </form>
+                        <span class="font-bold text-sm text-[#001F5B] dark:text-[#FFC000] w-14 text-center" id="zoom-text">200%</span>
+                        <button type="button" onclick="zoomIn()" class="w-9 h-9 flex items-center justify-center bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg font-bold text-slate-700 dark:text-slate-200 transition-colors">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
+                        </button>
+                    </div>
                 </div>
 
-                <div class="w-full lg:w-3/4 bg-white/70 dark:bg-gray-800/70 backdrop-blur-md p-6 rounded-2xl shadow-lg shadow-gray-200/50 dark:shadow-none border border-white/60 dark:border-gray-600 flex flex-col items-center min-h-[600px]">
-                    
-                    <div class="flex flex-wrap items-center justify-between w-full gap-4 mb-6 bg-white dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700 px-5 py-3 rounded-xl shadow-sm">
-                        <div class="flex items-center gap-2">
-                            <button id="btn-prev" class="px-3 py-1.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-lg font-bold text-sm text-gray-700 dark:text-gray-300 transition-colors flex items-center gap-1">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-                                Mundur
-                            </button>
-                            <span class="font-semibold text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap mx-2">
-                                Hal: <span id="page_num" class="text-indigo-600 dark:text-indigo-400 font-bold px-1">0</span> / <span id="page_count">0</span>
-                            </span>
-                            <button id="btn-next" class="px-3 py-1.5 bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-lg font-bold text-sm text-gray-700 dark:text-gray-300 transition-colors flex items-center gap-1">
-                                Maju
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                            </button>
-                        </div>
-
-                        <div class="flex items-center gap-2 md:border-l border-gray-200 dark:border-gray-700 md:pl-5">
-                            <button type="button" onclick="zoomOut()" class="w-8 h-8 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-lg font-bold text-gray-700 dark:text-gray-300 transition-colors">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"></path></svg>
-                            </button>
-                            <span class="font-bold text-sm text-indigo-600 dark:text-indigo-400 w-12 text-center" id="zoom-text">200%</span>
-                            <button type="button" onclick="zoomIn()" class="w-8 h-8 flex items-center justify-center bg-gray-50 hover:bg-gray-100 dark:bg-gray-700 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600 rounded-lg font-bold text-gray-700 dark:text-gray-300 transition-colors">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"></path></svg>
-                            </button>
-                        </div>
+                <div class="pdf-container w-full bg-slate-100 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-auto text-center" style="height: 80vh; padding: 20px;">
+                    <div id="pdf-wrapper" class="inline-block text-left relative transition-transform origin-top-left">
+                        <canvas id="pdf-canvas" class="shadow-md"></canvas>
+                        <div id="text-layer" class="textLayer"></div>
                     </div>
-
-                    <div class="pdf-container w-full bg-gray-100 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 overflow-auto shadow-inner text-center" style="height: 80vh; padding: 20px;">
-                        <div id="pdf-wrapper" class="inline-block text-left relative transition-transform origin-top-left">
-                            <canvas id="pdf-canvas" class="shadow-md"></canvas>
-                            <div id="text-layer" class="textLayer"></div>
-                        </div>
-                    </div>
-
                 </div>
             </div>
         </div>

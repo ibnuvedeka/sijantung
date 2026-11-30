@@ -16,7 +16,10 @@
             }
             .no-print { display: none !important; }
             
-            @page { size: A4; margin: 0mm; } 
+            @page { 
+                size: A4 portrait; 
+                margin: 10mm 15mm; 
+            } 
             
             body { 
                 margin: 0; 
@@ -27,13 +30,15 @@
             .a4-container {
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 210mm !important;
+                width: 100% !important;
+                max-width: 210mm !important;
                 min-height: auto !important; 
                 height: auto !important;
-                padding: 15mm !important;
+                padding: 0 !important;
             }
             .page-break {
                 page-break-before: always;
+                break-before: page;
             }
         }
 
@@ -41,118 +46,195 @@
             width: 210mm;
             min-height: 297mm;
             background: white;
-            padding: 15mm;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 12mm 15mm;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
             margin: 0 auto;
             color: black;
-            font-family: 'Arial', Times, serif;
-            font-size: 12pt;
-            line-height: 1.5;
+            font-family: 'Arial', sans-serif;
+            font-size: 11pt;
+            line-height: 1.4;
         }
     </style>
 
+    @php
+        $rkaRows = \App\Models\Rka::all();
+        $defaultProgram = '5.01.01 PENUNJANG URUSAN PEMERINTAHAN DAERAH KABUPATEN/KOTA';
+        $defaultKegiatan = '5.01.01.2.06 Administrasi Umum Perangkat Daerah';
+        $defaultSubKegiatan = '5.01.01.2.06.0009 Penyelenggaraan Rapat Koordinasi dan Konsultasi SKPD';
+        $defaultRekBelanja = 'Belanja Makanan dan Minuman Rapat';
+        $defaultKodeRek = '5.1.02.01.001.00052';
+
+        $rkaHierarchy = [];
+
+        // Always ensure default preset exists
+        $rkaHierarchy[$defaultKegiatan][$defaultSubKegiatan][] = [
+            'program' => $defaultProgram,
+            'rek_belanja' => $defaultRekBelanja,
+            'kode_rekening' => $defaultKodeRek,
+        ];
+
+        foreach ($rkaRows as $row) {
+            $keg = trim($row->kegiatan ?? '');
+            $sub = trim($row->sub_kegiatan ?? '');
+            if ($keg !== '' && $sub !== '') {
+                $rkaHierarchy[$keg][$sub][] = [
+                    'program' => trim($row->program ?? $defaultProgram),
+                    'rek_belanja' => trim($row->nama ?? $defaultRekBelanja),
+                    'kode_rekening' => trim($row->kode ?? $defaultKodeRek),
+                ];
+            }
+        }
+    @endphp
+
     <x-slot name="header">
         <div class="flex justify-between items-center no-print">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                {{ __('TEMPLATE KUITANSI SPJ') }}
+            <h2 class="text-sm font-semibold text-[#001F5B] dark:text-[#FFC000]">
+                Template Kuitansi SPJ Makan & Minum
             </h2>
             <div class="flex items-center gap-2">
-                <button id="btn-cetak" onclick="simpanDanCetak()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow flex items-center text-sm font-bold transition-all">
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                <button id="btn-cetak" onclick="simpanDanCetak()" class="bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] px-3.5 py-1.5 rounded shadow text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
                     Cetak / Simpan PDF
                 </button>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-6 flex flex-col lg:flex-row gap-6 items-start max-w-full px-4 sm:px-6 lg:px-8">
+    <div class="py-4 flex flex-col lg:flex-row gap-6 items-start max-w-full px-2 sm:px-4 lg:px-6">
         
         <!-- PANEL KIRI (PENGATURAN) -->
-        <div class="w-full lg:w-1/3 bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 overflow-y-auto no-print border border-gray-200 dark:border-gray-700" style="max-height: 85vh;">
-            <h3 class="font-bold text-lg text-gray-900 dark:text-white mb-4 border-b pb-2">Pengaturan Data SPJ</h3>
+        <div class="w-full lg:w-1/3 bg-white dark:bg-[#0f172a] rounded-lg shadow-sm p-5 overflow-y-auto no-print border border-[#e2e8f0] dark:border-[#1e293b]" style="max-height: 85vh;">
+            <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 mb-4">
+                <h3 class="font-bold text-xs uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Pengaturan SPJ Makan & Minum</h3>
+            </div>
             
-            <div class="space-y-4">
-                
-                <h4 class="font-semibold text-sm text-gray-800 dark:text-gray-200 uppercase mt-4">Penerima & Rekening</h4>
-                
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Nama Penerima</label>
-                    <input type="text" id="in_nama_penerima" onkeyup="updatePreview()" value="MEIDY HARRIS PRAYOGA" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">NIP Penerima</label>
-                    <input type="text" id="in_nip_penerima" onkeyup="updatePreview()" value="198405222008031001" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Pangkat / Golongan</label>
-                    <input type="text" id="in_gol_penerima" onkeyup="updatePreview()" value="Pembina Tingkat I IV/b" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Nama Bank</label>
-                    <input type="text" id="in_bank_penerima" onkeyup="updatePreview()" value="Bank Kalsel" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                </div>
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Nomor Rekening</label>
-                    <input type="text" id="in_rek_penerima" onkeyup="updatePreview()" value="0060328002692" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                </div>
+            <div class="space-y-4 text-xs">
 
-                <hr class="border-gray-200">
-                <h4 class="font-semibold text-sm text-gray-800 dark:text-gray-200 uppercase mt-2">Detail Perjalanan</h4>
-
+                <!-- 1. Cascading Anggaran RKA -->
                 <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Keperluan</label>
-                    <textarea id="in_keperluan" onkeyup="updatePreview()" rows="3" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">Pembayaran Belanja Perjalanan Dinas Luar Daerah tujuan Kota Banjarbaru selama 1 (satu) hari pada tanggal 08 Juli 2026 s/d 08 Juli 2026 dengan rincian terlampir</textarea>
-                </div>
-                
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Nomor Surat Tugas</label>
-                        <input type="text" id="in_no_st" onkeyup="updatePreview()" value="800.1.11.1/ 140 /ST/ 2026" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Tanggal ST</label>
-                        <input type="text" id="in_tgl_st" onkeyup="updatePreview()" value="06 Juli 2026" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
+                    <h4 class="font-semibold text-[11px] text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider mb-2">Anggaran & Rekening (RKA)</h4>
+                    <div class="space-y-2.5">
+                        <div>
+                            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Kegiatan</label>
+                            <select id="in_kegiatan" onchange="onKegiatanChange()" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2.5 focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Sub Kegiatan</label>
+                            <select id="in_sub_kegiatan" onchange="onSubKegiatanChange()" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2.5 focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Program</label>
+                            <input type="text" id="in_program" onkeyup="updatePreview()" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Rek. Belanja</label>
+                                <input type="text" id="in_rek_belanja" onkeyup="updatePreview()" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Kode Rekening</label>
+                                <input type="text" id="in_kode_rekening" onkeyup="updatePreview()" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Nomor SPD</label>
-                        <input type="text" id="in_no_spd" onkeyup="updatePreview()" value="000.1.2.3/ 176 /SPD/ 2026" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Tanggal SPD</label>
-                        <input type="text" id="in_tgl_spd" onkeyup="updatePreview()" value="06 Juli 2026" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                    </div>
-                </div>
+                <hr class="border-slate-200 dark:border-slate-800">
 
+                <!-- 2. Penyedia / Rekening -->
                 <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Tanggal Cetak Kuitansi</label>
-                    <input type="date" id="in_tgl_kuitansi" onchange="updatePreview()" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
+                    <h4 class="font-semibold text-[11px] text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider mb-2">Penyedia / Rekening Penerima</h4>
+                    <div class="space-y-2.5">
+                        <div>
+                            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nama Penyedia / Catering</label>
+                            <input type="text" id="in_nama_penyedia" onkeyup="updatePreview()" value="RM. Selera Rasa" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nama Pimpinan / Pemilik</label>
+                            <input type="text" id="in_nama_pemilik" onkeyup="updatePreview()" value="Hj. Rusminah" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nama Bank</label>
+                                <input type="text" id="in_nama_bank" onkeyup="updatePreview()" value="Bank Kalsel" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nomor Rekening</label>
+                                <input type="text" id="in_nomor_rek" onkeyup="updatePreview()" value="0060328002692" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <hr class="border-gray-200">
-                <h4 class="font-semibold text-sm text-gray-800 dark:text-gray-200 uppercase mt-2">Rincian Biaya</h4>
+                <hr class="border-slate-200 dark:border-slate-800">
 
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Vol Uang Harian</label>
-                        <input type="number" id="in_vol_uh" onkeyup="updatePreview()" onchange="updatePreview()" value="1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Harga Uang Harian</label>
-                        <input type="number" id="in_hrg_uh" onkeyup="updatePreview()" onchange="updatePreview()" value="380000" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
+                <!-- 3. Detail Kuitansi & Keperluan -->
+                <div>
+                    <h4 class="font-semibold text-[11px] text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider mb-2">Detail Kwitansi & Keperluan</h4>
+                    <div class="space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Nomor Nota / Kwitansi</label>
+                                <input type="text" id="in_no_nota" onkeyup="updatePreview()" value="001/NOTA/VII/2026" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                            </div>
+                            <div>
+                                <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Tanggal Kwitansi</label>
+                                <input type="date" id="in_tgl_kuitansi" onchange="updatePreview()" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-slate-700 dark:text-slate-300 font-medium mb-1">Keperluan Konsumsi Kegiatan</label>
+                            <textarea id="in_keperluan" onkeyup="updatePreview()" rows="2" class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2.5">Pembayaran Belanja Makanan dan Minuman Rapat Koordinasi Penyusunan RKPD Kabupaten Tapin Tahun 2026 dengan rincian terlampir</textarea>
+                        </div>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Vol Representasi</label>
-                        <input type="number" id="in_vol_rep" onkeyup="updatePreview()" onchange="updatePreview()" value="1" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
+                <hr class="border-slate-200 dark:border-slate-800">
+
+                <!-- 4. Rincian Item Konsumsi -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-semibold text-[11px] text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Item Belanja Konsumsi</h4>
+                        <button type="button" onclick="addItem()" class="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[#001F5B] dark:text-[#FFC000] border border-slate-200 dark:border-slate-700 flex items-center gap-1 transition-colors">
+                            <span>+ Tambah Item</span>
+                        </button>
                     </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Harga Representasi</label>
-                        <input type="number" id="in_hrg_rep" onkeyup="updatePreview()" onchange="updatePreview()" value="150000" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
+
+                    <div id="items-form-container" class="space-y-2">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+
+                <hr class="border-slate-200 dark:border-slate-800">
+
+                <!-- 5. Upload Gambar Lampiran SPJ -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-semibold text-[11px] text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Foto Lampiran SPJ (Nota / Dokumentasi)</h4>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-center gap-2">
+                            <input type="file" id="in_images" accept="image/*" multiple class="hidden" onchange="handleImageUpload(event)">
+                            <button type="button" onclick="document.getElementById('in_images').click()" class="w-full py-1.5 px-3 rounded text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[#001F5B] dark:text-[#FFC000] border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 transition-colors">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                <span>+ Tambah Gambar Lampiran</span>
+                            </button>
+                        </div>
+
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
+                            <span>Grid Lampiran:</span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" id="btn-col-1" onclick="setImageGridCols(1)" class="px-2 py-0.5 rounded text-[11px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">1 Kolom</button>
+                                <button type="button" id="btn-col-2" onclick="setImageGridCols(2)" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]">2 Kolom</button>
+                            </div>
+                        </div>
+
+                        <div id="images-list-container" class="space-y-1.5 mt-2">
+                            <!-- Populated by JS -->
+                        </div>
                     </div>
                 </div>
 
@@ -162,153 +244,154 @@
         <!-- PANEL KANAN (A4 PREVIEW) -->
         <div class="w-full lg:w-2/3 overflow-x-auto flex flex-col items-center gap-8 pb-10 print:block print:gap-0 print:pb-0" id="print-area">
             
-            <!-- HALAMAN 1 -->
-            <div class="a4-container relative text-[12pt]">
+            <!-- HALAMAN 1: KUITANSI UTAMA -->
+            <div class="a4-container relative text-[11pt]">
                 <!-- KOP Surat -->
                 <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
-                    <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-20 h-auto">
+                    <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-16 h-auto">
                     <div class="text-center flex-1">
-                        <h1 class="text-xl font-bold tracking-wide">PEMERINTAH KABUPATEN TAPIN</h1>
-                        <h2 class="text-2xl font-bold uppercase">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
-                        <p class="text-[10pt]">Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114</p>
+                        <h1 class="text-lg font-bold tracking-wide">PEMERINTAH KABUPATEN TAPIN</h1>
+                        <h2 class="text-xl font-bold uppercase leading-tight">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
+                        <p class="text-[9.5pt]">Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114</p>
                     </div>
-                    <div class="w-20"></div>
+                    <div class="w-16"></div>
                 </div>
-                <div class="border-b-[1.5px] border-black mb-6"></div>
+                <div class="border-b-[1.5px] border-black mb-4"></div>
 
-                <!-- Detail Program -->
-                <table class="w-full text-[11pt] mb-6 leading-tight">
+                <!-- Detail Program RKA -->
+                <table class="w-full text-[10pt] mb-4 leading-tight">
                     <tr>
-                        <td class="w-32 align-top">Program</td>
-                        <td class="w-4 align-top">:</td>
-                        <td>5.01.01 PENUNJANG URUSAN PEMERINTAHAN DAERAH KABUPATEN/KOTA</td>
+                        <td class="w-28 align-top">Program</td>
+                        <td class="w-3 align-top">:</td>
+                        <td id="out_program"></td>
                     </tr>
                     <tr>
                         <td class="align-top">Kegiatan</td>
                         <td class="align-top">:</td>
-                        <td>5.01.01.2.06 Administrasi Umum Perangkat Daerah</td>
+                        <td id="out_kegiatan"></td>
                     </tr>
                     <tr>
                         <td class="align-top">Sub Kegiatan</td>
                         <td class="align-top">:</td>
-                        <td>5.01.01.2.06.0009 Penyelenggaraan Rapat Koordinasi dan Konsultasi SKPD</td>
+                        <td id="out_sub_kegiatan"></td>
                     </tr>
                     <tr>
                         <td class="align-top">Rek. Belanja</td>
                         <td class="align-top">:</td>
-                        <td>Belanja Perjalanan Dinas Biasa</td>
+                        <td id="out_rek_belanja"></td>
                     </tr>
                     <tr>
                         <td class="align-top">Kode Rekening</td>
                         <td class="align-top">:</td>
-                        <td>5.1.02.04.01.0001</td>
+                        <td id="out_kode_rekening"></td>
                     </tr>
                     <tr>
                         <td class="align-top">No. BKU</td>
                         <td class="align-top">:</td>
-                        <td><span class="w-24 inline-block border-b border-black"></span> / BK / 06.0009 /BAPPELITBANG/2026</td>
+                        <td><span class="w-20 inline-block border-b border-black"></span> / BK / <span id="out_bku_subkeg">06.0009</span> /BAPPELITBANG/{{ date('Y') }}</td>
                     </tr>
                 </table>
 
                 <!-- Judul KUITANSI -->
-                <div class="text-center mb-8">
-                    <h3 class="text-2xl font-bold inline-block border-b-2 border-black tracking-widest">KUITANSI</h3>
+                <div class="text-center mb-5">
+                    <h3 class="text-xl font-bold inline-block border-b-2 border-black tracking-widest uppercase">KUITANSI</h3>
                 </div>
 
                 <!-- Detail Pembayaran -->
-                <table class="w-full text-[11pt] mb-8 leading-relaxed">
+                <table class="w-full text-[10.5pt] mb-5 leading-normal">
                     <tr>
-                        <td class="w-40 align-top">Sudah terima dari</td>
-                        <td class="w-4 align-top">:</td>
+                        <td class="w-36 align-top">Sudah terima dari</td>
+                        <td class="w-3 align-top">:</td>
                         <td>Bendahara Pengeluaran Bappelitbang Kabupaten Tapin</td>
                     </tr>
                     <tr>
                         <td class="align-top">Uang sejumlah</td>
                         <td class="align-top">:</td>
-                        <td class="font-bold italic" id="out_uang_terbilang">Lima Ratus Tiga Puluh Ribu Rupiah</td>
+                        <td class="font-bold italic" id="out_uang_terbilang">-</td>
                     </tr>
                     <tr>
                         <td class="align-top">Untuk keperluan</td>
                         <td class="align-top">:</td>
-                        <td class="text-justify" id="out_keperluan"></td>
+                        <td class="text-justify" id="out_keperluan">-</td>
                     </tr>
-                    <tr><td colspan="3" class="h-4"></td></tr>
+                    <tr><td colspan="3" class="h-2"></td></tr>
                     <tr>
                         <td class="align-top">Nama Rekening</td>
                         <td class="align-top">:</td>
-                        <td id="out_nama_rek">MEIDY HARRIS PRAYOGA</td>
+                        <td id="out_nama_rek">-</td>
                     </tr>
                     <tr>
                         <td class="align-top">Nomor Rekening</td>
                         <td class="align-top">:</td>
-                        <td id="out_nomor_rek">0060328002692</td>
+                        <td id="out_nomor_rek">-</td>
                     </tr>
                     <tr>
                         <td class="align-top">Nama Bank</td>
                         <td class="align-top">:</td>
-                        <td id="out_nama_bank">Bank Kalsel</td>
+                        <td id="out_nama_bank">-</td>
                     </tr>
                 </table>
 
-                <!-- Terbilang Kotak -->
-                <div class="flex justify-between items-end mb-10">
-                    <div class="border-[2px] border-black bg-gray-200/50 p-3 flex items-center min-w-[250px]">
-                        <span class="italic font-bold text-lg mr-4">Terbilang</span>
-                        <span class="font-bold text-lg italic">: Rp.</span>
-                        <span class="font-bold text-lg ml-6" id="out_uang_angka">530.000</span>
+                <!-- Terbilang Kotak & Telah Diperiksa -->
+                <div class="flex justify-between items-end mb-6">
+                    <div class="border-[2px] border-black bg-gray-100/70 p-2.5 flex items-center min-w-[240px]">
+                        <span class="italic font-bold text-base mr-3">Terbilang</span>
+                        <span class="font-bold text-base italic">: Rp.</span>
+                        <span class="font-bold text-base ml-4" id="out_uang_angka">0</span>
                     </div>
                     
                     <!-- Box Telah Diperiksa -->
-                    <div class="border border-black p-3 w-64 text-sm text-center">
-                        <p class="mb-4">Telah diperiksa oleh PPK-SKPD</p>
-                        <p class="text-left mb-6">Tanggal :.................................</p>
-                        <p>Paraf :</p>
+                    <div class="border border-black p-2.5 w-60 text-xs text-center">
+                        <p class="mb-3 font-medium">Telah diperiksa oleh PPK-SKPD</p>
+                        <p class="text-left mb-5">Tanggal : .................................</p>
+                        <p class="text-left">Paraf &nbsp; :</p>
                     </div>
                 </div>
 
-                <!-- TTD Bawah -->
-                <div class="border border-black w-full text-center text-[10.5pt]">
+                <!-- TTD 4 Pihak -->
+                <div class="border border-black w-full text-center text-[10pt]">
                     <div class="flex">
-                        <div class="w-1/2 p-4 border-r border-black flex flex-col justify-between" style="min-height: 180px;">
+                        <div class="w-1/2 p-3 border-r border-black flex flex-col justify-between" style="min-height: 160px;">
                             <div>
                                 <p>Mengetahui</p>
                                 <p>Pejabat Pelaksana Teknis Kegiatan,</p>
                             </div>
-                            <div class="mt-16">
+                            <div>
                                 <p class="font-bold underline decoration-1 underline-offset-2">SITI NUR AZIZAH, S.Kom.</p>
                                 <p>NIP 198501122009042004</p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-4 flex flex-col justify-between" style="min-height: 180px;">
+                        <div class="w-1/2 p-3 flex flex-col justify-between" style="min-height: 160px;">
                             <div>
-                                <p>Rantau, <span class="out_tgl_kuitansi">09 Juli 2026</span></p>
+                                <p>Rantau, <span class="out_tgl_kuitansi">-</span></p>
                                 <p>Yang Menerima :</p>
+                                <p class="font-semibold out_nama_penyedia">-</p>
                             </div>
-                            <div class="mt-16">
-                                <p class="font-bold underline decoration-1 underline-offset-2 out_nama_ttd">Dr. H. MEIDY HARRIS PRAYOGA, S.E.,M.E., CGRE.</p>
-                                <p>NIP <span class="out_nip_ttd">198405222008031001</span></p>
+                            <div>
+                                <p class="font-bold underline decoration-1 underline-offset-2 out_nama_pemilik">-</p>
+                                <p>Penyedia / Rekanan</p>
                             </div>
                         </div>
                     </div>
                     <div class="flex border-t border-black">
-                        <div class="w-1/2 p-4 border-r border-black flex flex-col justify-between" style="min-height: 180px;">
+                        <div class="w-1/2 p-3 border-r border-black flex flex-col justify-between" style="min-height: 160px;">
                             <div>
                                 <p>Mengetahui / Menyetujui :</p>
                                 <p>Pengguna Anggaran,</p>
                             </div>
-                            <div class="mt-16">
+                            <div>
                                 <p class="font-bold underline decoration-1 underline-offset-2">Dr. H. MEIDY HARRIS PRAYOGA, S.E.,M.E., CGRE.</p>
                                 <p>Pembina Tingkat I IV/b</p>
                                 <p>NIP 198405222008031001</p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-4 flex flex-col justify-between" style="min-height: 180px;">
+                        <div class="w-1/2 p-3 flex flex-col justify-between" style="min-height: 160px;">
                             <div>
-                                <p>Lunas Dibayar Tanggal :............................ 2026</p>
+                                <p>Lunas Dibayar Tanggal : ............................ {{ date('Y') }}</p>
                                 <p>Bendahara Pengeluaran</p>
                                 <p>BAPPELITBANG KAB. TAPIN,</p>
                             </div>
-                            <div class="mt-16">
+                            <div>
                                 <p class="font-bold underline decoration-1 underline-offset-2">MUHAMMAD SYAHDANI, S.Ak.</p>
                                 <p>NIP 197509012009011006</p>
                             </div>
@@ -317,122 +400,117 @@
                 </div>
             </div>
 
-            <!-- HALAMAN 2 -->
-            <div class="a4-container relative mt-10 print:mt-0 page-break text-[11pt]">
+            <!-- HALAMAN 2: SATU LAMPIRAN SURAT SAJA (RINCIAN BELANJA + DOKUMENTASI/NOTA) -->
+            <div class="a4-container relative mt-10 print:mt-0 page-break text-[10pt]">
                 
-                <div class="text-center font-bold underline underline-offset-2 mb-8 mt-10">
-                    RINCIAN BIAYA PERJALANAN DINAS
+                <div class="text-center font-bold underline underline-offset-2 mb-4 mt-2 text-sm uppercase tracking-wide">
+                    RINCIAN BELANJA MAKANAN DAN MINUMAN
                 </div>
 
-                <table class="w-full mb-6">
+                <!-- Info Header Lampiran -->
+                <table class="w-full mb-3 text-[9.5pt] leading-tight">
                     <tr>
-                        <td class="w-56">Surat Tugas Nomor</td>
-                        <td class="w-4">:</td>
-                        <td id="out_no_st">800.1.11.1/ 140 /ST/ 2026</td>
-                        <td class="w-20">, tanggal</td>
-                        <td id="out_tgl_st">06 Juli 2026</td>
+                        <td class="w-24 align-top">Kegiatan</td>
+                        <td class="w-2 align-top">:</td>
+                        <td class="out_kegiatan_text"></td>
+                        <td class="w-24 align-top">No. Nota</td>
+                        <td class="w-2 align-top">:</td>
+                        <td class="w-40 align-top font-medium" id="out_no_nota_text">-</td>
                     </tr>
                     <tr>
-                        <td>Surat Perjalanan Dinas Nomor</td>
-                        <td>:</td>
-                        <td id="out_no_spd">000.1.2.3/ 176 /SPD/ 2026</td>
-                        <td>, tanggal</td>
-                        <td id="out_tgl_spd">06 Juli 2026</td>
+                        <td class="align-top">Sub Kegiatan</td>
+                        <td class="align-top">:</td>
+                        <td class="out_sub_kegiatan_text"></td>
+                        <td class="align-top">Tanggal</td>
+                        <td class="align-top">:</td>
+                        <td class="align-top out_tgl_kuitansi">-</td>
+                    </tr>
+                    <tr>
+                        <td class="align-top">Kode Rekening</td>
+                        <td class="align-top">:</td>
+                        <td colspan="4" class="out_kode_rek_text"></td>
                     </tr>
                 </table>
 
-                <table class="w-full border-collapse border border-black mb-6 text-center text-sm">
+                <!-- Tabel Rincian Belanja -->
+                <table class="w-full border-collapse border border-black mb-3 text-center text-[9.5pt]">
                     <thead>
-                        <tr>
-                            <th class="border border-black p-2 w-10" rowspan="2">No</th>
-                            <th class="border border-black p-2" rowspan="2">Uraian Komponen Biaya Perjalanan Dinas</th>
-                            <th class="border border-black p-2" colspan="2">Rincian Biaya</th>
-                            <th class="border border-black p-2 w-32" rowspan="2">Jumlah (Rp.)</th>
-                            <th class="border border-black p-2 w-16" rowspan="2">Ket</th>
-                        </tr>
-                        <tr>
-                            <th class="border border-black p-2 w-24">Volume</th>
-                            <th class="border border-black p-2 w-32">Harga (Rp.)</th>
+                        <tr class="bg-gray-100/70">
+                            <th class="border border-black p-1.5 w-8">No</th>
+                            <th class="border border-black p-1.5">Uraian Rincian Belanja</th>
+                            <th class="border border-black p-1.5 w-16">Volume</th>
+                            <th class="border border-black p-1.5 w-16">Satuan</th>
+                            <th class="border border-black p-1.5 w-28">Harga Satuan (Rp.)</th>
+                            <th class="border border-black p-1.5 w-28">Jumlah (Rp.)</th>
                         </tr>
                     </thead>
-                    <tbody>
-                        <tr>
-                            <td class="border border-black p-2">1</td>
-                            <td class="border border-black p-2 text-left">Uang Harian</td>
-                            <td class="border border-black p-2" id="out_vol_uh">1</td>
-                            <td class="border border-black p-2 text-right" id="out_hrg_uh">Rp. 380.000</td>
-                            <td class="border border-black p-2 text-right" id="out_jml_uh">Rp. 380.000</td>
-                            <td class="border border-black p-2"></td>
-                        </tr>
-                        <tr>
-                            <td class="border border-black p-2">2</td>
-                            <td class="border border-black p-2 text-left">Uang Refresentasi</td>
-                            <td class="border border-black p-2" id="out_vol_rep">1</td>
-                            <td class="border border-black p-2 text-right" id="out_hrg_rep">Rp. 150.000</td>
-                            <td class="border border-black p-2 text-right" id="out_jml_rep">Rp. 150.000</td>
-                            <td class="border border-black p-2"></td>
-                        </tr>
-                        <tr>
-                            <td colspan="4" class="border border-black p-2 text-left font-semibold">Total Biaya Perjalanan Dinas</td>
-                            <td class="border border-black p-2 text-right font-semibold" id="out_total_biaya">Rp. 530.000</td>
-                            <td class="border border-black p-2"></td>
-                        </tr>
-                        <tr>
-                            <td colspan="6" class="border border-black p-2 text-left italic">Terbilang : <span id="out_uang_terbilang_2">Lima Ratus Tiga Puluh Ribu Rupiah</span></td>
-                        </tr>
+                    <tbody id="out_items_table_body">
+                        <!-- Populated by JS -->
                     </tbody>
+                    <tfoot>
+                        <tr class="font-bold bg-gray-50/50">
+                            <td colspan="5" class="border border-black p-1.5 text-left">Total Biaya Belanja Makanan dan Minuman</td>
+                            <td class="border border-black p-1.5 text-right" id="out_total_tabel">Rp. 0</td>
+                        </tr>
+                        <tr>
+                            <td colspan="6" class="border border-black p-1.5 text-left italic">Terbilang : <span id="out_terbilang_tabel" class="font-semibold">-</span></td>
+                        </tr>
+                    </tfoot>
                 </table>
 
-                <div class="flex justify-end mb-12">
-                    <div class="w-80 text-center">
-                        <p class="text-left">Dikeluarkan di : Rantau</p>
-                        <p class="text-left mb-4">Tanggal : <span class="out_tgl_kuitansi">09 Juli 2026</span></p>
-                        <p class="mb-20">Pelaksana SPD</p>
-                        <p class="font-bold underline underline-offset-2 out_nama_ttd">Dr. H. MEIDY HARRIS PRAYOGA, S.E.,M.E., CGRE.</p>
-                        <p class="out_gol_ttd">Pembina Tingkat I IV/b</p>
-                        <p>NIP <span class="out_nip_ttd">198405222008031001</span></p>
+                <!-- TTD Ringkas Hal 2 -->
+                <div class="flex justify-between items-start mb-3 text-[9.5pt]">
+                    <div class="w-64 text-center">
+                        <p>Mengetahui</p>
+                        <p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
+                        <p class="font-bold underline decoration-1 underline-offset-2">SITI NUR AZIZAH, S.Kom.</p>
+                        <p>NIP 198501122009042004</p>
+                    </div>
+                    <div class="w-64 text-center">
+                        <p>Rantau, <span class="out_tgl_kuitansi">-</span></p>
+                        <p class="mb-14">Yang Menerima :</p>
+                        <p class="font-bold underline decoration-1 underline-offset-2 out_nama_pemilik">-</p>
+                        <p class="out_nama_penyedia font-medium">-</p>
                     </div>
                 </div>
 
-                <div class="text-center font-bold underline underline-offset-2 mb-4">
-                    TANDA TERIMA BIAYA PERJALANAN DINAS
+                <!-- Bagian Lampiran Dokumentasi / Nota SPJ (Tetap di Halaman 2) -->
+                <div class="border-t border-black/40 pt-2 mt-2">
+                    <div class="text-center font-bold text-[9.5pt] mb-2 uppercase tracking-wide">
+                        LAMPIRAN DOKUMENTASI / NOTA PENDUKUNG
+                    </div>
+                    <div id="out_images_placeholder" class="border border-dashed border-gray-400 p-2 text-center text-[9pt] text-gray-500 italic">
+                        (Foto nota belanja atau dokumentasi kegiatan dapat ditambahkan melalui menu Tambah Gambar di panel samping)
+                    </div>
+                    <div id="out_images_grid" class="hidden">
+                        <!-- Populated by JS -->
+                    </div>
                 </div>
-
-                <table class="w-full border-collapse border border-black text-center text-[10pt]">
-                    <thead>
-                        <tr>
-                            <th class="border border-black p-2 w-10">No</th>
-                            <th class="border border-black p-2">Nama Nip</th>
-                            <th class="border border-black p-2">Pangkat / Gol</th>
-                            <th class="border border-black p-2">Jumlah Uang<br>yang Diterima</th>
-                            <th class="border border-black p-2">Nomor Rekening<br>Penerima</th>
-                            <th class="border border-black p-2 w-32">Tanda Tangan</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td class="border border-black p-3">1.</td>
-                            <td class="border border-black p-3 text-left leading-relaxed">
-                                <span class="out_nama_ttd font-semibold">Dr. H. MEIDY HARRIS PRAYOGA, S.E.,M.E., CGRE.</span><br>
-                                NIP. <span class="out_nip_ttd">198405222008031001</span>
-                            </td>
-                            <td class="border border-black p-3">
-                                <span class="out_gol_ttd_2 whitespace-pre-line">Pembina
-Tingkat I / IV/b</span>
-                            </td>
-                            <td class="border border-black p-3" id="out_uang_tanda_terima">Rp. 530.000</td>
-                            <td class="border border-black p-3" id="out_rek_tanda_terima">0060328002692</td>
-                            <td class="border border-black p-3"></td>
-                        </tr>
-                    </tbody>
-                </table>
 
             </div>
         </div>
     </div>
 
 <script>
-    // Fungsi konversi angka ke terbilang (Bahasa Indonesia)
+    // 1. Data RKA Hierarchy dari PHP
+    const rkaHierarchy = @json($rkaHierarchy);
+    const defaultProgram = @json($defaultProgram);
+    const defaultKegiatan = @json($defaultKegiatan);
+    const defaultSubKegiatan = @json($defaultSubKegiatan);
+    const defaultRekBelanja = @json($defaultRekBelanja);
+    const defaultKodeRek = @json($defaultKodeRek);
+
+    // 2. Data Item Belanja Makan & Minum
+    let items = [
+        { uraian: 'Nasi Kotak (Makan Siang Rapat)', volume: 40, satuan: 'Kotak', harga: 35000 },
+        { uraian: 'Kudapan / Snack Box', volume: 40, satuan: 'Kotak', harga: 15000 }
+    ];
+
+    // 3. Data Gambar Dokumentasi & Nota
+    let spjImages = [];
+    let imageGridCols = 2;
+
+    // Helper: Terbilang Bahasa Indonesia
     function terbilang(angka) {
         var bilangan = [
             "", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"
@@ -471,88 +549,351 @@ Tingkat I / IV/b</span>
         if(!dateStr) return '..........................';
         const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         const d = new Date(dateStr);
+        if(isNaN(d.getTime())) return dateStr;
         return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
     }
 
+    function extractSubKegCode(text) {
+        if (!text) return '06.0009';
+        const firstToken = text.trim().split(' ')[0];
+        const parts = firstToken.split('.');
+        if (parts.length >= 2) {
+            return parts.slice(-2).join('.');
+        }
+        return firstToken || '06.0009';
+    }
+
+    // Inisialisasi Cascading Dropdowns
+    function initCascadingDropdowns() {
+        const kegSelect = document.getElementById('in_kegiatan');
+        kegSelect.innerHTML = '';
+
+        const kegKeys = Object.keys(rkaHierarchy);
+        kegKeys.forEach(keg => {
+            const opt = document.createElement('option');
+            opt.value = keg;
+            opt.textContent = keg;
+            if (keg === defaultKegiatan) opt.selected = true;
+            kegSelect.appendChild(opt);
+        });
+
+        if (!kegSelect.value && kegKeys.length > 0) {
+            kegSelect.value = kegKeys[0];
+        }
+
+        populateSubKegiatan();
+    }
+
+    function populateSubKegiatan() {
+        const keg = document.getElementById('in_kegiatan').value;
+        const subSelect = document.getElementById('in_sub_kegiatan');
+        subSelect.innerHTML = '';
+
+        const subObj = rkaHierarchy[keg] || {};
+        const subKeys = Object.keys(subObj);
+        subKeys.forEach(sub => {
+            const opt = document.createElement('option');
+            opt.value = sub;
+            opt.textContent = sub;
+            if (sub === defaultSubKegiatan) opt.selected = true;
+            subSelect.appendChild(opt);
+        });
+
+        if (!subSelect.value && subKeys.length > 0) {
+            subSelect.value = subKeys[0];
+        }
+
+        applySelectedRkaDetails();
+    }
+
+    function onKegiatanChange() {
+        populateSubKegiatan();
+    }
+
+    function onSubKegiatanChange() {
+        applySelectedRkaDetails();
+    }
+
+    function applySelectedRkaDetails() {
+        const keg = document.getElementById('in_kegiatan').value;
+        const sub = document.getElementById('in_sub_kegiatan').value;
+        const details = (rkaHierarchy[keg] && rkaHierarchy[keg][sub] && rkaHierarchy[keg][sub][0]) ? rkaHierarchy[keg][sub][0] : null;
+
+        document.getElementById('in_program').value = details?.program || defaultProgram;
+        document.getElementById('in_rek_belanja').value = details?.rek_belanja || defaultRekBelanja;
+        document.getElementById('in_kode_rekening').value = details?.kode_rekening || defaultKodeRek;
+
+        updatePreview();
+    }
+
+    // Item Belanja Management
+    function renderItemsForm() {
+        const container = document.getElementById('items-form-container');
+        if (!container) return;
+        container.innerHTML = '';
+
+        items.forEach((item, index) => {
+            const row = document.createElement('div');
+            row.className = 'p-2.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 space-y-2';
+            row.innerHTML = `
+                <div class="flex items-center justify-between gap-2">
+                    <input type="text" value="${item.uraian}" oninput="updateItem(${index}, 'uraian', this.value)"
+                        placeholder="Uraian Belanja (mis. Nasi Kotak)"
+                        class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2 focus:border-[#001F5B]">
+                    <button type="button" onclick="removeItem(${index})" class="text-rose-500 hover:text-rose-700 p-1 shrink-0" title="Hapus Item">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-[10px] text-slate-500 dark:text-slate-400">Volume</label>
+                        <input type="number" min="1" value="${item.volume}" oninput="updateItem(${index}, 'volume', this.value)"
+                            class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2 focus:border-[#001F5B]">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 dark:text-slate-400">Satuan</label>
+                        <input type="text" value="${item.satuan}" oninput="updateItem(${index}, 'satuan', this.value)"
+                            class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2 focus:border-[#001F5B]">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-500 dark:text-slate-400">Harga (Rp)</label>
+                        <input type="number" min="0" step="500" value="${item.harga}" oninput="updateItem(${index}, 'harga', this.value)"
+                            class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1 px-2 focus:border-[#001F5B]">
+                    </div>
+                </div>
+                <div class="text-right text-[11px] text-slate-600 dark:text-slate-300 font-medium">
+                    Subtotal: Rp. ${formatRupiah((parseInt(item.volume) || 0) * (parseInt(item.harga) || 0))}
+                </div>
+            `;
+            container.appendChild(row);
+        });
+    }
+
+    function addItem() {
+        items.push({ uraian: '', volume: 1, satuan: 'Kotak', harga: 0 });
+        renderItemsForm();
+        updatePreview();
+    }
+
+    function removeItem(index) {
+        if (items.length <= 1) {
+            alert('Minimal harus ada 1 item belanja.');
+            return;
+        }
+        items.splice(index, 1);
+        renderItemsForm();
+        updatePreview();
+    }
+
+    function updateItem(index, field, value) {
+        if (field === 'volume' || field === 'harga') {
+            items[index][field] = parseInt(value) || 0;
+        } else {
+            items[index][field] = value;
+        }
+        updatePreview();
+    }
+
+    // Upload & Manage Gambar Lampiran SPJ
+    function handleImageUpload(event) {
+        const files = event.target.files;
+        if (!files || !files.length) return;
+
+        Array.from(files).forEach((file) => {
+            if (!file.type.startsWith('image/')) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                spjImages.push({
+                    id: 'img_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                    url: e.target.result,
+                    caption: file.name.replace(/\.[^/.]+$/, "") || 'Dokumentasi SPJ'
+                });
+                renderImagesList();
+                renderImagesPreview();
+            };
+            reader.readAsDataURL(file);
+        });
+        event.target.value = '';
+    }
+
+    function removeImage(id) {
+        spjImages = spjImages.filter(img => img.id !== id);
+        renderImagesList();
+        renderImagesPreview();
+    }
+
+    function updateImageCaption(id, caption) {
+        const img = spjImages.find(i => i.id === id);
+        if (img) {
+            img.caption = caption;
+            renderImagesPreview();
+        }
+    }
+
+    function setImageGridCols(cols) {
+        imageGridCols = cols;
+        const btn1 = document.getElementById('btn-col-1');
+        const btn2 = document.getElementById('btn-col-2');
+        if (btn1 && btn2) {
+            if (cols === 1) {
+                btn1.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]';
+                btn2.className = 'px-2 py-0.5 rounded text-[11px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300';
+            } else {
+                btn2.className = 'px-2 py-0.5 rounded text-[11px] font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]';
+                btn1.className = 'px-2 py-0.5 rounded text-[11px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300';
+            }
+        }
+        renderImagesPreview();
+    }
+
+    function renderImagesList() {
+        const list = document.getElementById('images-list-container');
+        if (!list) return;
+        list.innerHTML = '';
+        if (spjImages.length === 0) {
+            list.innerHTML = '<p class="text-[11px] text-slate-400 dark:text-slate-500 italic">Belum ada foto nota atau dokumentasi diunggah.</p>';
+            return;
+        }
+        spjImages.forEach(img => {
+            const item = document.createElement('div');
+            item.className = 'flex items-center gap-2 p-1.5 rounded bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80';
+            item.innerHTML = `
+                <img src="${img.url}" class="w-9 h-9 object-cover rounded shrink-0 border border-slate-300 dark:border-slate-700">
+                <input type="text" value="${img.caption}" oninput="updateImageCaption('${img.id}', this.value)"
+                    placeholder="Keterangan foto"
+                    class="block w-full rounded border-slate-300 dark:border-slate-700 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-0.5 px-2">
+                <button type="button" onclick="removeImage('${img.id}')" class="text-rose-500 hover:text-rose-700 p-1 shrink-0" title="Hapus Foto">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            `;
+            list.appendChild(item);
+        });
+    }
+
+    function renderImagesPreview() {
+        const grid = document.getElementById('out_images_grid');
+        const placeholder = document.getElementById('out_images_placeholder');
+        if (!grid) return;
+
+        if (spjImages.length === 0) {
+            if (placeholder) placeholder.style.display = 'block';
+            grid.innerHTML = '';
+            grid.className = 'hidden';
+            return;
+        }
+
+        if (placeholder) placeholder.style.display = 'none';
+        grid.className = (imageGridCols === 1 ? 'grid grid-cols-1 max-w-xs mx-auto gap-2.5 mt-2' : 'grid grid-cols-2 gap-2.5 mt-2');
+        grid.innerHTML = '';
+
+        spjImages.forEach(img => {
+            const card = document.createElement('div');
+            card.className = 'border border-black p-1 text-center bg-white flex flex-col items-center justify-between';
+            card.innerHTML = `
+                <div class="w-full flex items-center justify-center overflow-hidden mb-1" style="max-height: ${imageGridCols === 1 ? '160px' : '130px'};">
+                    <img src="${img.url}" class="max-h-32 max-w-full object-contain" alt="Dokumentasi">
+                </div>
+                <p class="text-[8.5pt] font-semibold text-black leading-tight border-t border-black/30 pt-0.5 w-full text-center truncate">${img.caption || 'Dokumentasi'}</p>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    // Update Seluruh Tampilan Preview Kuitansi & Halaman Lampiran
     function updatePreview() {
-        // Ambil nilai dari input form
-        const nama = document.getElementById('in_nama_penerima').value;
-        const nip = document.getElementById('in_nip_penerima').value;
-        const gol = document.getElementById('in_gol_penerima').value;
-        const bank = document.getElementById('in_bank_penerima').value;
-        const rek = document.getElementById('in_rek_penerima').value;
+        const program = document.getElementById('in_program').value;
+        const kegiatan = document.getElementById('in_kegiatan').value;
+        const subKegiatan = document.getElementById('in_sub_kegiatan').value;
+        const rekBelanja = document.getElementById('in_rek_belanja').value;
+        const kodeRek = document.getElementById('in_kode_rekening').value;
+
+        const namaPenyedia = document.getElementById('in_nama_penyedia').value;
+        const namaPemilik = document.getElementById('in_nama_pemilik').value;
+        const namaBank = document.getElementById('in_nama_bank').value;
+        const noRek = document.getElementById('in_nomor_rek').value;
+
+        const noNota = document.getElementById('in_no_nota').value;
+        const tglKuitansi = document.getElementById('in_tgl_kuitansi').value;
         const keperluan = document.getElementById('in_keperluan').value;
-        
-        const no_st = document.getElementById('in_no_st').value;
-        const tgl_st = document.getElementById('in_tgl_st').value;
-        const no_spd = document.getElementById('in_no_spd').value;
-        const tgl_spd = document.getElementById('in_tgl_spd').value;
-        const tgl_kuitansi = document.getElementById('in_tgl_kuitansi').value;
 
-        // Ambil nilai nominal
-        const vol_uh = parseInt(document.getElementById('in_vol_uh').value) || 0;
-        const hrg_uh = parseInt(document.getElementById('in_hrg_uh').value) || 0;
-        const vol_rep = parseInt(document.getElementById('in_vol_rep').value) || 0;
-        const hrg_rep = parseInt(document.getElementById('in_hrg_rep').value) || 0;
+        // Hitung total belanja dari list items
+        let total = 0;
+        const tbody = document.getElementById('out_items_table_body');
+        if (tbody) tbody.innerHTML = '';
 
-        const jml_uh = vol_uh * hrg_uh;
-        const jml_rep = vol_rep * hrg_rep;
-        const total = jml_uh + jml_rep;
+        items.forEach((item, index) => {
+            const vol = parseInt(item.volume) || 0;
+            const hrg = parseInt(item.harga) || 0;
+            const subtotal = vol * hrg;
+            total += subtotal;
+
+            if (tbody) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="border border-black p-1 text-center">${index + 1}</td>
+                    <td class="border border-black p-1 text-left">${item.uraian || '-'}</td>
+                    <td class="border border-black p-1 text-center">${vol}</td>
+                    <td class="border border-black p-1 text-center">${item.satuan || 'Kotak'}</td>
+                    <td class="border border-black p-1 text-right">Rp. ${formatRupiah(hrg)}</td>
+                    <td class="border border-black p-1 text-right font-medium">Rp. ${formatRupiah(subtotal)}</td>
+                `;
+                tbody.appendChild(tr);
+            }
+        });
+
         const teksTerbilang = (total > 0 ? terbilang(total).trim() + " Rupiah" : "-");
 
-        // Update Kuitansi (Hal 1)
-        document.getElementById('out_nama_rek').innerText = nama;
-        document.getElementById('out_nomor_rek').innerText = rek;
-        document.getElementById('out_nama_bank').innerText = bank;
+        // Update Hal 1: Kuitansi Utama
+        document.getElementById('out_program').innerText = program;
+        document.getElementById('out_kegiatan').innerText = kegiatan;
+        document.getElementById('out_sub_kegiatan').innerText = subKegiatan;
+        document.getElementById('out_rek_belanja').innerText = rekBelanja;
+        document.getElementById('out_kode_rekening').innerText = kodeRek;
+        document.getElementById('out_bku_subkeg').innerText = extractSubKegCode(subKegiatan);
+
+        document.getElementById('out_nama_rek').innerText = namaPenyedia;
+        document.getElementById('out_nomor_rek').innerText = noRek;
+        document.getElementById('out_nama_bank').innerText = namaBank;
         document.getElementById('out_keperluan').innerText = keperluan;
         document.getElementById('out_uang_angka').innerText = formatRupiah(total);
         document.getElementById('out_uang_terbilang').innerText = teksTerbilang;
-        
-        // Update Multiple class elements (Tanda tangan, NIP, Golongan, Tanggal)
-        document.querySelectorAll('.out_nama_ttd').forEach(el => el.innerText = nama);
-        document.querySelectorAll('.out_nip_ttd').forEach(el => el.innerText = nip);
-        document.querySelectorAll('.out_gol_ttd').forEach(el => el.innerText = gol);
-        document.querySelectorAll('.out_gol_ttd_2').forEach(el => el.innerHTML = gol.replace(' ', '<br>'));
-        document.querySelectorAll('.out_tgl_kuitansi').forEach(el => el.innerText = formatTanggal(tgl_kuitansi));
 
-        // Update Rincian Biaya (Hal 2)
-        document.getElementById('out_no_st').innerText = no_st;
-        document.getElementById('out_tgl_st').innerText = tgl_st;
-        document.getElementById('out_no_spd').innerText = no_spd;
-        document.getElementById('out_tgl_spd').innerText = tgl_spd;
+        // Update multiple classes (Tanggal, Nama Penyedia, Nama Pemilik)
+        document.querySelectorAll('.out_tgl_kuitansi').forEach(el => el.innerText = formatTanggal(tglKuitansi));
+        document.querySelectorAll('.out_nama_penyedia').forEach(el => el.innerText = namaPenyedia);
+        document.querySelectorAll('.out_nama_pemilik').forEach(el => el.innerText = namaPemilik);
 
-        document.getElementById('out_vol_uh').innerText = vol_uh;
-        document.getElementById('out_hrg_uh').innerText = 'Rp. ' + formatRupiah(hrg_uh);
-        document.getElementById('out_jml_uh').innerText = 'Rp. ' + formatRupiah(jml_uh);
-        
-        document.getElementById('out_vol_rep').innerText = vol_rep;
-        document.getElementById('out_hrg_rep').innerText = 'Rp. ' + formatRupiah(hrg_rep);
-        document.getElementById('out_jml_rep').innerText = 'Rp. ' + formatRupiah(jml_rep);
-        
-        document.getElementById('out_total_biaya').innerText = 'Rp. ' + formatRupiah(total);
-        document.getElementById('out_uang_terbilang_2').innerText = teksTerbilang;
-        
-        document.getElementById('out_uang_tanda_terima').innerText = 'Rp. ' + formatRupiah(total);
-        document.getElementById('out_rek_tanda_terima').innerText = rek;
+        // Update Hal 2: Lampiran Rincian Belanja
+        document.querySelectorAll('.out_kegiatan_text').forEach(el => el.innerText = kegiatan);
+        document.querySelectorAll('.out_sub_kegiatan_text').forEach(el => el.innerText = subKegiatan);
+        document.querySelectorAll('.out_kode_rek_text').forEach(el => el.innerText = kodeRek + ' - ' + rekBelanja);
+        document.getElementById('out_no_nota_text').innerText = noNota;
+        document.getElementById('out_total_tabel').innerText = 'Rp. ' + formatRupiah(total);
+        document.getElementById('out_terbilang_tabel').innerText = teksTerbilang;
     }
 
-    // Jalankan preview pertama kali halaman dimuat
+    // Inisialisasi saat window dimuat
     window.onload = function() {
         const today = new Date().toISOString().split('T')[0];
         document.getElementById('in_tgl_kuitansi').value = today;
+
+        initCascadingDropdowns();
+        renderItemsForm();
+        renderImagesList();
+        renderImagesPreview();
         updatePreview();
     };
 
     // FUNGSI AJAX SIMPAN KE DATABASE LALU CETAK
     async function simpanDanCetak() {
-        const nomorSurat = document.getElementById('in_no_spd') ? document.getElementById('in_no_spd').value : '';
+        const nomorSurat = document.getElementById('in_no_nota') ? document.getElementById('in_no_nota').value : '';
         const keperluan = document.getElementById('in_keperluan') ? document.getElementById('in_keperluan').value : '';
-        const perihal = "Kwitansi SPJ: " + keperluan.substring(0, 50) + "...";
+        const perihal = "Kwitansi SPJ Makan & Minum: " + keperluan.substring(0, 50) + "...";
         const tanggalSurat = document.getElementById('in_tgl_kuitansi') ? document.getElementById('in_tgl_kuitansi').value : '';
         const pengirim = 'Bendahara Pengeluaran';
         
         if(!nomorSurat || !tanggalSurat) {
-            alert('Mohon isi Nomor SPD dan Tanggal Kuitansi sebelum mencetak!');
+            alert('Mohon isi Nomor Nota/Kwitansi dan Tanggal Kwitansi sebelum mencetak!');
             return; 
         }
 
@@ -561,7 +902,7 @@ Tingkat I / IV/b</span>
         btnCetak.innerHTML = 'Menyimpan ke Database...';
         btnCetak.disabled = true;
 
-        document.title = "Kwitansi SPJ (Makan dan Minum)";
+        document.title = "Kwitansi SPJ Makan & Minum - " + nomorSurat;
 
         const resetScroll = () => {
             const printArea = document.getElementById('print-area');

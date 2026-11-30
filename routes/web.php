@@ -9,6 +9,10 @@ use App\Http\Controllers\SuratController;
 use App\Http\Controllers\KartuKendaliController;
 use App\Http\Controllers\RkpdController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\PermissionController;
+use App\Http\Controllers\MenuController;
+use App\Http\Controllers\AccountSettingController;
 use App\Http\Controllers\DeveloperController;
 use Illuminate\Support\Facades\File; // Wajib ditambahkan untuk memindai folder
 
@@ -108,15 +112,41 @@ Route::middleware('auth')->group(function () {
         
     // Rute Kartu Kendali
     Route::get('/kartu-kendali', [KartuKendaliController::class, 'index'])->name('kartukendali.index');
-    Route::post('/kartu-kendali', [KartuKendaliController::class, 'store'])->name('kartukendali.store')->middleware('role:developer');
-    Route::put('/kartu-kendali/{id}', [KartuKendaliController::class, 'update'])->name('kartukendali.update')->middleware('role:developer');
-    Route::delete('/kartu-kendali/{id}', [KartuKendaliController::class, 'destroy'])->name('kartukendali.destroy')->middleware('role:developer');
+    Route::middleware('role:Admin|developer')->group(function () {
+        Route::post('/kartu-kendali/rka/preview-pdf', [KartuKendaliController::class, 'previewPdf'])->name('kartukendali.rka.preview');
+        Route::post('/kartu-kendali/rka/import', [KartuKendaliController::class, 'importRka'])->name('kartukendali.rka.import');
+        Route::post('/kartu-kendali/rka', [KartuKendaliController::class, 'storeRka'])->name('kartukendali.rka.store');
+        Route::delete('/kartu-kendali/rka/{rka}', [KartuKendaliController::class, 'destroyRka'])->name('kartukendali.rka.destroy');
+
+        Route::post('/kartu-kendali', [KartuKendaliController::class, 'store'])->name('kartukendali.store');
+        Route::put('/kartu-kendali/{id}', [KartuKendaliController::class, 'update'])->name('kartukendali.update');
+        Route::delete('/kartu-kendali/{id}', [KartuKendaliController::class, 'destroy'])->name('kartukendali.destroy');
+    });
     
-    // Rute Manajemen User
-    Route::resource('users', UserController::class)->middleware('role:developer');
-    
+    // Rute RBAC & Manajemen Menu (role:Admin)
+    Route::middleware('role:Admin')->group(function () {
+        Route::resource('users', UserController::class);
+
+        Route::get('roles/{role}/menus', [RoleController::class, 'editMenus'])->name('roles.menus');
+        Route::put('roles/{role}/menus', [RoleController::class, 'updateMenus'])->name('roles.menus.update');
+        Route::get('roles/{role}/permissions', [RoleController::class, 'editPermissions'])->name('roles.permissions');
+        Route::put('roles/{role}/permissions', [RoleController::class, 'updatePermissions'])->name('roles.permissions.update');
+        Route::resource('roles', RoleController::class);
+
+        Route::resource('permissions', PermissionController::class);
+        Route::resource('menus', MenuController::class);
+    });
+
+    // Rute Pengaturan Akun
+    Route::get('/settings/profile', [AccountSettingController::class, 'profile'])->name('settings.profile');
+    Route::patch('/settings/profile', [AccountSettingController::class, 'updateProfile'])->name('settings.profile.update');
+    Route::get('/settings/password', [AccountSettingController::class, 'password'])->name('settings.password');
+    Route::put('/settings/password', [AccountSettingController::class, 'updatePassword'])->name('settings.password.update');
+    Route::get('/settings/theme', [AccountSettingController::class, 'theme'])->name('settings.theme');
+    Route::post('/settings/theme', [AccountSettingController::class, 'updateTheme'])->name('settings.theme.update');
+
     // Rute Developer
-    Route::middleware('role:developer')->group(function () {
+    Route::middleware('role:Admin|developer')->group(function () {
         Route::post('/developer/clear-cache', [DeveloperController::class, 'clearCache'])->name('developer.clear-cache');
         Route::post('/developer/generate-dummy', [DeveloperController::class, 'generateDummyData'])->name('developer.generate-dummy');
         Route::post('/developer/impersonate/{id}', [DeveloperController::class, 'impersonate'])->name('developer.impersonate');

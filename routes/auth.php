@@ -58,8 +58,8 @@ Route::middleware('auth')->group(function () {
         ->name('logout');
 // Route ini dikunci dengan 2 gembok: 
 // 1. Wajib Login ('auth')
-// 2. Wajib berstatus Developer ('role:developer')
+// 2. Wajib berstatus Admin atau Developer ('role:Admin|developer')
 Route::get('/halaman-rahasia', function () {
     return 'Selamat datang, Tuan Developer! Hanya Anda yang bisa melihat ini.';
-})->middleware(['auth', 'role:developer']);
+})->middleware(['auth', 'role:Admin|developer']);
 });

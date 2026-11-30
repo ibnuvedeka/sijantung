@@ -3,6 +3,16 @@
 @tailwind utilities;
 
 @layer base {
+    :root {
+        --accent-primary: #001F5B;
+        --sidebar-bg: #ffffff;
+    }
+
+    .dark {
+        --accent-primary: #FFC000;
+        --sidebar-bg: #0f172a;
+    }
+
     .dark input[type="text"],
     .dark input[type="email"],
     .dark input[type="password"],
@@ -11,6 +21,6 @@
     .dark input[type="search"],
     .dark select,
     .dark textarea {
-        @apply bg-slate-900 border-slate-700 text-white placeholder-slate-400 focus:border-yellow-500 focus:ring-yellow-500;
+        @apply bg-[#0f172a] border-[#1e293b] text-slate-100 placeholder-slate-400 focus:border-[#FFC000] focus:ring-[#FFC000];
     }
 }
