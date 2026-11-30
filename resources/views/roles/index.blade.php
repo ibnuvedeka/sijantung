@@ -18,7 +18,7 @@
                 <h2 class="text-sm font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Daftar Peran</h2>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Kelola peran pengguna, hak akses, dan struktur menu yang diizinkan.</p>
             </div>
-            <a href="{{ route('roles.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#001F5B] hover:bg-[#001744] dark:bg-[#FFC000] dark:text-[#001F5B] dark:hover:bg-[#e6ac00] rounded-lg transition-colors">
+            <a href="{{ route('roles.create') }}" wire:navigate class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#001F5B] hover:bg-[#001744] dark:bg-[#FFC000] dark:text-[#001F5B] dark:hover:bg-[#e6ac00] rounded-lg transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Tambah Peran</span>
             </a>
@@ -46,13 +46,13 @@
                             <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">{{ $role->description ?? '-' }}</td>
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-2">
-                                    <a href="{{ route('roles.menus', $role) }}" class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                    <a href="{{ route('roles.menus', $role) }}" wire:navigate class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                                         Atur Menu
                                     </a>
-                                    <a href="{{ route('roles.permissions', $role) }}" class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                    <a href="{{ route('roles.permissions', $role) }}" wire:navigate class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                                         Atur Hak Akses
                                     </a>
-                                    <a href="{{ route('roles.edit', $role) }}" class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                    <a href="{{ route('roles.edit', $role) }}" wire:navigate class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                                         Edit
                                     </a>
                                     @if($role->name !== 'Admin')

@@ -54,7 +54,7 @@
         </div>
     </div>
 @else
-    <a href="{{ ($menu->path && $menu->path !== '#') ? url($menu->path) : '#' }}" wire:navigate
+    <a href="{{ ($menu->path && $menu->path !== '#') ? url($menu->path) : '#' }}" @if($menu->path && $menu->path !== '#') wire:navigate @endif
        class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors {{ $isActive ? 'border-l-2 border-[#FFC000] bg-slate-100 dark:bg-slate-800/80 text-[#001F5B] dark:text-[#FFC000] font-semibold' : 'border-l-2 border-transparent text-slate-600 dark:text-slate-300 hover:text-[#001F5B] dark:hover:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800/50' }}"
        style="padding-left: {{ 12 + ($depth * 14) }}px;">
         @if($depth > 0 && empty($menu->icon_name))

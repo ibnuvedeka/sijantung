@@ -51,22 +51,63 @@
     </div>
 
     <script>
-        function setCustomTheme(a, s) {
+    (() => {
+        function syncThemePickers() {
+            const accentPicker = document.getElementById('accent-picker');
+            const sidebarPicker = document.getElementById('sidebar-picker');
+            if (!accentPicker || !sidebarPicker || accentPicker.dataset.initialized === 'true') return;
+            accentPicker.dataset.initialized = 'true';
+
+            const styles = getComputedStyle(document.documentElement);
+            const curAccent = styles.getPropertyValue('--accent-primary').trim();
+            const curSidebar = styles.getPropertyValue('--sidebar-bg').trim();
+            if (/^#[0-9a-fA-F]{6}$/.test(curAccent)) accentPicker.value = curAccent;
+            if (/^#[0-9a-fA-F]{6}$/.test(curSidebar)) sidebarPicker.value = curSidebar;
+        }
+
+        window.setCustomTheme = function(a, s) {
             const root = document.documentElement;
             if (a) root.style.setProperty('--accent-primary', a);
             if (s) root.style.setProperty('--sidebar-bg', s);
             const curA = a || getComputedStyle(root).getPropertyValue('--accent-primary').trim();
             const curS = s || getComputedStyle(root).getPropertyValue('--sidebar-bg').trim();
             localStorage.setItem('sijantung_custom_theme', JSON.stringify({ accent: curA, sidebar: curS }));
+            const accentPicker = document.getElementById('accent-picker');
+            const sidebarPicker = document.getElementById('sidebar-picker');
+            if (accentPicker && /^#[0-9a-fA-F]{6}$/.test(curA)) accentPicker.value = curA;
+            if (sidebarPicker && /^#[0-9a-fA-F]{6}$/.test(curS)) sidebarPicker.value = curS;
             const el = document.getElementById('theme-alert');
             if (el) { el.classList.remove('hidden'); setTimeout(() => el.classList.add('hidden'), 2000); }
-        }
-        function resetTheme() {
+        };
+
+        window.resetTheme = function() {
             localStorage.removeItem('sijantung_custom_theme');
             document.documentElement.style.removeProperty('--accent-primary');
             document.documentElement.style.removeProperty('--sidebar-bg');
+            const styles = getComputedStyle(document.documentElement);
+            const accentPicker = document.getElementById('accent-picker');
+            const sidebarPicker = document.getElementById('sidebar-picker');
+            const curA = styles.getPropertyValue('--accent-primary').trim();
+            const curS = styles.getPropertyValue('--sidebar-bg').trim();
+            if (accentPicker && /^#[0-9a-fA-F]{6}$/.test(curA)) accentPicker.value = curA;
+            if (sidebarPicker && /^#[0-9a-fA-F]{6}$/.test(curS)) sidebarPicker.value = curS;
             const el = document.getElementById('theme-alert');
             if (el) { el.classList.remove('hidden'); setTimeout(() => el.classList.add('hidden'), 2000); }
+        };
+
+        window.__initThemeDesignerPage = syncThemePickers;
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', syncThemePickers, { once: true });
+        } else {
+            syncThemePickers();
         }
+        if (!window.__themeDesignerNavListener) {
+            window.__themeDesignerNavListener = true;
+            document.addEventListener('livewire:navigated', () => {
+                if (typeof window.__initThemeDesignerPage === 'function') window.__initThemeDesignerPage();
+            });
+        }
+    })();
     </script>
 </x-app-layout>

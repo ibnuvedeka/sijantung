@@ -492,6 +492,7 @@
     </div>
 
 <script>
+(() => {
     // 1. Data RKA Hierarchy dari PHP
     const rkaHierarchy = @json($rkaHierarchy);
     const defaultProgram = @json($defaultProgram);
@@ -872,17 +873,47 @@
         document.getElementById('out_terbilang_tabel').innerText = teksTerbilang;
     }
 
-    // Inisialisasi saat window dimuat
-    window.onload = function() {
-        const today = new Date().toISOString().split('T')[0];
-        document.getElementById('in_tgl_kuitansi').value = today;
+    function initSpjTemplate() {
+        const container = document.getElementById('items-form-container');
+        if (!container || container.dataset.initialized === 'true') return;
+        container.dataset.initialized = 'true';
+
+        const tglEl = document.getElementById('in_tgl_kuitansi');
+        if (tglEl && !tglEl.value) {
+            tglEl.value = new Date().toISOString().split('T')[0];
+        }
 
         initCascadingDropdowns();
         renderItemsForm();
         renderImagesList();
         renderImagesPreview();
         updatePreview();
-    };
+    }
+
+    window.onKegiatanChange = onKegiatanChange;
+    window.onSubKegiatanChange = onSubKegiatanChange;
+    window.updatePreview = updatePreview;
+    window.addItem = addItem;
+    window.removeItem = removeItem;
+    window.updateItem = updateItem;
+    window.handleImageUpload = handleImageUpload;
+    window.removeImage = removeImage;
+    window.updateImageCaption = updateImageCaption;
+    window.setImageGridCols = setImageGridCols;
+    window.simpanDanCetak = simpanDanCetak;
+    window.__initSpjPage = initSpjTemplate;
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSpjTemplate, { once: true });
+    } else {
+        initSpjTemplate();
+    }
+    if (!window.__spjNavListener) {
+        window.__spjNavListener = true;
+        document.addEventListener('livewire:navigated', () => {
+            if (typeof window.__initSpjPage === 'function') window.__initSpjPage();
+        });
+    }
 
     // FUNGSI AJAX SIMPAN KE DATABASE LALU CETAK
     async function simpanDanCetak() {
@@ -949,5 +980,6 @@
             btnCetak.disabled = false;
         }
     }
+})();
 </script>
 </x-app-layout>

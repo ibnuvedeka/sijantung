@@ -17,7 +17,25 @@ use App\Http\Controllers\DeveloperController;
 use Illuminate\Support\Facades\File; // Wajib ditambahkan untuk memindai folder
 
 Route::get('/', function () {
-    return view('welcome');
+    $now = now();
+    $startOfMonth = $now->copy()->startOfMonth();
+    $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
+    $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
+
+    $totalSurat = Surat::count();
+    $totalUsers = User::count();
+
+    $rkpdPath = public_path('Dokumen RKPD');
+    $totalRkpd = 0;
+    if (File::exists($rkpdPath)) {
+        foreach (File::allFiles($rkpdPath) as $file) {
+            if ($file->getExtension() === 'pdf') $totalRkpd++;
+        }
+    }
+
+    $totalTransaksi = TransaksiKartuKendali::count();
+
+    return view('welcome', compact('totalSurat', 'totalUsers', 'totalRkpd', 'totalTransaksi'));
 });
 
 Route::get('/dashboard', function () {

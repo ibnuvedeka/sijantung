@@ -161,28 +161,32 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css">
 
     <script>
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    (() => {
+        let urlPDF = '';
+        let pdfDoc = null, pageNum = 1, pageRendering = false, pageNumPending = null, scale = 2.0;
+        let canvas = null, ctx = null, textLayerDiv = null;
 
-        let urlPDF = ''; 
-        let pdfDoc = null, pageNum = 1, pageRendering = false, pageNumPending = null, scale = 2.0; 
-            
-        const canvas = document.getElementById('pdf-canvas'),
-              ctx = canvas.getContext('2d'),
-              textLayerDiv = document.getElementById('text-layer');
-
-        let isDraggingBox = false;
-        let currentAction = 'move';
-        let startY, startX, startTop, startLeft, startW, startH;
-        let activeHighlight = null;
+        window.__rkpdDragState = window.__rkpdDragState || {
+            isDraggingBox: false,
+            currentAction: 'move',
+            startY: 0,
+            startX: 0,
+            startTop: 0,
+            startLeft: 0,
+            startW: 0,
+            startH: 0,
+            activeHighlight: null,
+        };
 
         window.zoomIn = function() {
             if(scale < 5.0) { scale += 0.25; terapkanZoom(); }
-        }
+        };
         window.zoomOut = function() {
             if(scale > 0.5) { scale -= 0.25; terapkanZoom(); }
-        }
+        };
         function terapkanZoom() {
-            document.getElementById('zoom-text').innerText = Math.round(scale * 100) + '%';
+            const zoomEl = document.getElementById('zoom-text');
+            if (zoomEl) zoomEl.innerText = Math.round(scale * 100) + '%';
             if (pdfDoc) {
                 queueRenderPage(pageNum);
             }
@@ -191,32 +195,32 @@
         window.isNewSearch = false;
 
         window.gantiDokumen = function() {
-            const fileName = document.getElementById('pilih-dokumen').value;
-            // Hapus highlight jika ada saat ganti dokumen
+            const selectEl = document.getElementById('pilih-dokumen');
+            const fileName = selectEl ? selectEl.value : '';
             document.querySelectorAll('.pdf-highlight').forEach(e => e.remove());
-            
+
             if(!fileName) {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                textLayerDiv.innerHTML = '';
-                document.getElementById('page_count').textContent = '0';
-                document.getElementById('page_num').textContent = '0';
-                pdfDoc = null; 
+                if (ctx && canvas) ctx.clearRect(0, 0, canvas.width, canvas.height);
+                if (textLayerDiv) textLayerDiv.innerHTML = '';
+                if (document.getElementById('page_count')) document.getElementById('page_count').textContent = '0';
+                if (document.getElementById('page_num')) document.getElementById('page_num').textContent = '0';
+                pdfDoc = null;
                 return;
             }
-            urlPDF = '/Dokumen RKPD/' + fileName; 
-            
-            // Reset zoom ke default 200% saat ganti dokumen
+            urlPDF = '/Dokumen RKPD/' + fileName;
+
             scale = 2.0;
-            document.getElementById('zoom-text').innerText = '200%';
+            if (document.getElementById('zoom-text')) document.getElementById('zoom-text').innerText = '200%';
 
             pdfjsLib.getDocument(urlPDF).promise.then(pdf => {
-                pdfDoc = pdf; pageNum = 1; 
+                pdfDoc = pdf; pageNum = 1;
                 document.getElementById('page_count').textContent = pdf.numPages;
                 renderPage(pageNum);
-            }).catch(error => { alert("File PDF gagal dimuat."); });
-        }
+            }).catch(() => { alert("File PDF gagal dimuat."); });
+        };
 
         function renderPage(num) {
+            if (!pdfDoc || !canvas || !ctx || !textLayerDiv) return;
             pageRendering = true;
             pdfDoc.getPage(num).then(page => {
                 const viewport = page.getViewport({scale: scale});
@@ -235,24 +239,21 @@
                         }).promise.then(() => {
                             pageRendering = false;
                             if (pageNumPending !== null) { renderPage(pageNumPending); pageNumPending = null; }
-                            
+
                             if (window.isNewSearch) {
                                 const kataDicari = document.getElementById('input-cari').value.trim();
-                                if(kataDicari) sorotTeksDiLayar(kataDicari);
-                                window.isNewSearch = false; // Reset status pencarian
+                                if(kataDicari) window.sorotTeksDiLayar(kataDicari);
+                                window.isNewSearch = false;
                             }
                         });
                     });
                 });
             });
             document.getElementById('page_num').textContent = num;
-            
-            // Jika ini dari pencarian baru, isi dengan 1-3 dan halaman yang dicari
+
             if (window.isNewSearch) {
                 document.getElementById('input-halaman').value = '1-3, ' + num;
             } else {
-                // Jika user pindah halaman biasa, kita update angkanya
-                // KECUALI jika di dalamnya sudah ada format custom (seperti koma atau strip)
                 let currentVal = document.getElementById('input-halaman').value;
                 if (!currentVal.includes(',') && !currentVal.includes('-')) {
                     document.getElementById('input-halaman').value = num;
@@ -263,12 +264,6 @@
         function queueRenderPage(num) {
             if (pageRendering) { pageNumPending = num; } else { renderPage(num); }
         }
-        document.getElementById('btn-prev').addEventListener('click', () => {
-            if (!pdfDoc || pageNum <= 1) return; pageNum--; queueRenderPage(pageNum);
-        });
-        document.getElementById('btn-next').addEventListener('click', () => {
-            if (!pdfDoc || pageNum >= pdfDoc.numPages) return; pageNum++; queueRenderPage(pageNum);
-        });
 
         window.jalankanPencarian = async function() {
             const btnCari = document.getElementById('btn-cari-kode');
@@ -288,7 +283,7 @@
                 const textContent = await page.getTextContent();
                 const textHalaman = textContent.items.map(item => item.str).join('');
                 if (textHalaman.replace(/\s/g, '').includes(kataDicari.replace(/\s/g, ''))) {
-                    halamanDitemukan = i; break; 
+                    halamanDitemukan = i; break;
                 }
             }
 
@@ -296,16 +291,15 @@
             btnCari.disabled = false;
 
             if (halamanDitemukan) {
-                // Kembalikan zoom ke default 200%
                 scale = 2.0;
                 document.getElementById('zoom-text').innerText = '200%';
                 pageNum = halamanDitemukan;
-                window.isNewSearch = true; // Tandai bahwa ini hasil pencarian baru
+                window.isNewSearch = true;
                 queueRenderPage(pageNum);
             } else {
                 alert(`Kode "${kataDicari}" tidak ditemukan di dokumen ini.`);
             }
-        }
+        };
 
         // ================= KOTAK PINTAR (ANTI TERPOTONG) =================
         window.sorotTeksDiLayar = function(kataDicari) {
@@ -313,7 +307,7 @@
 
             document.querySelectorAll('.pdf-highlight').forEach(e => e.remove());
             const textNodes = document.querySelectorAll('.textLayer span');
-            let kotakDibuat = false; 
+            let kotakDibuat = false;
 
             textNodes.forEach(node => {
                 const nodeTextClean = node.textContent.replace(/\s/g, '');
@@ -322,58 +316,56 @@
                 if (!kotakDibuat && nodeTextClean.includes(kataDicariClean) && nodeTextClean !== '') {
                     const highlight = document.createElement('div');
                     highlight.className = 'pdf-highlight';
-                    
-                    highlight.style.left = '2%'; 
-                    highlight.style.width = '96%'; 
-                    highlight.style.top = (parseFloat(node.style.top) - 4) + 'px'; 
-                    highlight.style.height = '30px'; 
 
-                    // PERBAIKAN: Tempelkan kotak ke pdf-wrapper, bukan text-layer agar tidak dibatasi oleh PDF.js
+                    highlight.style.left = '2%';
+                    highlight.style.width = '96%';
+                    highlight.style.top = (parseFloat(node.style.top) - 4) + 'px';
+                    highlight.style.height = '30px';
+
                     document.getElementById('pdf-wrapper').appendChild(highlight);
-                    
-                    // Gulir container agar kotak terlihat di tengah tanpa menggulir seluruh halaman
+
                     const container = document.querySelector('.pdf-container');
                     const scrollY = highlight.offsetTop - (container.clientHeight / 2) + (highlight.clientHeight / 2);
                     container.scrollTo({ top: scrollY, behavior: 'smooth' });
-                    
+
                     pasangEventKotak(highlight);
 
                     kotakDibuat = true;
                 }
             });
-        }
+        };
 
         window.buatKotakManual = function() {
             if (!pdfDoc) { alert("⚠️ Peringatan: Silakan pilih Dokumen RKPD terlebih dahulu!"); return; }
             document.querySelectorAll('.pdf-highlight').forEach(e => e.remove());
-            
+
             const highlight = document.createElement('div');
             highlight.className = 'pdf-highlight';
-            
-            highlight.style.left = '5%'; 
-            highlight.style.width = '90%'; 
-            highlight.style.top = '150px'; 
-            highlight.style.height = '100px'; 
-            
+
+            highlight.style.left = '5%';
+            highlight.style.width = '90%';
+            highlight.style.top = '150px';
+            highlight.style.height = '100px';
+
             document.getElementById('pdf-wrapper').appendChild(highlight);
             pasangEventKotak(highlight);
-            
-            // Gulir container agar kotak terlihat di tengah
+
             const container = document.querySelector('.pdf-container');
             const scrollY = highlight.offsetTop - (container.clientHeight / 2) + (highlight.clientHeight / 2);
             container.scrollTo({ top: Math.max(0, scrollY), behavior: 'smooth' });
-        }
+        };
 
         function pasangEventKotak(highlight) {
             highlight.addEventListener('mousemove', function(e) {
-                if (isDraggingBox) return; 
+                const drag = window.__rkpdDragState;
+                if (drag.isDraggingBox) return;
 
                 const rect = highlight.getBoundingClientRect();
                 const x = (e.clientX - rect.left);
                 const y = (e.clientY - rect.top);
                 const w = rect.width;
                 const h = rect.height;
-                const t = 10; 
+                const t = 10;
 
                 let cursor = 'move';
                 let action = 'move';
@@ -386,101 +378,156 @@
                 else if (y > h - t) { cursor = 'ns-resize'; action = 'resize-s'; }
                 else if (x < t) { cursor = 'ew-resize'; action = 'resize-w'; }
                 else if (x > w - t) { cursor = 'ew-resize'; action = 'resize-e'; }
-                
+
                 highlight.style.cursor = cursor;
-                highlight.dataset.action = action; 
+                highlight.dataset.action = action;
             });
 
             highlight.addEventListener('mousedown', function(e) {
-                isDraggingBox = true;
-                activeHighlight = highlight;
-                currentAction = highlight.dataset.action || 'move';
-                
-                startX = e.clientX;
-                startY = e.clientY;
-                startTop = highlight.offsetTop;
-                startLeft = highlight.offsetLeft;
-                startW = highlight.offsetWidth;
-                startH = highlight.offsetHeight;
-                
-                e.preventDefault(); 
+                const drag = window.__rkpdDragState;
+                drag.isDraggingBox = true;
+                drag.activeHighlight = highlight;
+                drag.currentAction = highlight.dataset.action || 'move';
+
+                drag.startX = e.clientX;
+                drag.startY = e.clientY;
+                drag.startTop = highlight.offsetTop;
+                drag.startLeft = highlight.offsetLeft;
+                drag.startW = highlight.offsetWidth;
+                drag.startH = highlight.offsetHeight;
+
+                e.preventDefault();
             });
         }
 
-        // ================= MESIN PENGGERAK BEBAS DI SELURUH LAYAR =================
-        document.addEventListener('mousemove', function(e) {
-            if (!isDraggingBox || !activeHighlight) return;
-            
-            let dx = (e.clientX - startX);
-            let dy = (e.clientY - startY);
-            
-            if (currentAction === 'move') {
-                activeHighlight.style.top = (startTop + dy) + 'px';
-                activeHighlight.style.left = (startLeft + dx) + 'px';
-            } else {
-                if (currentAction.includes('e')) {
-                    activeHighlight.style.width = Math.max(20, startW + dx) + 'px';
-                }
-                if (currentAction.includes('s')) {
-                    activeHighlight.style.height = Math.max(20, startH + dy) + 'px';
-                }
-                if (currentAction.includes('w')) {
-                    let newW = startW - dx;
-                    if (newW > 20) {
-                        activeHighlight.style.left = (startLeft + dx) + 'px';
-                        activeHighlight.style.width = newW + 'px';
+        if (!window.__rkpdGlobalDragListenersAdded) {
+            window.__rkpdGlobalDragListenersAdded = true;
+
+            document.addEventListener('mousemove', function(e) {
+                const drag = window.__rkpdDragState;
+                if (!drag || !drag.isDraggingBox || !drag.activeHighlight || !drag.activeHighlight.isConnected) return;
+
+                let dx = (e.clientX - drag.startX);
+                let dy = (e.clientY - drag.startY);
+
+                if (drag.currentAction === 'move') {
+                    drag.activeHighlight.style.top = (drag.startTop + dy) + 'px';
+                    drag.activeHighlight.style.left = (drag.startLeft + dx) + 'px';
+                } else {
+                    if (drag.currentAction.includes('e')) {
+                        drag.activeHighlight.style.width = Math.max(20, drag.startW + dx) + 'px';
+                    }
+                    if (drag.currentAction.includes('s')) {
+                        drag.activeHighlight.style.height = Math.max(20, drag.startH + dy) + 'px';
+                    }
+                    if (drag.currentAction.includes('w')) {
+                        let newW = drag.startW - dx;
+                        if (newW > 20) {
+                            drag.activeHighlight.style.left = (drag.startLeft + dx) + 'px';
+                            drag.activeHighlight.style.width = newW + 'px';
+                        }
+                    }
+                    if (drag.currentAction.includes('n')) {
+                        let newH = drag.startH - dy;
+                        if (newH > 20) {
+                            drag.activeHighlight.style.top = (drag.startTop + dy) + 'px';
+                            drag.activeHighlight.style.height = newH + 'px';
+                        }
                     }
                 }
-                if (currentAction.includes('n')) {
-                    let newH = startH - dy;
-                    if (newH > 20) {
-                        activeHighlight.style.top = (startTop + dy) + 'px';
-                        activeHighlight.style.height = newH + 'px';
-                    }
+            });
+
+            document.addEventListener('mouseup', function() {
+                if (window.__rkpdDragState) {
+                    window.__rkpdDragState.isDraggingBox = false;
+                    window.__rkpdDragState.activeHighlight = null;
                 }
+            });
+        }
+
+        function initRkpdPreview() {
+            const wrapper = document.getElementById('pdf-wrapper');
+            if (!wrapper || wrapper.dataset.initialized === 'true') return;
+            if (typeof pdfjsLib === 'undefined') {
+                setTimeout(initRkpdPreview, 50);
+                return;
             }
-        });
 
-        document.addEventListener('mouseup', function() {
-            isDraggingBox = false;
-            activeHighlight = null;
-        });
+            wrapper.dataset.initialized = 'true';
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-        // ================= DOUBLE CLICK UNTUK SPAWN INSTAN =================
-        document.getElementById('pdf-wrapper').addEventListener('dblclick', function(e) {
-            // Hindari double click pada kotak yang sudah ada
-            if(e.target.classList.contains('pdf-highlight') || e.target.closest('.pdf-highlight')) return;
+            canvas = document.getElementById('pdf-canvas');
+            ctx = canvas ? canvas.getContext('2d') : null;
+            textLayerDiv = document.getElementById('text-layer');
 
-            document.querySelectorAll('.pdf-highlight').forEach(el => el.remove());
-            const highlight = document.createElement('div');
-            highlight.className = 'pdf-highlight';
-            
-            const rect = this.getBoundingClientRect();
-            // Ambil posisi Y dari titik klik
-            const clickY = e.clientY - rect.top;
-            
-            highlight.style.left = '2%'; 
-            highlight.style.width = '96%'; 
-            highlight.style.top = Math.max(0, clickY - 20) + 'px'; // Center-kan height 40px ke titik klik
-            highlight.style.height = '40px'; 
-            
-            this.appendChild(highlight);
-            pasangEventKotak(highlight);
-        });
-
-        // ================= TANGKAP KOORDINAT SAAT EKSPOR =================
-        document.getElementById('form-potong').addEventListener('submit', function(e) {
-            const highlight = document.querySelector('.pdf-highlight');
-            if (highlight) {
-                const canvasHeight = document.getElementById('pdf-canvas').height;
-                const canvasWidth = document.getElementById('pdf-canvas').width;
-                
-                document.getElementById('hl-y').value = (highlight.offsetTop / canvasHeight) * 100;
-                document.getElementById('hl-x').value = (highlight.offsetLeft / canvasWidth) * 100;
-                document.getElementById('hl-h').value = (highlight.offsetHeight / canvasHeight) * 100;
-                document.getElementById('hl-w').value = (highlight.offsetWidth / canvasWidth) * 100;
-                document.getElementById('hl-halaman').value = pageNum;
+            const btnPrev = document.getElementById('btn-prev');
+            if (btnPrev) {
+                btnPrev.addEventListener('click', () => {
+                    if (!pdfDoc || pageNum <= 1) return;
+                    pageNum--;
+                    queueRenderPage(pageNum);
+                });
             }
-        });
+
+            const btnNext = document.getElementById('btn-next');
+            if (btnNext) {
+                btnNext.addEventListener('click', () => {
+                    if (!pdfDoc || pageNum >= pdfDoc.numPages) return;
+                    pageNum++;
+                    queueRenderPage(pageNum);
+                });
+            }
+
+            wrapper.addEventListener('dblclick', function(e) {
+                if(e.target.classList.contains('pdf-highlight') || e.target.closest('.pdf-highlight')) return;
+
+                document.querySelectorAll('.pdf-highlight').forEach(el => el.remove());
+                const highlight = document.createElement('div');
+                highlight.className = 'pdf-highlight';
+
+                const rect = this.getBoundingClientRect();
+                const clickY = e.clientY - rect.top;
+
+                highlight.style.left = '2%';
+                highlight.style.width = '96%';
+                highlight.style.top = Math.max(0, clickY - 20) + 'px';
+                highlight.style.height = '40px';
+
+                this.appendChild(highlight);
+                pasangEventKotak(highlight);
+            });
+
+            const formPotong = document.getElementById('form-potong');
+            if (formPotong) {
+                formPotong.addEventListener('submit', function() {
+                    const highlight = document.querySelector('.pdf-highlight');
+                    if (highlight && canvas) {
+                        const canvasHeight = canvas.height;
+                        const canvasWidth = canvas.width;
+
+                        document.getElementById('hl-y').value = (highlight.offsetTop / canvasHeight) * 100;
+                        document.getElementById('hl-x').value = (highlight.offsetLeft / canvasWidth) * 100;
+                        document.getElementById('hl-h').value = (highlight.offsetHeight / canvasHeight) * 100;
+                        document.getElementById('hl-w').value = (highlight.offsetWidth / canvasWidth) * 100;
+                        document.getElementById('hl-halaman').value = pageNum;
+                    }
+                });
+            }
+        }
+
+        window.__initRkpdPreviewPage = initRkpdPreview;
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initRkpdPreview, { once: true });
+        } else {
+            initRkpdPreview();
+        }
+        if (!window.__rkpdPreviewNavListener) {
+            window.__rkpdPreviewNavListener = true;
+            document.addEventListener('livewire:navigated', () => {
+                if (typeof window.__initRkpdPreviewPage === 'function') window.__initRkpdPreviewPage();
+            });
+        }
+    })();
     </script>
 </x-app-layout>

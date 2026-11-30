@@ -295,6 +295,7 @@
 <script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
 
 <script>
+(() => {
     const daftarUndangan = ["Bupati Tapin", "Wakil Bupati Tapin", "Sekretaris Daerah Kabupaten Tapin", "Asisten Pemerintahan dan Kesejahteraan Rakyat", "Asisten Ekonomi dan Pembangunan", "Asisten Administrasi Umum", "Staf Ahlli Bidang Pemerintahan, Hukum dan Politik", "Staf Ahli Bidang Ekonomi, Keuangan & Pembangunan", "Staf Ahli Bidang Kemasyarakatan & SDM", "Sekretaris DPRD Kabupaten Tapin", "PLT. Inspektorat/Inspektur Kabupaten Tapin", "Kepala Badan Perencanaan Pembangunan, Penelitian, dan Pengembangan Kabupaten Tapin", "Kepala Badan Keuangan Dan Aset Daerah Kabupaten Tapin", "Kepala Badan Pendapatan Daerah Kabupaten Tapin", "Kepala Badan Kepegawaian dan Pengembangan Sumber Daya Manusia Kabupaten Tapin", "Kepala Badan Penanggulangan Bencana Daerah Kabupaten Tapin", "Kepala Badan Kesatuan Bangsa dan Politik Kabupaten Tapin", "Kepala Dinas Ketahanan Pangan Kabupaten Tapin", "Kepala Dinas Perpustakaan dan Kearsipan Kabupaten Tapin", "Kepala Dinas Perhubungan Kabupaten Tapin", "Kepala Satuan Polisi Pamong Praja dan Kebakaran Kabupaten Tapin", "Plt. Kepala Dinas Pengendalian Penduduk dan Keluarga Berencana Kabupaten Tapin", "Kepala Dinas Kesehatan Kabupaten Tapin", "Kepala Dinas Pemberdayaan Masyarakat dan Desa Kabupaten Tapin", "Kepala Dinas Tenaga Kerja Kabupaten Tapin", "Kepala Dinas Pendidikan Kabupaten Tapin", "Kepala Dinas Pemuda dan Olahraga Kabupaten Tapin", "Kepala Dinas Sosial Kabupaten Tapin", "Kepala Dinas Pertanian Kabupaten Tapin", "Kepala Dinas Komunikasi dan Informatika Kabupaten Tapin", "Kepala Dinas Kebudayaan dan Pariwisata Kabupaten Tapin", "Kepala Dinas Pekerjaan Umum dan Penataan Ruang Kabupaten Tapin", "Kepala Dinas Perumahan, Kawasan Permukiman dan Pertanahan Kabupaten Tapin", "Kepala Dinas Pemberdayaan Perempuan dan Perlindungan Anak Kabupaten Tapin", "Kepala Dinas Perindustrian Kabupaten Tapin", "Kepala Dinas Lingkungan Hidup Kabupaten Tapin", "Kepala Dinas Perdagangan Kabupaten Tapin", "Kepala Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu Kabupaten Tapin", "Kepala Dinas Kependudukan dan Pencatatan Sipil Kabupaten Tapin", "Kepala Dinas Perikanan Kabupaten Tapin", "Kepala Bagian Tata Pemerintahan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Kesejahteraan Rakyat Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Protokol dan Komunikasi Pimpinan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Perekonomi dan Administrasi Pembangunan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Perlengkapan dan Rumah Tangga Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Pengadaan Barang dan Jasa Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Hukum Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Umum Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Organisasi Sekretariat Daerah Kabupaten Tapin", "Camat Tapin Utara Kabupaten Tapin", "Camat Tapin Selatan Kabupaten Tapin", "Camat Tapin Tengah Kabupaten Tapin", "Camat Bakarangan Kabupaten Tapin", "Camat Bungur Kabupaten Tapin", "Plt. Camat Binuang Kabupaten Tapin", "Camat Candi Laras Selatan Kabupaten Tapin", "Camat Piani Kabupaten Tapin", "Camat Salam Babaris Kabupaten Tapin", "Camat Hatungun Kabupaten Tapin", "Camat Lokpaikat Kabupaten Tapin", "Plt. Camat Candi Laras Utara Kabupaten Tapin", "Direktur BLUD Datu Sanggul Kabupaten Tapin", "Kepala UPTD Puskesmas se Kabupaten Tapin Kabupaten Tapin"];
 
     function formatTanggal(dateStr) {
@@ -457,7 +458,8 @@
 
     function initCheckboxes() {
         const container = document.getElementById('checkbox_container');
-        if(!container) return;
+        if (!container) return;
+        container.innerHTML = '';
         daftarUndangan.forEach((nama, index) => {
             const div = document.createElement('div');
             div.className = "flex items-start";
@@ -631,30 +633,54 @@
         }
     }
 
-    window.onload = function() {
+    function initFlatpickr() {
+        const tglInput = document.getElementById("in_tgl_acara");
+        if (!tglInput || tglInput._flatpickr) return;
+        if (typeof flatpickr === 'undefined') {
+            setTimeout(initFlatpickr, 50);
+            return;
+        }
+        flatpickr(tglInput, {
+            mode: "range",
+            dateFormat: "Y-m-d",
+            locale: (flatpickr.l10ns && flatpickr.l10ns.id) ? "id" : undefined,
+            onChange: function(selectedDates) {
+                // KUNCI UTAMA: Simpan kalender ke memori global agar kebal dari reset sistem
+                window.backupTglAcara = selectedDates;
+                updatePreview();
+            }
+        });
+    }
+
+    function initUndanganTemplate() {
+        const container = document.getElementById('checkbox_container');
+        if (!container || container.dataset.initialized === 'true') return;
+        container.dataset.initialized = 'true';
+
+        window.backupTglAcara = null;
         initCheckboxes();
         updatePreview();
-    };
-
-    document.addEventListener("DOMContentLoaded", function() {
         dragElement(document.getElementById("box_qr_draggable"));
-        const tombolUpload = document.getElementById('in_qr_code');
-        if (tombolUpload) {
-            tombolUpload.addEventListener('change', window.previewQRCode);
-        }
-        
-        if(document.getElementById("in_tgl_acara")) {
-                flatpickr("#in_tgl_acara", {
-                    mode: "range",
-                    dateFormat: "Y-m-d",
-                    locale: "id", 
-                    onChange: function(selectedDates, dateStr, instance) {
-                        // KUNCI UTAMA: Simpan kalender ke memori global agar kebal dari reset sistem
-                        window.backupTglAcara = selectedDates;
-                        updatePreview(); 
-                    }
-                });
-            }
-    });
+        initFlatpickr();
+    }
+
+    window.updatePreview = updatePreview;
+    window.toggleSelectAll = toggleSelectAll;
+    window.renderDaftarUndangan = renderDaftarUndangan;
+    window.simpanDanCetak = simpanDanCetak;
+    window.__initUndanganPage = initUndanganTemplate;
+
+    if (document.readyState === 'loading') {
+        document.addEventListener("DOMContentLoaded", initUndanganTemplate, { once: true });
+    } else {
+        initUndanganTemplate();
+    }
+    if (!window.__undanganNavListener) {
+        window.__undanganNavListener = true;
+        document.addEventListener('livewire:navigated', () => {
+            if (typeof window.__initUndanganPage === 'function') window.__initUndanganPage();
+        });
+    }
+})();
 </script>
 </x-app-layout>

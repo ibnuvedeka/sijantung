@@ -12,7 +12,7 @@
     @livewireStyles
 
     <script>
-        (function() {
+        window.applySijantungTheme = function() {
             try {
                 var theme = localStorage.getItem('theme');
                 if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -24,22 +24,27 @@
                 if (custom.accent) document.documentElement.style.setProperty('--accent-primary', custom.accent);
                 if (custom.sidebar) document.documentElement.style.setProperty('--sidebar-bg', custom.sidebar);
             } catch(e) {}
-        })();
+        };
+        window.applySijantungTheme();
     </script>
 
     <style>
         :root {
             --accent-primary: #001F5B;
             --sidebar-bg: #ffffff;
+            --livewire-progress-bar-color: #FFC000 !important;
         }
         .dark {
             --accent-primary: #FFC000;
             --sidebar-bg: #0f172a;
         }
+        #nprogress .bar { background: #FFC000 !important; }
+        #nprogress .peg { box-shadow: 0 0 10px #FFC000, 0 0 5px #FFC000 !important; }
+        #nprogress .spinner-icon { border-top-color: #FFC000 !important; border-left-color: #FFC000 !important; }
         [x-cloak] { display: none !important; }
     </style>
 </head>
-<body class="bg-[#f8fafc] dark:bg-[#090e1a] text-slate-800 dark:text-slate-100 font-sans text-base antialiased" 
+<body class="bg-[#F8FAFC] dark:bg-[#090e1a] text-slate-800 dark:text-slate-100 font-sans text-base antialiased" 
       x-data="{ 
           mobileOpen: false, 
           isDark: document.documentElement.classList.contains('dark'),
@@ -147,7 +152,7 @@
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                         </button>
 
-                        <div x-show="open" @click.outside="open = false" x-cloak class="absolute right-0 mt-1.5 w-52 bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs py-1.5 z-50">
+                        <div x-show="open" @click.outside="open = false" x-cloak class="absolute right-0 mt-1.5 w-52 bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs py-1.5 z-50">
                             <a href="{{ route('settings.profile') }}" wire:navigate class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
                                 Profil Saya
                             </a>
@@ -157,7 +162,7 @@
                             <a href="{{ route('settings.theme') }}" wire:navigate class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
                                 Desainer Tema
                             </a>
-                            <div class="my-1.5 border-t border-slate-200 dark:border-slate-800"></div>
+                            <div class="my-1.5 border-t border-slate-200/80 dark:border-slate-800"></div>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf
                                 <button type="submit" class="w-full text-left px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/20">
@@ -170,7 +175,7 @@
             </header>
 
             {{-- Main Content Canvas --}}
-            <main class="flex-1 overflow-y-auto p-6 bg-[#f8fafc] dark:bg-[#090e1a]">
+            <main class="flex-1 overflow-y-auto p-6 bg-[#F8FAFC] dark:bg-[#090e1a]">
                 <div class="max-w-7xl mx-auto space-y-6 print:max-w-none print:space-y-0">
                     {{ $slot }}
                 </div>
@@ -219,5 +224,21 @@
     </div>
 
     @livewireScripts
+
+    <script data-navigate-once>
+        if (!window.__sijantungThemeListenerAdded) {
+            window.__sijantungThemeListenerAdded = true;
+            document.addEventListener('alpine:navigating', (e) => {
+                if (e.detail && typeof e.detail.onSwap === 'function') {
+                    e.detail.onSwap(() => {
+                        if (typeof window.applySijantungTheme === 'function') window.applySijantungTheme();
+                    });
+                }
+            });
+            document.addEventListener('livewire:navigated', () => {
+                if (typeof window.applySijantungTheme === 'function') window.applySijantungTheme();
+            });
+        }
+    </script>
 </body>
 </html>

@@ -18,7 +18,7 @@
                 <h2 class="text-sm font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Daftar Menu Navigasi</h2>
                 <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Atur hierarki menu multi-level, urutan tampilan, dan keterkaitan perannya.</p>
             </div>
-            <a href="{{ route('menus.create') }}" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#001F5B] hover:bg-[#001744] dark:bg-[#FFC000] dark:text-[#001F5B] dark:hover:bg-[#e6ac00] rounded-lg transition-colors">
+            <a href="{{ route('menus.create') }}" wire:navigate class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#001F5B] hover:bg-[#001744] dark:bg-[#FFC000] dark:text-[#001F5B] dark:hover:bg-[#e6ac00] rounded-lg transition-colors">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
                 <span>Tambah Menu</span>
             </a>
@@ -74,7 +74,7 @@
                             </td>
                             <td class="py-3.5 px-4 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-2">
-                                    <a href="{{ route('menus.edit', $menu) }}" class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                    <a href="{{ route('menus.edit', $menu) }}" wire:navigate class="px-3.5 py-2 text-sm font-semibold border border-slate-200 dark:border-slate-700 rounded-lg text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                                         Edit
                                     </a>
                                     <form method="POST" action="{{ route('menus.destroy', $menu) }}" onsubmit="return confirm('Apakah Anda yakin ingin menghapus menu ini?');" class="inline">

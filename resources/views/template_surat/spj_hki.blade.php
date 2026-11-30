@@ -432,6 +432,7 @@ Tingkat I / IV/b</span>
     </div>
 
 <script>
+(() => {
     // Fungsi konversi angka ke terbilang (Bahasa Indonesia)
     function terbilang(angka) {
         var bilangan = [
@@ -536,12 +537,32 @@ Tingkat I / IV/b</span>
         document.getElementById('out_rek_tanda_terima').innerText = rek;
     }
 
-    // Jalankan preview pertama kali halaman dimuat
-    window.onload = function() {
-        const today = new Date().toISOString().split('T')[0];
-        document.getElementById('in_tgl_kuitansi').value = today;
+    function initSpjHkiTemplate() {
+        const tglEl = document.getElementById('in_tgl_kuitansi');
+        if (!tglEl || tglEl.dataset.initialized === 'true') return;
+        tglEl.dataset.initialized = 'true';
+
+        if (!tglEl.value) {
+            tglEl.value = new Date().toISOString().split('T')[0];
+        }
         updatePreview();
-    };
+    }
+
+    window.updatePreview = updatePreview;
+    window.simpanDanCetak = simpanDanCetak;
+    window.__initSpjHkiPage = initSpjHkiTemplate;
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSpjHkiTemplate, { once: true });
+    } else {
+        initSpjHkiTemplate();
+    }
+    if (!window.__spjHkiNavListener) {
+        window.__spjHkiNavListener = true;
+        document.addEventListener('livewire:navigated', () => {
+            if (typeof window.__initSpjHkiPage === 'function') window.__initSpjHkiPage();
+        });
+    }
 
     // FUNGSI AJAX SIMPAN KE DATABASE LALU CETAK
     async function simpanDanCetak() {
@@ -608,5 +629,6 @@ Tingkat I / IV/b</span>
             btnCetak.disabled = false;
         }
     }
+})();
 </script>
 </x-app-layout>

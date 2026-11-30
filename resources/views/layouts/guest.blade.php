@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,8 +14,32 @@
 
     <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    
+    @livewireStyles
+
+    <script>
+        window.applySijantungTheme = function() {
+            try {
+                var theme = localStorage.getItem('theme');
+                if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                    document.documentElement.classList.add('dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                }
+                var custom = JSON.parse(localStorage.getItem('sijantung_custom_theme') || '{}');
+                if (custom.accent) document.documentElement.style.setProperty('--accent-primary', custom.accent);
+                if (custom.sidebar) document.documentElement.style.setProperty('--sidebar-bg', custom.sidebar);
+            } catch(e) {}
+        };
+        window.applySijantungTheme();
+    </script>
+
     <style>
+        :root {
+            --livewire-progress-bar-color: #FFC000 !important;
+        }
+        #nprogress .bar { background: #FFC000 !important; }
+        #nprogress .peg { box-shadow: 0 0 10px #FFC000, 0 0 5px #FFC000 !important; }
+        #nprogress .spinner-icon { border-top-color: #FFC000 !important; border-left-color: #FFC000 !important; }
         body { font-family: 'Inter', sans-serif; }
         .glass-card { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.5); }
         .dark .glass-card { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
@@ -45,7 +69,7 @@
 
     <div class="relative z-10 w-full flex flex-col items-center">
         <div>
-            <a href="/">
+            <a href="/" wire:navigate>
                 <img src="{{ asset('images/logo-sijantung.png') }}" onerror="this.src='{{ asset('images/logo.png') }}'" alt="Logo SIJANTUNG" class="h-32 w-auto mx-auto object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.8)] dark:drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]">
             </a>
         </div>
@@ -54,5 +78,23 @@
             {{ $slot }}
         </div>
     </div>
+
+    @livewireScripts
+
+    <script data-navigate-once>
+        if (!window.__sijantungThemeListenerAdded) {
+            window.__sijantungThemeListenerAdded = true;
+            document.addEventListener('alpine:navigating', (e) => {
+                if (e.detail && typeof e.detail.onSwap === 'function') {
+                    e.detail.onSwap(() => {
+                        if (typeof window.applySijantungTheme === 'function') window.applySijantungTheme();
+                    });
+                }
+            });
+            document.addEventListener('livewire:navigated', () => {
+                if (typeof window.applySijantungTheme === 'function') window.applySijantungTheme();
+            });
+        }
+    </script>
 </body>
 </html>
