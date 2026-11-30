@@ -140,6 +140,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/kartu-kendali', [KartuKendaliController::class, 'store'])->name('kartukendali.store');
         Route::put('/kartu-kendali/{id}', [KartuKendaliController::class, 'update'])->name('kartukendali.update');
         Route::delete('/kartu-kendali/{id}', [KartuKendaliController::class, 'destroy'])->name('kartukendali.destroy');
+        Route::delete('/kartu-kendali/rka-all', [KartuKendaliController::class, 'destroyAllRka'])
+            ->name('kartukendali.rka.destroyAll');
     });
     
     // Rute RBAC & Manajemen Menu (role:Admin)

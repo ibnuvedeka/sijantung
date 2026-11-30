@@ -213,186 +213,222 @@
                     <table class="w-full text-left border-collapse min-w-[760px]">
                         <thead>
                             <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                <th class="py-3.5 px-4 w-8"></th>
-                                <th class="py-3.5 px-4">Kegiatan & Sub Kegiatan</th>
-                                <th class="py-3.5 px-4">Rekening Belanja</th>
-                                <th class="py-3.5 px-4 text-right">Pagu</th>
-                                <th class="py-3.5 px-4 text-right">Terserap & Progres</th>
-                                <th class="py-3.5 px-4 text-right">Sisa Saldo</th>
+                                <th colspan="4" class="p-0">
+                                    <div class="grid grid-cols-12 items-center py-3.5 px-4 gap-3">
+                                        <div class="col-span-6">Program, Kegiatan, Sub Kegiatan &amp; Rekening Belanja</div>
+                                        <div class="col-span-2 text-right">Pagu</div>
+                                        <div class="col-span-2 text-right">Terserap &amp; Progres</div>
+                                        <div class="col-span-2 text-right">Sisa Saldo</div>
+                                    </div>
+                                </th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-                            <template x-if="dashFilteredRkas.length === 0">
+                            <template x-if="dashGroupedRkas.length === 0">
                                 <tr>
-                                    <td colspan="6" class="py-12 px-4 text-center text-sm text-slate-400 dark:text-slate-500 italic">
+                                    <td colspan="4" class="py-12 px-4 text-center text-sm text-slate-400 dark:text-slate-500 italic">
                                         Tidak ada data RKA yang sesuai filter.
                                     </td>
                                 </tr>
                             </template>
 
-                            <template x-for="rka in dashFilteredRkas" :key="rka.id">
-                                <tr class="group transition-colors">
-                                    <td colspan="6" class="p-0">
-                                        {{-- Summary Row --}}
-                                        <div @click="toggleExpand(rka.id)"
-                                             class="grid grid-cols-12 items-start cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors py-3.5 px-4 gap-3">
-                                            <div class="col-span-12 lg:col-span-4 flex items-start gap-3">
-                                                <button type="button" class="mt-0.5 text-slate-400 group-hover:text-[#001F5B] dark:group-hover:text-[#FFC000] shrink-0">
-                                                    <svg class="w-5 h-5 transition-transform" :class="isExpanded(rka.id) ? 'rotate-90 text-[#001F5B] dark:text-[#FFC000]' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                                                    </svg>
-                                                </button>
-                                                <div class="min-w-0">
-                                                    <div class="font-medium text-slate-800 dark:text-slate-100 leading-snug" x-text="rka.kegiatan || '-'"></div>
-                                                    <div class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1" x-text="rka.sub_kegiatan || '-'"></div>
-                                                    <div class="flex flex-wrap gap-1.5 mt-1.5">
-                                                        <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" x-text="'TA ' + (rka.tahun_anggaran || '2026')"></span>
-                                                        <template x-if="rka.sumber_dana">
-                                                            <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[#001F5B] dark:text-blue-300" x-text="rka.sumber_dana"></span>
-                                                        </template>
-                                                    </div>
+                            <template x-for="grp in dashGroupedRkas" :key="grp.key">
+                                <tr>
+                                    <td colspan="4" class="p-0">
+                                        {{-- Group Header: Program, Kegiatan, Sub Kegiatan + Subtotals --}}
+                                        <div class="grid grid-cols-12 items-start bg-slate-50/70 dark:bg-slate-900/40 py-3.5 px-4 gap-3 border-b border-slate-100 dark:border-slate-800/80">
+                                            <div class="col-span-12 lg:col-span-6 min-w-0 space-y-1">
+                                                <div class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] leading-snug">
+                                                    <span class="uppercase tracking-wider opacity-75">Program:</span>
+                                                    <span x-text="grp.program"></span>
+                                                </div>
+                                                <div class="font-bold text-slate-800 dark:text-slate-100 leading-snug" x-text="grp.kegiatan"></div>
+                                                <div class="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 leading-snug" x-text="grp.sub_kegiatan"></div>
+                                                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                                                    <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300" x-text="'TA ' + grp.tahun_anggaran"></span>
+                                                    <template x-if="grp.sumber_dana">
+                                                        <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[#001F5B] dark:text-blue-300" x-text="grp.sumber_dana"></span>
+                                                    </template>
+                                                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-[#FFC000]" x-text="grp.items.length + ' Rekening Belanja'"></span>
                                                 </div>
                                             </div>
 
-                                            <div class="col-span-12 lg:col-span-4 min-w-0">
-                                                <code class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000]" x-text="rka.kode"></code>
-                                                <div class="font-medium text-slate-700 dark:text-slate-200 mt-1.5" x-text="rka.nama"></div>
-                                                <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
-                                                    <span x-text="(rka.rincian_items ? rka.rincian_items.length : 0) + ' komponen SSH/SBU'"></span>
-                                                    <span>&bull;</span>
-                                                    <span x-text="getTransaksisForRka(rka.id).length + ' transaksi'"></span>
-                                                </div>
-                                            </div>
-
-                                            <div class="col-span-4 lg:col-span-1 text-right font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
-                                                 x-text="formatRupiah(rka.pagu)"></div>
+                                            <div class="col-span-4 lg:col-span-2 text-right font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap"
+                                                 x-text="formatRupiah(grp.totalPagu)"></div>
 
                                             <div class="col-span-4 lg:col-span-2 text-right whitespace-nowrap">
-                                                <div class="font-semibold text-amber-600 dark:text-[#FFC000]" x-text="formatRupiah(Number(rka.pagu) - Number(rka.sisa))"></div>
+                                                <div class="font-bold text-amber-600 dark:text-[#FFC000]" x-text="formatRupiah(grp.totalTerserap)"></div>
                                                 <div class="flex items-center justify-end gap-2 mt-1.5">
-                                                    <div class="w-24 h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                                                        <div class="h-full bg-[#001F5B] dark:bg-[#FFC000]" :style="'width:' + getPersenSerapan(rka) + '%'"></div>
+                                                    <div class="w-20 h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                                        <div class="h-full bg-[#001F5B] dark:bg-[#FFC000]" :style="'width:' + getGroupPersenSerapan(grp) + '%'"></div>
                                                     </div>
-                                                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" x-text="getPersenSerapan(rka).toFixed(0) + '%'"></span>
+                                                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400" x-text="getGroupPersenSerapan(grp).toFixed(0) + '%'"></span>
                                                 </div>
                                             </div>
 
-                                            <div class="col-span-4 lg:col-span-1 text-right font-bold whitespace-nowrap"
-                                                 :class="Number(rka.sisa) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
-                                                 x-text="formatRupiah(rka.sisa)"></div>
+                                            <div class="col-span-4 lg:col-span-2 text-right font-bold whitespace-nowrap"
+                                                 :class="grp.totalSisa > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+                                                 x-text="formatRupiah(grp.totalSisa)"></div>
                                         </div>
 
-                                        {{-- Expanded Detail Drawer: Progress + SSH/SBU Items + Transaksis --}}
-                                        <div x-show="isExpanded(rka.id)" x-cloak
-                                             class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 px-6 py-4 space-y-4">
+                                        {{-- Rekening Belanja Rows Underneath (Same 1st Column) --}}
+                                        <div class="divide-y divide-slate-100 dark:divide-slate-800/70">
+                                            <template x-for="rka in grp.items" :key="rka.id">
+                                                <div>
+                                                    <div @click="toggleExpand(rka.id)"
+                                                         class="group grid grid-cols-12 items-start cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors py-3 px-4 gap-3">
+                                                        <div class="col-span-12 lg:col-span-6 min-w-0 pl-3 lg:pl-5 border-l-2 border-[#001F5B]/30 dark:border-[#FFC000]/40 flex items-start gap-2.5">
+                                                            <button type="button" class="mt-0.5 text-slate-400 group-hover:text-[#001F5B] dark:group-hover:text-[#FFC000] shrink-0">
+                                                                <svg class="w-4 h-4 transition-transform" :class="isExpanded(rka.id) ? 'rotate-90 text-[#001F5B] dark:text-[#FFC000]' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                                                                </svg>
+                                                            </button>
+                                                            <div class="min-w-0">
+                                                                <div class="flex flex-wrap items-center gap-2">
+                                                                    <code class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000]" x-text="rka.kode"></code>
+                                                                    <span class="font-medium text-slate-700 dark:text-slate-200" x-text="rka.nama"></span>
+                                                                </div>
+                                                                <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                                                    <span x-text="(rka.rincian_items ? rka.rincian_items.length : 0) + ' komponen SSH/SBU'"></span>
+                                                                    <span>&bull;</span>
+                                                                    <span x-text="getTransaksisForRka(rka.id).length + ' transaksi'"></span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
 
-                                            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-                                                <div class="text-sm text-slate-600 dark:text-slate-300">
-                                                    <span class="font-semibold">Program:</span> <span x-text="rka.program || '-'"></span>
-                                                </div>
-                                                <div class="flex items-center gap-2.5">
-                                                    <template x-if="canInputTransaksi && Number(rka.sisa) > 0">
-                                                        <button type="button" @click="quickInputTransaksi(rka)"
-                                                                class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
-                                                            + Catat Transaksi
-                                                        </button>
-                                                    </template>
-                                                    <button type="button" @click="quickPrintLaporan(rka)"
-                                                            class="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
-                                                        Preview Laporan
-                                                    </button>
-                                                </div>
-                                            </div>
+                                                        <div class="col-span-4 lg:col-span-2 text-right font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                                                             x-text="formatRupiah(rka.pagu)"></div>
 
-                                            {{-- SSH / SBU Items Table --}}
-                                            <div>
-                                                <h4 class="text-xs font-semibold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000] mb-2">
-                                                    Rincian Komponen SSH / SBU (<span x-text="rka.rincian_items ? rka.rincian_items.length : 0"></span>)
-                                                </h4>
-                                                <template x-if="!rka.rincian_items || rka.rincian_items.length === 0">
-                                                    <p class="text-sm text-slate-400 dark:text-slate-500 italic">Belum ada rincian komponen SSH/SBU terlampir pada rekening ini.</p>
-                                                </template>
-                                                <template x-if="rka.rincian_items && rka.rincian_items.length > 0">
-                                                    <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
-                                                        <table class="w-full text-left border-collapse text-sm">
-                                                            <thead>
-                                                                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                                                    <th class="py-3 px-4">Uraian Komponen</th>
-                                                                    <th class="py-3 px-4">Spesifikasi</th>
-                                                                    <th class="py-3 px-4 text-center">Koefisien</th>
-                                                                    <th class="py-3 px-4">Satuan</th>
-                                                                    <th class="py-3 px-4 text-right">Harga Satuan</th>
-                                                                    <th class="py-3 px-4 text-right">Jumlah</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                                                                <template x-for="(comp, idx) in rka.rincian_items" :key="idx">
-                                                                    <tr>
-                                                                        <td class="py-3 px-4 font-medium text-slate-700 dark:text-slate-200" x-text="comp.uraian"></td>
-                                                                        <td class="py-3 px-4 text-slate-500 dark:text-slate-400" x-text="comp.spesifikasi || '-'"></td>
-                                                                        <td class="py-3 px-4 text-center text-slate-700 dark:text-slate-200" x-text="comp.koefisien"></td>
-                                                                        <td class="py-3 px-4 text-slate-600 dark:text-slate-300" x-text="comp.satuan"></td>
-                                                                        <td class="py-3 px-4 text-right text-slate-600 dark:text-slate-300" x-text="formatRupiah(comp.harga_satuan)"></td>
-                                                                        <td class="py-3 px-4 text-right font-semibold text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(comp.jumlah)"></td>
-                                                                    </tr>
-                                                                </template>
-                                                            </tbody>
-                                                        </table>
+                                                        <div class="col-span-4 lg:col-span-2 text-right whitespace-nowrap">
+                                                            <div class="font-medium text-amber-600 dark:text-[#FFC000]" x-text="formatRupiah(Number(rka.pagu) - Number(rka.sisa))"></div>
+                                                            <div class="flex items-center justify-end gap-2 mt-1">
+                                                                <div class="w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                                                    <div class="h-full bg-[#001F5B] dark:bg-[#FFC000]" :style="'width:' + getPersenSerapan(rka) + '%'"></div>
+                                                                </div>
+                                                                <span class="text-xs font-medium text-slate-500 dark:text-slate-400" x-text="getPersenSerapan(rka).toFixed(0) + '%'"></span>
+                                                            </div>
+                                                        </div>
+
+                                                        <div class="col-span-4 lg:col-span-2 text-right font-semibold whitespace-nowrap"
+                                                             :class="Number(rka.sisa) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
+                                                             x-text="formatRupiah(rka.sisa)"></div>
                                                     </div>
-                                                </template>
-                                            </div>
 
-                                            {{-- Chronological Transaksis --}}
-                                            <div>
-                                                <h4 class="text-xs font-semibold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000] mb-2">
-                                                    Riwayat Realisasi Kartu Kendali (<span x-text="getTransaksisForRka(rka.id).length"></span>)
-                                                </h4>
-                                                <template x-if="getTransaksisForRka(rka.id).length === 0">
-                                                    <p class="text-sm text-slate-400 dark:text-slate-500 italic">Belum ada transaksi realisasi pada rekening ini.</p>
-                                                </template>
-                                                <template x-if="getTransaksisForRka(rka.id).length > 0">
-                                                    <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
-                                                        <table class="w-full text-left border-collapse text-sm">
-                                                            <thead>
-                                                                <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                                                    <th class="py-3 px-4 w-28">Tanggal</th>
-                                                                    <th class="py-3 px-4">Uraian Belanja</th>
-                                                                    <th class="py-3 px-4 text-right w-36">Jumlah</th>
-                                                                    <th class="py-3 px-4 text-right w-36">Sisa Saldo</th>
-                                                                    <template x-if="canInputTransaksi">
-                                                                        <th class="py-3 px-4 text-right w-36">Aksi</th>
-                                                                    </template>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                                                                <template x-for="trx in getTransaksisForRka(rka.id)" :key="trx.id">
-                                                                    <tr>
-                                                                        <td class="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap" x-text="trx.tanggal"></td>
-                                                                        <td class="py-3 px-4 text-slate-800 dark:text-slate-100" x-text="trx.uraian"></td>
-                                                                        <td class="py-3 px-4 text-right font-semibold text-amber-600 dark:text-[#FFC000] whitespace-nowrap" x-text="formatRupiah(trx.jumlah)"></td>
-                                                                        <td class="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap" x-text="formatRupiah(trx.sisa_akhir)"></td>
-                                                                        <template x-if="canInputTransaksi">
-                                                                            <td class="py-3 px-4 text-right whitespace-nowrap">
-                                                                                <div class="inline-flex items-center gap-2">
-                                                                                    <button type="button" @click="openEditModal(trx)"
-                                                                                            class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:opacity-80">
-                                                                                        Edit
-                                                                                    </button>
-                                                                                    <button type="button" @click="deleteTransaksi(trx)"
-                                                                                            class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:opacity-80">
-                                                                                        Hapus
-                                                                                    </button>
-                                                                                </div>
-                                                                            </td>
-                                                                        </template>
-                                                                    </tr>
+                                                    {{-- Expanded Detail Drawer: Progress + SSH/SBU Items + Transaksis --}}
+                                                    <div x-show="isExpanded(rka.id)" x-cloak
+                                                         class="border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/60 px-6 py-4 space-y-4">
+
+                                                        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                                                            <div class="text-sm text-slate-600 dark:text-slate-300">
+                                                                <span class="font-semibold">Rekening:</span>
+                                                                <span x-text="rka.kode + ' - ' + rka.nama"></span>
+                                                            </div>
+                                                            <div class="flex items-center gap-2.5">
+                                                                <template x-if="canInputTransaksi && Number(rka.sisa) > 0">
+                                                                    <button type="button" @click="quickInputTransaksi(rka)"
+                                                                            class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
+                                                                        + Catat Transaksi
+                                                                    </button>
                                                                 </template>
-                                                            </tbody>
-                                                        </table>
-                                                    </div>
-                                                </template>
-                                            </div>
+                                                                <button type="button" @click="quickPrintLaporan(rka)"
+                                                                        class="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
+                                                                    Preview Laporan
+                                                                </button>
+                                                            </div>
+                                                        </div>
 
+                                                        {{-- SSH / SBU Items Table --}}
+                                                        <div>
+                                                            <h4 class="text-xs font-semibold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000] mb-2">
+                                                                Rincian Komponen SSH / SBU (<span x-text="rka.rincian_items ? rka.rincian_items.length : 0"></span>)
+                                                            </h4>
+                                                            <template x-if="!rka.rincian_items || rka.rincian_items.length === 0">
+                                                                <p class="text-sm text-slate-400 dark:text-slate-500 italic">Belum ada rincian komponen SSH/SBU terlampir pada rekening ini.</p>
+                                                            </template>
+                                                            <template x-if="rka.rincian_items && rka.rincian_items.length > 0">
+                                                                <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
+                                                                    <table class="w-full text-left border-collapse text-sm">
+                                                                        <thead>
+                                                                            <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                                                <th class="py-3 px-4">Uraian Komponen</th>
+                                                                                <th class="py-3 px-4">Spesifikasi</th>
+                                                                                <th class="py-3 px-4 text-center">Koefisien</th>
+                                                                                <th class="py-3 px-4">Satuan</th>
+                                                                                <th class="py-3 px-4 text-right">Harga Satuan</th>
+                                                                                <th class="py-3 px-4 text-right">Jumlah</th>
+                                                                            </tr>
+                                                                        </thead>
+                                                                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                                                            <template x-for="(comp, idx) in rka.rincian_items" :key="idx">
+                                                                                <tr>
+                                                                                    <td class="py-3 px-4 font-medium text-slate-700 dark:text-slate-200" x-text="comp.uraian"></td>
+                                                                                    <td class="py-3 px-4 text-slate-500 dark:text-slate-400" x-text="comp.spesifikasi || '-'"></td>
+                                                                                    <td class="py-3 px-4 text-center text-slate-700 dark:text-slate-200" x-text="comp.koefisien"></td>
+                                                                                    <td class="py-3 px-4 text-slate-600 dark:text-slate-300" x-text="comp.satuan"></td>
+                                                                                    <td class="py-3 px-4 text-right text-slate-600 dark:text-slate-300" x-text="formatRupiah(comp.harga_satuan)"></td>
+                                                                                    <td class="py-3 px-4 text-right font-semibold text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(comp.jumlah)"></td>
+                                                                                </tr>
+                                                                            </template>
+                                                                        </tbody>
+                                                                    </table>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+
+                                                        {{-- Chronological Transaksis --}}
+                                                        <div>
+                                                            <h4 class="text-xs font-semibold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000] mb-2">
+                                                                Riwayat Realisasi Kartu Kendali (<span x-text="getTransaksisForRka(rka.id).length"></span>)
+                                                            </h4>
+                                                            <template x-if="getTransaksisForRka(rka.id).length === 0">
+                                                                <p class="text-sm text-slate-400 dark:text-slate-500 italic">Belum ada transaksi realisasi pada rekening ini.</p>
+                                                            </template>
+                                                            <template x-if="getTransaksisForRka(rka.id).length > 0">
+                                                                <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
+                                                                    <table class="w-full text-left border-collapse text-sm">
+                                                                        <thead>
+                                                                            <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                                                                <th class="py-3 px-4 w-28">Tanggal</th>
+                                                                                <th class="py-3 px-4">Uraian Belanja</th>
+                                                                                <th class="py-3 px-4 text-right w-36">Jumlah</th>
+                                                                                <th class="py-3 px-4 text-right w-36">Sisa Saldo</th>
+                                                                                <template x-if="canInputTransaksi">
+                                                                                    <th class="py-3 px-4 text-right w-36">Aksi</th>
+                                                                                </template>
+                                                                            </tr>
+                                                                        </thead>
+                                                                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                                                            <template x-for="trx in getTransaksisForRka(rka.id)" :key="trx.id">
+                                                                                <tr>
+                                                                                    <td class="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap" x-text="trx.tanggal"></td>
+                                                                                    <td class="py-3 px-4 text-slate-800 dark:text-slate-100" x-text="trx.uraian"></td>
+                                                                                    <td class="py-3 px-4 text-right font-semibold text-amber-600 dark:text-[#FFC000] whitespace-nowrap" x-text="formatRupiah(trx.jumlah)"></td>
+                                                                                    <td class="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap" x-text="formatRupiah(trx.sisa_akhir)"></td>
+                                                                                    <template x-if="canInputTransaksi">
+                                                                                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                                                                                            <div class="inline-flex items-center gap-2">
+                                                                                                <button type="button" @click="openEditModal(trx)"
+                                                                                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:opacity-80">
+                                                                                                    Edit
+                                                                                                </button>
+                                                                                                <button type="button" @click="deleteTransaksi(trx)"
+                                                                                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:opacity-80">
+                                                                                                    Hapus
+                                                                                                </button>
+                                                                                            </div>
+                                                                                        </td>
+                                                                                    </template>
+                                                                                </tr>
+                                                                            </template>
+                                                                        </tbody>
+                                                                    </table>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+
+                                                    </div>
+                                                </div>
+                                            </template>
                                         </div>
                                     </td>
                                 </tr>
@@ -646,9 +682,57 @@
                 {{-- Master RKA Directory --}}
                 <div class="p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-3">
-                        <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Direktori Master RKA (<span x-text="masterFilteredRkas.length"></span>)</h3>
-                        <input type="text" x-model="masterSearch" placeholder="Cari tahun, sumber dana, sub kegiatan, kode, nama rekening..."
-                               class="w-full sm:w-96 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">
+                            Direktori Master RKA (<span x-text="masterFilteredRkas.length"></span>)
+                        </h3>
+
+                        <button type="button"
+                                @click="resetMasterFilters()"
+                                x-show="masterFilterProgram || masterFilterKegiatan || masterFilterSubKegiatan || masterFilterRekening || masterSearch"
+                                class="text-sm font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline">
+                            Reset Filter
+                        </button>
+                    </div>
+
+                    {{-- Dropdown Filter Program, Kegiatan, Sub Kegiatan, Rekening & Search --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                        <select x-model="masterFilterProgram"
+                                @change="masterFilterKegiatan = ''; masterFilterSubKegiatan = ''; masterFilterRekening = ''"
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="">-- Semua Program --</option>
+                            <template x-for="p in uniqueProgram(rkas)" :key="p">
+                                <option :value="p" x-text="p"></option>
+                            </template>
+                        </select>
+
+                        <select x-model="masterFilterKegiatan"
+                                @change="masterFilterSubKegiatan = ''; masterFilterRekening = ''"
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="">-- Semua Kegiatan --</option>
+                            <template x-for="k in uniqueKegiatanByProgram(rkas, masterFilterProgram)" :key="k">
+                                <option :value="k" x-text="k"></option>
+                            </template>
+                        </select>
+
+                        <select x-model="masterFilterSubKegiatan"
+                                @change="masterFilterRekening = ''"
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="">-- Semua Sub Kegiatan --</option>
+                            <template x-for="sk in uniqueSubKegiatanByFilter(rkas, masterFilterProgram, masterFilterKegiatan)" :key="sk">
+                                <option :value="sk" x-text="sk"></option>
+                            </template>
+                        </select>
+
+                        <select x-model="masterFilterRekening"
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="">-- Semua Rekening RKA --</option>
+                            <template x-for="r in filterRekeningsByHierarchy(rkas, masterFilterProgram, masterFilterKegiatan, masterFilterSubKegiatan)" :key="r.id">
+                                <option :value="r.id" x-text="r.kode + ' - ' + r.nama"></option>
+                            </template>
+                        </select>
+
+                        <input type="text" x-model="masterSearch" placeholder="Cari kata kunci..."
+                               class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                     </div>
 
                     <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
@@ -656,7 +740,7 @@
                             <thead>
                                 <tr class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                     <th class="py-3.5 px-4">TA / Sumber Dana</th>
-                                    <th class="py-3.5 px-4">Kegiatan & Sub Kegiatan</th>
+                                    <th class="py-3.5 px-4">Program, Kegiatan &amp; Sub Kegiatan</th>
                                     <th class="py-3.5 px-4">Rekening Belanja</th>
                                     <th class="py-3.5 px-4 text-right">Pagu</th>
                                     <th class="py-3.5 px-4 text-right">Sisa</th>
@@ -665,15 +749,24 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                <template x-if="masterFilteredRkas.length === 0">
+                                    <tr>
+                                        <td colspan="7" class="py-10 px-4 text-center text-sm text-slate-400 dark:text-slate-500 italic">
+                                            Tidak ada data Master RKA yang sesuai dengan pilihan filter.
+                                        </td>
+                                    </tr>
+                                </template>
+
                                 <template x-for="rka in masterFilteredRkas" :key="rka.id">
                                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                                         <td class="py-3.5 px-4 align-top">
                                             <span class="font-semibold text-slate-700 dark:text-slate-200" x-text="rka.tahun_anggaran || '2026'"></span>
                                             <div class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5" x-text="rka.sumber_dana || '-'"></div>
                                         </td>
-                                        <td class="py-3.5 px-4 align-top max-w-xs">
+                                        <td class="py-3.5 px-4 align-top max-w-xs space-y-0.5">
+                                            <div class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000]" x-text="rka.program || '-'"></div>
                                             <div class="font-medium text-slate-800 dark:text-slate-100" x-text="rka.kegiatan || '-'"></div>
-                                            <div class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5" x-text="rka.sub_kegiatan || '-'"></div>
+                                            <div class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" x-text="rka.sub_kegiatan || '-'"></div>
                                         </td>
                                         <td class="py-3.5 px-4 align-top">
                                             <code class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000]" x-text="rka.kode"></code>
@@ -691,9 +784,8 @@
                                             <template x-if="canManageRka">
                                                 <button type="button"
                                                         @click="deleteRka(rka)"
-                                                        :disabled="getTransaksisForRka(rka.id).length > 0"
-                                                        :title="getTransaksisForRka(rka.id).length > 0 ? 'Tidak bisa dihapus karena sudah ada transaksi' : 'Hapus RKA'"
-                                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 disabled:opacity-40 disabled:cursor-not-allowed">
+                                                        :title="getTransaksisForRka(rka.id).length > 0 ? 'Hapus RKA beserta ' + getTransaksisForRka(rka.id).length + ' transaksi terkait' : 'Hapus RKA'"
+                                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:opacity-80">
                                                     Hapus
                                                 </button>
                                             </template>
@@ -1083,6 +1175,10 @@
             pdfImporting: false,
             pdfPreviewDocs: [],
             pdfPreviewRecords: [],
+            masterFilterProgram: '',
+            masterFilterKegiatan: '',
+            masterFilterSubKegiatan: '',
+            masterFilterRekening: '',
             masterSearch: '',
             sshModalRka: null,
             manualRkaModalOpen: false,
@@ -1157,6 +1253,35 @@
                 });
             },
 
+            get dashGroupedRkas() {
+                const map = new Map();
+                for (const rka of this.dashFilteredRkas) {
+                    const key = `${rka.program || ''}|||${rka.kegiatan || ''}|||${rka.sub_kegiatan || ''}`;
+                    if (!map.has(key)) {
+                        map.set(key, {
+                            key,
+                            program: rka.program || '-',
+                            kegiatan: rka.kegiatan || '-',
+                            sub_kegiatan: rka.sub_kegiatan || '-',
+                            tahun_anggaran: rka.tahun_anggaran || '2026',
+                            sumber_dana: rka.sumber_dana || '',
+                            items: [],
+                            totalPagu: 0,
+                            totalSisa: 0,
+                            totalTerserap: 0,
+                        });
+                    }
+                    const grp = map.get(key);
+                    grp.items.push(rka);
+                    const pagu = Number(rka.pagu || 0);
+                    const sisa = Number(rka.sisa || 0);
+                    grp.totalPagu += pagu;
+                    grp.totalSisa += sisa;
+                    grp.totalTerserap += Math.max(0, pagu - sisa);
+                }
+                return Array.from(map.values());
+            },
+
             get kpiSummary() {
                 const list = this.dashFilteredRkas;
                 const totalPagu = list.reduce((sum, r) => sum + Number(r.pagu || 0), 0);
@@ -1176,11 +1301,18 @@
 
             get masterFilteredRkas() {
                 const kw = (this.masterSearch || '').trim().toLowerCase();
-                if (!kw) return this.rkas;
-                return this.rkas.filter(r =>
-                    [r.tahun_anggaran, r.sumber_dana, r.program, r.kegiatan, r.sub_kegiatan, r.kode, r.nama]
-                        .some(v => (v || '').toLowerCase().includes(kw))
-                );
+                return this.rkas.filter(r => {
+                    if (this.masterFilterProgram && r.program !== this.masterFilterProgram) return false;
+                    if (this.masterFilterKegiatan && r.kegiatan !== this.masterFilterKegiatan) return false;
+                    if (this.masterFilterSubKegiatan && r.sub_kegiatan !== this.masterFilterSubKegiatan) return false;
+                    if (this.masterFilterRekening && Number(r.id) !== Number(this.masterFilterRekening)) return false;
+                    if (kw) {
+                        const match = [r.tahun_anggaran, r.sumber_dana, r.program, r.kegiatan, r.sub_kegiatan, r.kode, r.nama]
+                            .some(v => (v || '').toLowerCase().includes(kw));
+                        if (!match) return false;
+                    }
+                    return true;
+                });
             },
 
             get selectedTrxRka() {
@@ -1191,6 +1323,29 @@
             get selectedLapRka() {
                 if (!this.lapRkaId) return null;
                 return this.rkas.find(r => Number(r.id) === Number(this.lapRkaId)) || null;
+            },
+
+            uniqueProgram(source) {
+                return [...new Set(source.map(r => r.program).filter(Boolean))];
+            },
+
+            uniqueKegiatanByProgram(source, program) {
+                return [...new Set(source.filter(r => !program || r.program === program).map(r => r.kegiatan).filter(Boolean))];
+            },
+
+            uniqueSubKegiatanByFilter(source, program, kegiatan) {
+                return [...new Set(source.filter(r =>
+                    (!program || r.program === program) &&
+                    (!kegiatan || r.kegiatan === kegiatan)
+                ).map(r => r.sub_kegiatan).filter(Boolean))];
+            },
+
+            filterRekeningsByHierarchy(source, program, kegiatan, subKegiatan) {
+                return source.filter(r =>
+                    (!program || r.program === program) &&
+                    (!kegiatan || r.kegiatan === kegiatan) &&
+                    (!subKegiatan || r.sub_kegiatan === subKegiatan)
+                );
             },
 
             uniqueKegiatan(source) {
@@ -1219,6 +1374,11 @@
                 return Math.min(100, (terserap / pagu) * 100);
             },
 
+            getGroupPersenSerapan(grp) {
+                if (grp.totalPagu <= 0) return 0;
+                return Math.min(100, (grp.totalTerserap / grp.totalPagu) * 100);
+            },
+
             toggleExpand(id) {
                 if (this.expandedRkaIds.includes(id)) {
                     this.expandedRkaIds = this.expandedRkaIds.filter(x => x !== id);
@@ -1236,6 +1396,14 @@
                 this.dashFilterSubKegiatan = '';
                 this.dashFilterRekening = '';
                 this.dashSearch = '';
+            },
+
+            resetMasterFilters() {
+                this.masterFilterProgram = '';
+                this.masterFilterKegiatan = '';
+                this.masterFilterSubKegiatan = '';
+                this.masterFilterRekening = '';
+                this.masterSearch = '';
             },
 
             quickInputTransaksi(rka) {
@@ -1523,9 +1691,15 @@
             },
 
             async deleteRka(rka) {
-                if (!confirm(`Hapus rekening ${rka.kode} - ${rka.nama}?`)) return;
+                const trxCount = this.getTransaksisForRka(rka.id).length;
+                const confirmMsg = trxCount > 0
+                    ? `PERINGATAN: Rekening ${rka.kode} - ${rka.nama} memiliki ${trxCount} transaksi realisasi.\n\nMenghapus RKA ini akan ikut menghapus seluruh ${trxCount} transaksi tersebut secara permanen. Lanjutkan?`
+                    : `Hapus rekening ${rka.kode} - ${rka.nama}?`;
+
+                if (!confirm(confirmMsg)) return;
+
                 try {
-                    const res = await fetch(`/kartu-kendali/rka/${rka.id}`, {
+                    const res = await fetch(`/kartu-kendali/rka/${rka.id}?force=${trxCount > 0 ? 1 : 0}`, {
                         method: 'DELETE',
                         headers: {
                             'Accept': 'application/json',
@@ -1535,6 +1709,8 @@
                     const json = await res.json();
                     if (res.ok) {
                         this.rkas = this.rkas.filter(x => Number(x.id) !== Number(rka.id));
+                        this.transaksis = this.transaksis.filter(t => Number(t.rka_id) !== Number(rka.id));
+                        this.expandedRkaIds = this.expandedRkaIds.filter(id => Number(id) !== Number(rka.id));
                         this.notify(json.message || 'RKA berhasil dihapus.');
                     } else {
                         this.notify(json.message || 'Gagal menghapus RKA.', 'error');

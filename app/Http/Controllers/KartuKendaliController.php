@@ -292,28 +292,53 @@ class KartuKendaliController extends Controller
         ]);
     }
 
-    public function destroyRka(Rka $rka)
+    public function destroyRka(Request $request, Rka $rka)
     {
-        $result = DB::transaction(function () use ($rka) {
-            $locked = Rka::lockForUpdate()->findOrFail($rka->id);
+    $trxCount = TransaksiKartuKendali::where('rka_id', $rka->id)->count();
 
-            if ($locked->transaksis()->exists()) {
-                return ['error' => 'RKA tidak dapat dihapus karena sudah memiliki transaksi realisasi.'];
-            }
-
-            $locked->delete();
-
-            return ['deleted' => true];
-        });
-
-        if (isset($result['error'])) {
-            return response()->json(['message' => $result['error']], 422);
-        }
-
+    if ($trxCount > 0 && ! $request->boolean('force')) {
         return response()->json([
-            'success' => true,
-            'message' => 'Data RKA berhasil dihapus.',
-        ]);
+            'message' => "Rekening ini masih memiliki {$trxCount} transaksi. Konfirmasi hapus paksa untuk menghapus semuanya.",
+        ], 422);
+    }
+
+    DB::transaction(function () use ($rka) {
+        TransaksiKartuKendali::where('rka_id', $rka->id)->delete();
+        $rka->delete();
+    });
+
+    return response()->json([
+        'message' => $trxCount > 0
+            ? "RKA beserta {$trxCount} transaksi terkait berhasil dihapus."
+            : 'RKA berhasil dihapus.',
+    ]);
+    }
+
+    public function destroyAllRka()
+    {
+    abort_unless(
+        auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'import rka sipd']),
+        403,
+        'Anda tidak memiliki izin untuk menghapus data RKA.'
+    );
+
+    $rkaCount = Rka::count();
+    $trxCount = TransaksiKartuKendali::count();
+
+    if ($rkaCount === 0) {
+        return response()->json([
+            'message' => 'Tidak ada data RKA untuk dihapus.',
+        ], 422);
+    }
+
+    DB::transaction(function () {
+        TransaksiKartuKendali::query()->delete();
+        Rka::query()->delete();
+    });
+
+    return response()->json([
+        'message' => "Semua ({$rkaCount}) data RKA beserta {$trxCount} transaksi terkait berhasil dihapus.",
+    ]);
     }
 
     /**
