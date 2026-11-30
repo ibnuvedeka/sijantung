@@ -1,4 +1,9 @@
 <x-app-layout>
+    @php
+        $canInputTransaksi = auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'input transaksi kartu kendali']);
+        $canManageRka = auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'import rka sipd']);
+    @endphp
+
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3 no-print">
             <h2 class="text-base sm:text-lg font-bold text-[#001F5B] dark:text-[#FFC000]">
@@ -72,7 +77,7 @@
                 Dashboard & Monitoring
             </button>
 
-            <template x-if="canManage">
+            @if($canInputTransaksi)
                 <button type="button" @click="activeTab = 'transaksi'"
                         class="px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
                         :class="activeTab === 'transaksi'
@@ -80,9 +85,9 @@
                             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
                     Input Transaksi
                 </button>
-            </template>
+            @endif
 
-            <template x-if="canManage">
+            @if($canManageRka)
                 <button type="button" @click="activeTab = 'master'"
                         class="px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2"
                         :class="activeTab === 'master'
@@ -90,7 +95,7 @@
                             : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
                     <span>Master RKA & Import PDF SIPD</span>
                 </button>
-            </template>
+            @endif
 
             <button type="button" @click="activeTab = 'laporan'"
                     class="px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
@@ -286,7 +291,7 @@
                                                     <span class="font-semibold">Program:</span> <span x-text="rka.program || '-'"></span>
                                                 </div>
                                                 <div class="flex items-center gap-2.5">
-                                                    <template x-if="canManage && Number(rka.sisa) > 0">
+                                                    <template x-if="canInputTransaksi && Number(rka.sisa) > 0">
                                                         <button type="button" @click="quickInputTransaksi(rka)"
                                                                 class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
                                                             + Catat Transaksi
@@ -354,7 +359,7 @@
                                                                     <th class="py-3 px-4">Uraian Belanja</th>
                                                                     <th class="py-3 px-4 text-right w-36">Jumlah</th>
                                                                     <th class="py-3 px-4 text-right w-36">Sisa Saldo</th>
-                                                                    <template x-if="canManage">
+                                                                    <template x-if="canInputTransaksi">
                                                                         <th class="py-3 px-4 text-right w-36">Aksi</th>
                                                                     </template>
                                                                 </tr>
@@ -366,7 +371,7 @@
                                                                         <td class="py-3 px-4 text-slate-800 dark:text-slate-100" x-text="trx.uraian"></td>
                                                                         <td class="py-3 px-4 text-right font-semibold text-amber-600 dark:text-[#FFC000] whitespace-nowrap" x-text="formatRupiah(trx.jumlah)"></td>
                                                                         <td class="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap" x-text="formatRupiah(trx.sisa_akhir)"></td>
-                                                                        <template x-if="canManage">
+                                                                        <template x-if="canInputTransaksi">
                                                                             <td class="py-3 px-4 text-right whitespace-nowrap">
                                                                                 <div class="inline-flex items-center gap-2">
                                                                                     <button type="button" @click="openEditModal(trx)"
@@ -401,7 +406,7 @@
         {{-- ===================================================================== --}}
         {{-- TAB 2: INPUT TRANSAKSI                                                --}}
         {{-- ===================================================================== --}}
-        <template x-if="canManage">
+        @if($canInputTransaksi)
             <div x-show="activeTab === 'transaksi'" x-cloak class="no-print max-w-2xl">
                 <div class="p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs space-y-5">
                     <div class="border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -508,12 +513,12 @@
                     </form>
                 </div>
             </div>
-        </template>
+        @endif
 
         {{-- ===================================================================== --}}
         {{-- TAB 3: MASTER RKA & IMPORT PDF SIPD                                   --}}
         {{-- ===================================================================== --}}
-        <template x-if="canManage">
+        @if($canManageRka)
             <div x-show="activeTab === 'master'" x-cloak class="no-print space-y-6">
 
                 {{-- Batch Upload Zone --}}
@@ -683,13 +688,15 @@
                                             </button>
                                         </td>
                                         <td class="py-3.5 px-4 text-right whitespace-nowrap align-top">
-                                            <button type="button"
-                                                    @click="deleteRka(rka)"
-                                                    :disabled="getTransaksisForRka(rka.id).length > 0"
-                                                    :title="getTransaksisForRka(rka.id).length > 0 ? 'Tidak bisa dihapus karena sudah ada transaksi' : 'Hapus RKA'"
-                                                    class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 disabled:opacity-40 disabled:cursor-not-allowed">
-                                                Hapus
-                                            </button>
+                                            <template x-if="canManageRka">
+                                                <button type="button"
+                                                        @click="deleteRka(rka)"
+                                                        :disabled="getTransaksisForRka(rka.id).length > 0"
+                                                        :title="getTransaksisForRka(rka.id).length > 0 ? 'Tidak bisa dihapus karena sudah ada transaksi' : 'Hapus RKA'"
+                                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 disabled:opacity-40 disabled:cursor-not-allowed">
+                                                    Hapus
+                                                </button>
+                                            </template>
                                         </td>
                                     </tr>
                                 </template>
@@ -698,7 +705,7 @@
                     </div>
                 </div>
             </div>
-        </template>
+        @endif
 
         {{-- ===================================================================== --}}
         {{-- TAB 4: CETAK LAPORAN                                                  --}}
@@ -870,6 +877,7 @@
         {{-- ===================================================================== --}}
 
         {{-- Modal Edit Transaksi --}}
+        @if($canInputTransaksi)
         <div x-show="editModalOpen" x-cloak
              class="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div @click.away="editModalOpen = false"
@@ -907,6 +915,7 @@
                 </form>
             </div>
         </div>
+        @endif
 
         {{-- Modal Inspect SSH/SBU Details --}}
         <div x-show="sshModalRka !== null" x-cloak
@@ -965,6 +974,7 @@
         </div>
 
         {{-- Modal Tambah RKA Manual --}}
+        @if($canManageRka)
         <div x-show="manualRkaModalOpen" x-cloak
              class="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
             <div @click.away="manualRkaModalOpen = false"
@@ -1031,13 +1041,15 @@
                 </form>
             </div>
         </div>
+        @endif
 
     </div>
 
 <script>
     window.kartuKendaliApp = function () {
         return {
-            canManage: @json(auth()->check() && auth()->user()->hasAnyRole(['Admin', 'developer'])),
+            canInputTransaksi: @json($canInputTransaksi),
+            canManageRka: @json($canManageRka),
             csrfToken: '{{ csrf_token() }}',
             activeTab: 'dashboard',
 
