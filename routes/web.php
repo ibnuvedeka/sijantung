@@ -134,14 +134,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/kartu-kendali/rka/preview-pdf', [KartuKendaliController::class, 'previewPdf'])->name('kartukendali.rka.preview');
         Route::post('/kartu-kendali/rka/import', [KartuKendaliController::class, 'importRka'])->name('kartukendali.rka.import');
         Route::post('/kartu-kendali/rka', [KartuKendaliController::class, 'storeRka'])->name('kartukendali.rka.store');
+        Route::post('/kartu-kendali/rka/destroy-selected', [KartuKendaliController::class, 'destroySelectedRka'])
+            ->name('kartukendali.rka.destroySelected');
+        Route::post('/kartu-kendali/rka/destroy-all', [KartuKendaliController::class, 'destroyAllRka'])
+            ->name('kartukendali.rka.destroyAll');
+        Route::put('/kartu-kendali/rka/{rka}', [KartuKendaliController::class, 'updateRka'])->name('kartukendali.rka.update');
         Route::delete('/kartu-kendali/rka/{rka}', [KartuKendaliController::class, 'destroyRka'])->name('kartukendali.rka.destroy');
     });
     Route::middleware('permission:kelola kartu kendali|input transaksi kartu kendali')->group(function () {
         Route::post('/kartu-kendali', [KartuKendaliController::class, 'store'])->name('kartukendali.store');
         Route::put('/kartu-kendali/{id}', [KartuKendaliController::class, 'update'])->name('kartukendali.update');
         Route::delete('/kartu-kendali/{id}', [KartuKendaliController::class, 'destroy'])->name('kartukendali.destroy');
-        Route::delete('/kartu-kendali/rka-all', [KartuKendaliController::class, 'destroyAllRka'])
-            ->name('kartukendali.rka.destroyAll');
     });
     
     // Rute RBAC & Manajemen Menu (role:Admin)

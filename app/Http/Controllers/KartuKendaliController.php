@@ -34,6 +34,18 @@ class KartuKendaliController extends Controller
             'tanggal' => 'required|date',
             'uraian' => 'required|string|max:1000',
             'jumlah' => 'required|numeric|min:1',
+        ], [
+            'id.required_without' => 'Rekening RKA wajib dipilih.',
+            'id.exists' => 'Rekening RKA yang dipilih tidak ditemukan.',
+            'rka_id.required_without' => 'Rekening RKA wajib dipilih.',
+            'rka_id.exists' => 'Rekening RKA yang dipilih tidak ditemukan.',
+            'tanggal.required' => 'Tanggal transaksi wajib diisi.',
+            'tanggal.date' => 'Format tanggal transaksi tidak valid.',
+            'uraian.required' => 'Uraian belanja wajib diisi.',
+            'uraian.max' => 'Uraian belanja maksimal 1.000 karakter.',
+            'jumlah.required' => 'Nominal transaksi wajib diisi.',
+            'jumlah.numeric' => 'Nominal transaksi harus berupa angka.',
+            'jumlah.min' => 'Nominal transaksi minimal Rp 1.',
         ]);
 
         $rkaId = $validated['rka_id'] ?? $validated['id'];
@@ -51,9 +63,9 @@ class KartuKendaliController extends Controller
                 'rka_id' => $rka->id,
                 'tanggal' => $validated['tanggal'],
                 'kode' => $validated['kode'] ?: $rka->kode,
-                'uraian' => $validated['uraian'],
-                'jumlah' => $validated['jumlah'],
-                'sisa_akhir' => $availableSisa - (float) $validated['jumlah'],
+                'uraian' => trim($validated['uraian']),
+                'jumlah' => round((float) $validated['jumlah'], 2),
+                'sisa_akhir' => $availableSisa - round((float) $validated['jumlah'], 2),
             ]);
 
             $this->recalculateRkaLedger($rka);
@@ -83,6 +95,14 @@ class KartuKendaliController extends Controller
             'tanggal' => 'required|date',
             'uraian' => 'required|string|max:1000',
             'jumlah' => 'required|numeric|min:1',
+        ], [
+            'tanggal.required' => 'Tanggal transaksi wajib diisi.',
+            'tanggal.date' => 'Format tanggal transaksi tidak valid.',
+            'uraian.required' => 'Uraian belanja wajib diisi.',
+            'uraian.max' => 'Uraian belanja maksimal 1.000 karakter.',
+            'jumlah.required' => 'Nominal transaksi wajib diisi.',
+            'jumlah.numeric' => 'Nominal transaksi harus berupa angka.',
+            'jumlah.min' => 'Nominal transaksi minimal Rp 1.',
         ]);
 
         $result = DB::transaction(function () use ($id, $validated) {
@@ -102,8 +122,8 @@ class KartuKendaliController extends Controller
 
             $transaksi->update([
                 'tanggal' => $validated['tanggal'],
-                'uraian' => $validated['uraian'],
-                'jumlah' => $validated['jumlah'],
+                'uraian' => trim($validated['uraian']),
+                'jumlah' => round((float) $validated['jumlah'], 2),
             ]);
 
             $this->recalculateRkaLedger($rka);
@@ -156,6 +176,13 @@ class KartuKendaliController extends Controller
             'files' => 'required_without:file|array',
             'files.*' => 'file|mimes:pdf|max:20480',
             'file' => 'required_without:files|file|mimes:pdf|max:20480',
+        ], [
+            'files.required_without' => 'Harap pilih minimal satu file PDF untuk diproses.',
+            'files.*.mimes' => 'Semua file yang diunggah harus berformat PDF.',
+            'files.*.max' => 'Ukuran setiap file PDF maksimal 20 MB.',
+            'file.required_without' => 'Harap pilih file PDF untuk diproses.',
+            'file.mimes' => 'File yang diunggah harus berformat PDF.',
+            'file.max' => 'Ukuran file PDF maksimal 20 MB.',
         ]);
 
         $uploadedFiles = $request->hasFile('files')
@@ -170,12 +197,17 @@ class KartuKendaliController extends Controller
                 $uploadedFile->getRealPath(),
                 $uploadedFile->getClientOriginalName()
             );
+
+            $cleanProgram = $this->cleanHierarchyLabel($parsed['program'] ?? '', 'program');
+            $cleanKegiatan = $this->cleanHierarchyLabel($parsed['kegiatan'] ?? '', 'kegiatan');
+            $cleanSubKegiatan = $this->cleanHierarchyLabel($parsed['sub_kegiatan'] ?? '', 'sub_kegiatan');
+
             $documents[] = [
                 'file_name' => $parsed['file_name'],
                 'tahun_anggaran' => $parsed['tahun_anggaran'],
-                'program' => $parsed['program'],
-                'kegiatan' => $parsed['kegiatan'],
-                'sub_kegiatan' => $parsed['sub_kegiatan'],
+                'program' => $cleanProgram,
+                'kegiatan' => $cleanKegiatan,
+                'sub_kegiatan' => $cleanSubKegiatan,
                 'sumber_dana' => $parsed['sumber_dana'],
                 'format_perubahan' => $parsed['format_perubahan'],
                 'accounts_count' => count($parsed['accounts']),
@@ -184,6 +216,11 @@ class KartuKendaliController extends Controller
             ];
 
             foreach ($parsed['accounts'] as $acc) {
+                $acc['program'] = $this->cleanHierarchyLabel($acc['program'] ?? $cleanProgram, 'program');
+                $acc['kegiatan'] = $this->cleanHierarchyLabel($acc['kegiatan'] ?? $cleanKegiatan, 'kegiatan');
+                $acc['sub_kegiatan'] = $this->cleanHierarchyLabel($acc['sub_kegiatan'] ?? $cleanSubKegiatan, 'sub_kegiatan');
+                $acc['nama'] = $parser->cleanAccountName((string) ($acc['nama'] ?? ''));
+
                 $existing = Rka::where('sub_kegiatan', $acc['sub_kegiatan'])
                     ->where('kode', $acc['kode'])
                     ->first();
@@ -224,9 +261,30 @@ class KartuKendaliController extends Controller
             'records.*.nama' => 'required|string|max:500',
             'records.*.pagu' => 'required|numeric|min:0',
             'records.*.rincian_items' => 'nullable|array',
+        ], [
+            'records.required' => 'Tidak ada data rekening RKA yang dipilih untuk diimpor.',
+            'records.min' => 'Pilih minimal satu rekening RKA untuk diimpor.',
+            'records.*.program.required' => 'Nama Program pada data impor wajib diisi.',
+            'records.*.kegiatan.required' => 'Nama Kegiatan pada data impor wajib diisi.',
+            'records.*.sub_kegiatan.required' => 'Nama Sub Kegiatan pada data impor wajib diisi.',
+            'records.*.kode.required' => 'Kode Rekening pada data impor wajib diisi.',
+            'records.*.nama.required' => 'Nama Rekening pada data impor wajib diisi.',
+            'records.*.pagu.required' => 'Pagu Anggaran pada data impor wajib diisi.',
+            'records.*.pagu.numeric' => 'Pagu Anggaran harus berupa angka.',
+            'records.*.pagu.min' => 'Pagu Anggaran tidak boleh bernilai negatif.',
         ]);
 
-        $summary = $parser->commitImport($validated['records']);
+        $cleanedRecords = array_map(function (array $rec) use ($parser) {
+            $rec['program'] = $this->cleanHierarchyLabel($rec['program'], 'program');
+            $rec['kegiatan'] = $this->cleanHierarchyLabel($rec['kegiatan'], 'kegiatan');
+            $rec['sub_kegiatan'] = $this->cleanHierarchyLabel($rec['sub_kegiatan'], 'sub_kegiatan');
+            $rec['kode'] = trim($rec['kode']);
+            $rec['nama'] = $parser->cleanAccountName($rec['nama']);
+
+            return $rec;
+        }, $validated['records']);
+
+        $summary = $parser->commitImport($cleanedRecords);
 
         return response()->json([
             'success' => true,
@@ -240,22 +298,16 @@ class KartuKendaliController extends Controller
         ]);
     }
 
-    public function storeRka(Request $request)
+    public function storeRka(Request $request, SipdRkaPdfParser $parser)
     {
-        $validated = $request->validate([
-            'tahun_anggaran' => 'nullable|string|max:4',
-            'program' => 'required|string|max:500',
-            'kegiatan' => 'required|string|max:500',
-            'sub_kegiatan' => 'required|string|max:500',
-            'sumber_dana' => 'nullable|string|max:255',
-            'kode' => 'required|string|max:50',
-            'nama' => 'required|string|max:500',
-            'pagu' => 'required|numeric|min:0',
-        ]);
+        $validated = $request->validate($this->rkaValidationRules(), $this->rkaValidationMessages());
 
-        $result = DB::transaction(function () use ($validated) {
-            $exists = Rka::where('sub_kegiatan', trim($validated['sub_kegiatan']))
-                ->where('kode', trim($validated['kode']))
+        $result = DB::transaction(function () use ($validated, $parser) {
+            $subKegiatan = $this->cleanHierarchyLabel($validated['sub_kegiatan'], 'sub_kegiatan');
+            $kode = trim($validated['kode']);
+
+            $exists = Rka::where('sub_kegiatan', $subKegiatan)
+                ->where('kode', $kode)
                 ->lockForUpdate()
                 ->exists();
 
@@ -267,12 +319,12 @@ class KartuKendaliController extends Controller
 
             $rka = Rka::create([
                 'tahun_anggaran' => trim((string) ($validated['tahun_anggaran'] ?? '2026')) ?: '2026',
-                'program' => trim($validated['program']),
-                'kegiatan' => trim($validated['kegiatan']),
-                'sub_kegiatan' => trim($validated['sub_kegiatan']),
+                'program' => $this->cleanHierarchyLabel($validated['program'], 'program'),
+                'kegiatan' => $this->cleanHierarchyLabel($validated['kegiatan'], 'kegiatan'),
+                'sub_kegiatan' => $subKegiatan,
                 'sumber_dana' => isset($validated['sumber_dana']) && trim($validated['sumber_dana']) !== '' ? trim($validated['sumber_dana']) : null,
-                'kode' => trim($validated['kode']),
-                'nama' => trim($validated['nama']),
+                'kode' => $kode,
+                'nama' => $parser->cleanAccountName($validated['nama']),
                 'rincian_items' => [],
                 'pagu' => $pagu,
                 'sisa' => $pagu,
@@ -292,53 +344,264 @@ class KartuKendaliController extends Controller
         ]);
     }
 
-    public function destroyRka(Request $request, Rka $rka)
+    public function updateRka(Request $request, Rka $rka, SipdRkaPdfParser $parser)
     {
-    $trxCount = TransaksiKartuKendali::where('rka_id', $rka->id)->count();
+        $validated = $request->validate($this->rkaValidationRules(), $this->rkaValidationMessages());
 
-    if ($trxCount > 0 && ! $request->boolean('force')) {
+        $result = DB::transaction(function () use ($rka, $validated, $parser) {
+            $lockedRka = Rka::lockForUpdate()->findOrFail($rka->id);
+            $subKegiatan = $this->cleanHierarchyLabel($validated['sub_kegiatan'], 'sub_kegiatan');
+            $kode = trim($validated['kode']);
+
+            $duplicate = Rka::where('sub_kegiatan', $subKegiatan)
+                ->where('kode', $kode)
+                ->where('id', '!=', $lockedRka->id)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($duplicate) {
+                return ['error' => 'Kode rekening pada sub kegiatan tersebut sudah terdaftar pada data RKA lain.'];
+            }
+
+            $totalRealisasi = (float) $lockedRka->transaksis()->lockForUpdate()->sum('jumlah');
+            $newPagu = round((float) $validated['pagu'], 2);
+
+            if ($newPagu < $totalRealisasi) {
+                return [
+                    'error' => 'Pagu baru (Rp ' . number_format($newPagu, 0, ',', '.') . ') tidak boleh lebih kecil dari total realisasi yang sudah ada (Rp ' . number_format($totalRealisasi, 0, ',', '.') . ').',
+                ];
+            }
+
+            $lockedRka->update([
+                'tahun_anggaran' => trim((string) ($validated['tahun_anggaran'] ?? '2026')) ?: '2026',
+                'program' => $this->cleanHierarchyLabel($validated['program'], 'program'),
+                'kegiatan' => $this->cleanHierarchyLabel($validated['kegiatan'], 'kegiatan'),
+                'sub_kegiatan' => $subKegiatan,
+                'sumber_dana' => isset($validated['sumber_dana']) && trim($validated['sumber_dana']) !== '' ? trim($validated['sumber_dana']) : null,
+                'kode' => $kode,
+                'nama' => $parser->cleanAccountName($validated['nama']),
+                'pagu' => $newPagu,
+            ]);
+
+            $this->recalculateRkaLedger($lockedRka);
+
+            return [
+                'rka' => $lockedRka->fresh(),
+                'rka_transaksis' => $lockedRka->transaksis()->orderBy('tanggal', 'asc')->orderBy('id', 'asc')->get(),
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], 422);
+        }
+
         return response()->json([
-            'message' => "Rekening ini masih memiliki {$trxCount} transaksi. Konfirmasi hapus paksa untuk menghapus semuanya.",
-        ], 422);
+            'success' => true,
+            'data' => $result['rka'],
+            'rka_transaksis' => $result['rka_transaksis'],
+            'message' => 'Data RKA berhasil diperbarui.',
+        ]);
     }
 
-    DB::transaction(function () use ($rka) {
-        TransaksiKartuKendali::where('rka_id', $rka->id)->delete();
-        $rka->delete();
-    });
+    public function destroyRka(Request $request, Rka $rka)
+    {
+        $force = $request->boolean('force');
 
-    return response()->json([
-        'message' => $trxCount > 0
-            ? "RKA beserta {$trxCount} transaksi terkait berhasil dihapus."
-            : 'RKA berhasil dihapus.',
-    ]);
+        $result = DB::transaction(function () use ($rka, $force) {
+            $lockedRka = Rka::lockForUpdate()->findOrFail($rka->id);
+            $trxCount = $lockedRka->transaksis()->lockForUpdate()->count();
+
+            if ($trxCount > 0 && ! $force) {
+                return [
+                    'error' => "Rekening ini masih memiliki {$trxCount} transaksi. Konfirmasi hapus paksa untuk menghapus semuanya.",
+                ];
+            }
+
+            $lockedRka->transaksis()->delete();
+            $lockedRka->delete();
+
+            return ['trxCount' => $trxCount];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], 422);
+        }
+
+        $trxCount = $result['trxCount'];
+
+        return response()->json([
+            'success' => true,
+            'message' => $trxCount > 0
+                ? "RKA beserta {$trxCount} transaksi terkait berhasil dihapus."
+                : 'RKA berhasil dihapus.',
+        ]);
+    }
+
+    public function destroySelectedRka(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'integer|exists:rkas,id',
+            'force' => 'nullable|boolean',
+        ], [
+            'ids.required' => 'Pilih minimal satu data RKA untuk dihapus.',
+            'ids.array' => 'Format daftar RKA yang dipilih tidak valid.',
+            'ids.min' => 'Pilih minimal satu data RKA untuk dihapus.',
+            'ids.*.integer' => 'ID RKA tidak valid.',
+            'ids.*.exists' => 'Salah satu data RKA yang dipilih tidak ditemukan.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $force = $request->boolean('force');
+
+        $result = DB::transaction(function () use ($ids, $force) {
+            $lockedRkas = Rka::whereIn('id', $ids)->lockForUpdate()->get();
+            $lockedIds = $lockedRkas->pluck('id')->all();
+
+            if (empty($lockedIds)) {
+                return ['error' => 'Data RKA yang dipilih tidak ditemukan.'];
+            }
+
+            $trxCount = TransaksiKartuKendali::whereIn('rka_id', $lockedIds)
+                ->lockForUpdate()
+                ->count();
+
+            if ($trxCount > 0 && ! $force) {
+                return [
+                    'error' => count($lockedIds) . " rekening terpilih masih memiliki {$trxCount} transaksi. Konfirmasi penghapusan paksa untuk menghapus semuanya.",
+                ];
+            }
+
+            TransaksiKartuKendali::whereIn('rka_id', $lockedIds)->delete();
+            Rka::whereIn('id', $lockedIds)->delete();
+
+            return [
+                'deleted_ids' => $lockedIds,
+                'rka_count' => count($lockedIds),
+                'trx_count' => $trxCount,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json(['message' => $result['error']], 422);
+        }
+
+        $rkaCount = $result['rka_count'];
+        $trxCount = $result['trx_count'];
+
+        return response()->json([
+            'success' => true,
+            'deleted_ids' => $result['deleted_ids'],
+            'message' => $trxCount > 0
+                ? "{$rkaCount} data RKA terpilih beserta {$trxCount} transaksi terkait berhasil dihapus."
+                : "{$rkaCount} data RKA terpilih berhasil dihapus.",
+        ]);
     }
 
     public function destroyAllRka()
     {
-    abort_unless(
-        auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'import rka sipd']),
-        403,
-        'Anda tidak memiliki izin untuk menghapus data RKA.'
-    );
+        abort_unless(
+            auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'import rka sipd']),
+            403,
+            'Anda tidak memiliki izin untuk menghapus data RKA.'
+        );
 
-    $rkaCount = Rka::count();
-    $trxCount = TransaksiKartuKendali::count();
+        $result = DB::transaction(function () {
+            $lockedRkas = Rka::lockForUpdate()->get();
+            $rkaCount = $lockedRkas->count();
 
-    if ($rkaCount === 0) {
+            if ($rkaCount === 0) {
+                return ['error' => 'Tidak ada data RKA untuk dihapus.'];
+            }
+
+            $trxCount = TransaksiKartuKendali::lockForUpdate()->count();
+            TransaksiKartuKendali::query()->delete();
+            Rka::query()->delete();
+
+            return [
+                'rkaCount' => $rkaCount,
+                'trxCount' => $trxCount,
+            ];
+        });
+
+        if (isset($result['error'])) {
+            return response()->json([
+                'message' => $result['error'],
+            ], 422);
+        }
+
         return response()->json([
-            'message' => 'Tidak ada data RKA untuk dihapus.',
-        ], 422);
+            'success' => true,
+            'message' => "Semua ({$result['rkaCount']}) data RKA beserta {$result['trxCount']} transaksi terkait berhasil dihapus.",
+        ]);
     }
 
-    DB::transaction(function () {
-        TransaksiKartuKendali::query()->delete();
-        Rka::query()->delete();
-    });
+    private function rkaValidationRules(): array
+    {
+        return [
+            'tahun_anggaran' => 'nullable|string|max:4',
+            'program' => 'required|string|max:500',
+            'kegiatan' => 'required|string|max:500',
+            'sub_kegiatan' => 'required|string|max:500',
+            'sumber_dana' => 'nullable|string|max:255',
+            'kode' => 'required|string|max:50',
+            'nama' => 'required|string|max:500',
+            'pagu' => 'required|numeric|min:0',
+        ];
+    }
 
-    return response()->json([
-        'message' => "Semua ({$rkaCount}) data RKA beserta {$trxCount} transaksi terkait berhasil dihapus.",
-    ]);
+    private function rkaValidationMessages(): array
+    {
+        return [
+            'tahun_anggaran.max' => 'Tahun Anggaran maksimal 4 karakter.',
+            'program.required' => 'Nama Program wajib diisi.',
+            'program.max' => 'Nama Program maksimal 500 karakter.',
+            'kegiatan.required' => 'Nama Kegiatan wajib diisi.',
+            'kegiatan.max' => 'Nama Kegiatan maksimal 500 karakter.',
+            'sub_kegiatan.required' => 'Nama Sub Kegiatan wajib diisi.',
+            'sub_kegiatan.max' => 'Nama Sub Kegiatan maksimal 500 karakter.',
+            'sumber_dana.max' => 'Sumber Dana maksimal 255 karakter.',
+            'kode.required' => 'Kode Rekening wajib diisi.',
+            'kode.max' => 'Kode Rekening maksimal 50 karakter.',
+            'nama.required' => 'Nama Rekening wajib diisi.',
+            'nama.max' => 'Nama Rekening maksimal 500 karakter.',
+            'pagu.required' => 'Pagu Anggaran wajib diisi.',
+            'pagu.numeric' => 'Pagu Anggaran harus berupa angka.',
+            'pagu.min' => 'Pagu Anggaran tidak boleh bernilai negatif.',
+        ];
+    }
+
+    /**
+     * Clean Program, Kegiatan, and Sub Kegiatan labels so trailing SIPD table columns
+     * (e.g. SPM, Jenis Layanan, Sumber Pendanaan, Lokasi, Keluaran) are never included.
+     */
+    private function cleanHierarchyLabel(?string $value, string $type): string
+    {
+        $clean = preg_replace('/(\d)\s*\.\s*(\d)/', '$1.$2', (string) $value);
+        $clean = preg_replace('/\s+/', ' ', trim($clean));
+
+        if ($clean === '') {
+            return '';
+        }
+
+        if ($type === 'program') {
+            $clean = preg_split(
+                '/\b(?:Kegiatan|Sub\s*Kegiatan|SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi\s*20\d{2})\b/i',
+                $clean
+            )[0];
+        } elseif ($type === 'kegiatan') {
+            $clean = preg_split(
+                '/\b(?:Sub\s*Kegiatan|SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi\s*20\d{2})\b/i',
+                $clean
+            )[0];
+        } elseif ($type === 'sub_kegiatan') {
+            $clean = preg_split(
+                '/\b(?:SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Keluaran\s*Sub\s*Kegiatan|Keluaran|Waktu\s*Pelaksanaan|Keterangan|Kelompok\s*Sasaran|Alokasi\s*20\d{2}|PENDAPATAN\s*ASLI\s*DAERAH|DANA\s*TRANSFER|Semua\s*Kota\/Kab|Januari\s*s\.d)\b/i',
+                $clean
+            )[0];
+        }
+
+        return preg_replace('/\s+/', ' ', trim($clean, " \t\n\r\0\x0B|-:"));
     }
 
     /**
