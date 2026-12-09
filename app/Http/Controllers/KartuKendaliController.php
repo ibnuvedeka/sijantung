@@ -216,9 +216,13 @@ class KartuKendaliController extends Controller
             ];
 
             foreach ($parsed['accounts'] as $acc) {
-                $acc['program'] = $this->cleanHierarchyLabel($acc['program'] ?? $cleanProgram, 'program');
-                $acc['kegiatan'] = $this->cleanHierarchyLabel($acc['kegiatan'] ?? $cleanKegiatan, 'kegiatan');
-                $acc['sub_kegiatan'] = $this->cleanHierarchyLabel($acc['sub_kegiatan'] ?? $cleanSubKegiatan, 'sub_kegiatan');
+                $accProgram = $this->cleanHierarchyLabel($acc['program'] ?? '', 'program');
+                $accKegiatan = $this->cleanHierarchyLabel($acc['kegiatan'] ?? '', 'kegiatan');
+                $accSubKegiatan = $this->cleanHierarchyLabel($acc['sub_kegiatan'] ?? '', 'sub_kegiatan');
+
+                $acc['program'] = $accProgram !== '' ? $accProgram : $cleanProgram;
+                $acc['kegiatan'] = $accKegiatan !== '' ? $accKegiatan : $cleanKegiatan;
+                $acc['sub_kegiatan'] = $accSubKegiatan !== '' ? $accSubKegiatan : $cleanSubKegiatan;
                 $acc['nama'] = $parser->cleanAccountName((string) ($acc['nama'] ?? ''));
 
                 $existing = Rka::where('sub_kegiatan', $acc['sub_kegiatan'])
@@ -264,14 +268,21 @@ class KartuKendaliController extends Controller
         ], [
             'records.required' => 'Tidak ada data rekening RKA yang dipilih untuk diimpor.',
             'records.min' => 'Pilih minimal satu rekening RKA untuk diimpor.',
-            'records.*.program.required' => 'Nama Program pada data impor wajib diisi.',
-            'records.*.kegiatan.required' => 'Nama Kegiatan pada data impor wajib diisi.',
-            'records.*.sub_kegiatan.required' => 'Nama Sub Kegiatan pada data impor wajib diisi.',
-            'records.*.kode.required' => 'Kode Rekening pada data impor wajib diisi.',
-            'records.*.nama.required' => 'Nama Rekening pada data impor wajib diisi.',
-            'records.*.pagu.required' => 'Pagu Anggaran pada data impor wajib diisi.',
-            'records.*.pagu.numeric' => 'Pagu Anggaran harus berupa angka.',
-            'records.*.pagu.min' => 'Pagu Anggaran tidak boleh bernilai negatif.',
+            'records.*.tahun_anggaran.max' => 'Tahun Anggaran pada baris ke-:position maksimal 4 karakter.',
+            'records.*.program.required' => 'Nama Program pada baris ke-:position wajib diisi.',
+            'records.*.program.max' => 'Nama Program pada baris ke-:position maksimal 500 karakter.',
+            'records.*.kegiatan.required' => 'Nama Kegiatan pada baris ke-:position wajib diisi.',
+            'records.*.kegiatan.max' => 'Nama Kegiatan pada baris ke-:position maksimal 500 karakter.',
+            'records.*.sub_kegiatan.required' => 'Nama Sub Kegiatan pada baris ke-:position wajib diisi.',
+            'records.*.sub_kegiatan.max' => 'Nama Sub Kegiatan pada baris ke-:position maksimal 500 karakter.',
+            'records.*.sumber_dana.max' => 'Sumber Dana pada baris ke-:position maksimal 255 karakter.',
+            'records.*.kode.required' => 'Kode Rekening pada baris ke-:position wajib diisi.',
+            'records.*.kode.max' => 'Kode Rekening pada baris ke-:position maksimal 50 karakter.',
+            'records.*.nama.required' => 'Nama Rekening pada baris ke-:position wajib diisi.',
+            'records.*.nama.max' => 'Nama Rekening pada baris ke-:position maksimal 500 karakter.',
+            'records.*.pagu.required' => 'Pagu Anggaran pada baris ke-:position wajib diisi.',
+            'records.*.pagu.numeric' => 'Pagu Anggaran pada baris ke-:position harus berupa angka.',
+            'records.*.pagu.min' => 'Pagu Anggaran pada baris ke-:position tidak boleh bernilai negatif.',
         ]);
 
         $cleanedRecords = array_map(function (array $rec) use ($parser) {
@@ -578,30 +589,39 @@ class KartuKendaliController extends Controller
     private function cleanHierarchyLabel(?string $value, string $type): string
     {
         $clean = preg_replace('/(\d)\s*\.\s*(\d)/', '$1.$2', (string) $value);
-        $clean = preg_replace('/\s+/', ' ', trim($clean));
+        $clean = preg_replace('/\s+/', ' ', trim($clean, " \t\n\r\0\x0B|-:"));
 
         if ($clean === '') {
             return '';
         }
 
+        // Satukan pemisah ':' atau '|' setelah kode rekening agar tidak memotong judul yang sah
+        $clean = (string) preg_replace(
+            '/^(\d{1,2}\.\d{2}\.\d{2}(?:\.\d{1,2}\.\d{2}(?:\.\d{4,5})?)?)\s*[:|]+\s*/',
+            '$1 ',
+            $clean
+        );
+
+        $commonStopPattern = '\s*:\s*Rp\.?|\bRp\.?\s*\d|\b(?:SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi\s*20\d{2}|Alokasi\s*:|Indikator|Tol[ao]k\s+Ukur|Keluaran\s*Sub\s*Kegiatan|Rincian\s+Anggaran)\b';
+
         if ($type === 'program') {
             $clean = preg_split(
-                '/\b(?:Kegiatan|Sub\s*Kegiatan|SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi\s*20\d{2})\b/i',
+                '/(?:' . $commonStopPattern . '|\s*:|\b(?:Sebelum|Sesudah|Capaian\s+Program|Masukan|Keluaran|Hasil|Target\s+Kinerja|Dana\s+yang\s+dibutuhkan|Jumlah\s+Anggaran|Kegiatan(?:\s*:|\s+\d{1,2}\.\d{2})|Sub\s*Kegiatan(?:\s*:|\s+\d{1,2}\.\d{2}))\b)/i',
                 $clean
             )[0];
         } elseif ($type === 'kegiatan') {
             $clean = preg_split(
-                '/\b(?:Sub\s*Kegiatan|SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi\s*20\d{2})\b/i',
+                '/(?:' . $commonStopPattern . '|\b(?:Sebelum|Sesudah|Capaian\s+Program|Masukan|Keluaran|Hasil|Target\s+Kinerja|Dana\s+yang\s+dibutuhkan|Jumlah\s+Anggaran|Sub\s*Kegiatan(?:\s*:|\s+\d{1,2}\.\d{2}))\b)/i',
                 $clean
             )[0];
         } elseif ($type === 'sub_kegiatan') {
             $clean = preg_split(
-                '/\b(?:SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Keluaran\s*Sub\s*Kegiatan|Keluaran|Waktu\s*Pelaksanaan|Keterangan|Kelompok\s*Sasaran|Alokasi\s*20\d{2}|PENDAPATAN\s*ASLI\s*DAERAH|DANA\s*TRANSFER|Semua\s*Kota\/Kab|Januari\s*s\.d)\b/i',
+                '/(?:' . $commonStopPattern . '|\b(?:Keterangan|PENDAPATAN\s*ASLI\s*DAERAH|DANA\s*TRANSFER|Semua\s*Kota\/Kab|Januari\s*s\.d)\b)/i',
                 $clean
             )[0];
         }
 
-        return preg_replace('/\s+/', ' ', trim($clean, " \t\n\r\0\x0B|-:"));
+        return preg_replace('/\s+/', ' ', trim((string) $clean, " \t\n\r\0\x0B|-:"));
     }
 
     /**

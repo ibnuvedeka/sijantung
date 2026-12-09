@@ -4,27 +4,36 @@ namespace App\Services;
 
 use App\Models\Rka;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Smalot\PdfParser\Parser;
 use Symfony\Component\Process\Process;
 
 class SipdRkaPdfParser
 {
+    private const PROGRAM_CODE_REGEX = '\d{1,2}\.\d{2}\.\d{2}';
+    private const KEGIATAN_CODE_REGEX = '\d{1,2}\.\d{2}\.\d{2}\.\d{1,2}\.\d{2}';
+    private const SUB_KEGIATAN_CODE_REGEX = '\d{1,2}\.\d{2}\.\d{2}\.\d{1,2}\.\d{2}\.\d{4,5}';
+
     public function parseFile(string $filePath, ?string $originalName = null): array
     {
         $fileName = $originalName ?: basename($filePath);
         $warnings = [];
 
         $rawText = $this->extractTextWithPhpParser($filePath);
-        $normalizedText = $this->normalizeCodes($rawText);
+        $phpNormalized = $this->normalizeCodes($rawText);
+        $normalizedText = $phpNormalized;
+        $usedPdfToText = false;
+        $layoutNormalized = '';
 
         // Fallback ke pdftotext apabila PHP parser gagal mengekstrak teks atau tidak menemukan rekening 6-segmen
         if (trim($normalizedText) === '' || ! $this->hasSixSegmentAccount($normalizedText)) {
             $fallbackText = $this->extractTextWithPdfToText($filePath);
-            $fallbackNormalized = $this->normalizeCodes($fallbackText);
+            $layoutNormalized = $this->normalizeCodes($fallbackText);
+            $usedPdfToText = true;
 
-            if ($fallbackNormalized !== '' && (trim($normalizedText) === '' || $this->hasSixSegmentAccount($fallbackNormalized))) {
+            if ($layoutNormalized !== '' && (trim($normalizedText) === '' || $this->hasSixSegmentAccount($layoutNormalized))) {
                 $rawText = $fallbackText;
-                $normalizedText = $fallbackNormalized;
+                $normalizedText = $layoutNormalized;
             }
         }
 
@@ -50,6 +59,96 @@ class SipdRkaPdfParser
         $sumberDana = $this->extractSumberDana($normalizedText);
         $isPerubahan = $this->detectFormatPerubahan($normalizedText);
 
+        // Jika header masih ada yang kosong, coba ekstrak dari sumber teks alternatif (pdftotext -layout maupun Smalot\PdfParser)
+        if ($program === '' || $kegiatan === '' || $subKegiatan === '' || $sumberDana === '') {
+            if (! $usedPdfToText) {
+                $layoutNormalized = $this->normalizeCodes($this->extractTextWithPdfToText($filePath));
+            }
+
+            $altHeaderTexts = array_values(array_filter([
+                $phpNormalized !== $normalizedText ? $phpNormalized : '',
+                $layoutNormalized !== $normalizedText ? $layoutNormalized : '',
+            ]));
+
+            foreach ($altHeaderTexts as $altText) {
+                if ($program === '') {
+                    $program = $this->extractProgram($altText);
+                }
+                if ($kegiatan === '') {
+                    $kegiatan = $this->extractKegiatan($altText);
+                }
+                if ($subKegiatan === '') {
+                    $subKegiatan = $this->extractSubKegiatan($altText);
+                }
+                if ($sumberDana === '') {
+                    $sumberDana = $this->extractSumberDana($altText);
+                }
+            }
+        }
+
+        // Turunkan kode hierarki dari Sub Kegiatan / Kegiatan / semua teks dokumen untuk pencarian fallback di seluruh teks
+        $combinedHeaderSearchText = implode("\n", array_values(array_filter([$normalizedText, $phpNormalized, $layoutNormalized])));
+        $codes = $this->resolveHierarchyCodes($combinedHeaderSearchText, $program, $kegiatan, $subKegiatan);
+        $fullCleanTexts = array_values(array_filter([
+            $this->stripRightHeaderColumns($normalizedText, false),
+            $phpNormalized !== '' && $phpNormalized !== $normalizedText ? $this->stripRightHeaderColumns($phpNormalized, false) : '',
+            $layoutNormalized !== '' && $layoutNormalized !== $normalizedText ? $this->stripRightHeaderColumns($layoutNormalized, false) : '',
+        ]));
+
+        foreach ($fullCleanTexts as $fullText) {
+            if ($subKegiatan === '' && $codes['sub_kegiatan'] !== '') {
+                $subKegiatan = $this->extractHierarchyByCode($fullText, 'sub_kegiatan', $codes['sub_kegiatan']);
+            }
+            if ($kegiatan === '' && $codes['kegiatan'] !== '') {
+                $kegiatan = $this->extractHierarchyByCode($fullText, 'kegiatan', $codes['kegiatan']);
+            }
+            if ($program === '' && $codes['program'] !== '') {
+                $program = $this->extractHierarchyByCode($fullText, 'program', $codes['program']);
+            }
+        }
+
+        // Fallback 1: ambil nama Program / Kegiatan / Sub Kegiatan yang cocok dari tabel rkas jika kodenya sudah ada di database
+        if ($program === '' || $kegiatan === '' || $subKegiatan === '') {
+            [$program, $kegiatan, $subKegiatan] = $this->resolveMissingFromDatabase(
+                $program,
+                $kegiatan,
+                $subKegiatan,
+                $codes['program'],
+                $codes['kegiatan'],
+                $codes['sub_kegiatan']
+            );
+        }
+
+        // Fallback 2: jika sub_kegiatan masih kosong padahal kode 6-segmen terdeteksi, bentuk dari nama file PDF
+        if ($subKegiatan === '' && $codes['sub_kegiatan'] !== '') {
+            $subKegiatan = $this->buildSubKegiatanFromFileName($codes['sub_kegiatan'], $fileName);
+        }
+
+        // Fallback 3: sinkronisasi hierarki atas (Program 3-segmen & Kegiatan 5-segmen) dari kode Sub Kegiatan 6-segmen
+        if ($subKegiatan !== '' && ($program === '' || $kegiatan === '')) {
+            $codes = $this->resolveHierarchyCodes($combinedHeaderSearchText, $program, $kegiatan, $subKegiatan);
+
+            foreach ($fullCleanTexts as $fullText) {
+                if ($kegiatan === '' && $codes['kegiatan'] !== '') {
+                    $kegiatan = $this->extractHierarchyByCode($fullText, 'kegiatan', $codes['kegiatan']);
+                }
+                if ($program === '' && $codes['program'] !== '') {
+                    $program = $this->extractHierarchyByCode($fullText, 'program', $codes['program']);
+                }
+            }
+
+            if ($program === '' || $kegiatan === '') {
+                [$program, $kegiatan, $subKegiatan] = $this->resolveMissingFromDatabase(
+                    $program,
+                    $kegiatan,
+                    $subKegiatan,
+                    $codes['program'],
+                    $codes['kegiatan'],
+                    $codes['sub_kegiatan']
+                );
+            }
+        }
+
         $accounts = $this->extractAccounts(
             $normalizedText,
             $tahunAnggaran,
@@ -65,11 +164,15 @@ class SipdRkaPdfParser
         }
 
         if ($program === '') {
-            $warnings[] = 'Nama Program tidak terdeteksi otomatis; periksa atau lengkapi setelah impor.';
+            $warnings[] = 'Nama Program tidak terdeteksi otomatis; periksa atau lengkapi pada panel metadata/preview sebelum menyimpan.';
+        }
+
+        if ($kegiatan === '') {
+            $warnings[] = 'Nama Kegiatan tidak terdeteksi otomatis; periksa atau lengkapi pada panel metadata/preview sebelum menyimpan.';
         }
 
         if ($subKegiatan === '') {
-            $warnings[] = 'Nama Sub Kegiatan tidak terdeteksi otomatis; periksa atau lengkapi setelah impor.';
+            $warnings[] = 'Nama Sub Kegiatan tidak terdeteksi otomatis; periksa atau lengkapi pada panel metadata/preview sebelum menyimpan.';
         }
 
         $totalPagu = array_reduce($accounts, fn (float $sum, array $acc) => $sum + (float) $acc['pagu'], 0.0);
@@ -239,15 +342,30 @@ class SipdRkaPdfParser
      * Pangkas kolom kanan pada blok header SIPD (SPM, Jenis Layanan, Sumber Pendanaan, Lokasi, dll.)
      * agar tidak menempel pada baris Program, Kegiatan, maupun Sub Kegiatan.
      */
-    private function stripRightHeaderColumns(string $text): string
+    private function stripRightHeaderColumns(string $text, bool $onlyBeforeDetails = true): string
     {
         $headerPart = $text;
-        if (preg_match('/Rincian\s+Anggaran\s+Belanja\s+Sub\s+Kegiatan/i', $text, $m, PREG_OFFSET_CAPTURE)) {
+        if ($onlyBeforeDetails && preg_match('/Rincian\s+Anggaran\s+Belanja\s+Sub\s+Kegiatan/i', $text, $m, PREG_OFFSET_CAPTURE)) {
             $headerPart = substr($text, 0, $m[0][1]);
         }
 
-        return preg_replace(
-            '/(?m)[ \t]*\|?[ \t]*\b(?:SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi\s*20\d{2})\b.*$/i',
+        // Pada hasil pdftotext -layout, label kolom kiri kadang bergeser baris sehingga menempel
+        // di depan kode Program/Kegiatan/Sub Kegiatan (mis. "Jenis Layanan : 5.05.02.2.01.0002 ...").
+        $headerPart = (string) preg_replace(
+            '/(?im)^[ \t]*(?:SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Keluaran\s*Sub\s*Kegiatan|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi(?:\s*20\d{2})?)[ \t]*:[ \t]*(?=\d{1,2}\.\d{2}\.\d{2}(?:\.\d{1,2}\.\d{2}(?:\.\d{4,5})?)?\b)/',
+            '',
+            $headerPart
+        );
+
+        // Hapus baris tabel indikator/alokasi yang berdiri sendiri atau berada di kolom kanan agar tidak memotong kata sah di judul Sub Kegiatan
+        $headerPart = (string) preg_replace(
+            '/(?im)(?:^[ \t]*|[ \t]{2,}|\|[ \t]*)(?:\s*:\s*Rp\.?|\bRp\.?\s*\d|\b(?:Indikator\s+dan\s+Tol[ao]k\s+Ukur|Indikator\s+Tol[ao]k\s+Ukur|Sebelum\b.*\bSesudah|Capaian\s+Program|Masukan(?:\s+Dana|\s*:|\s{2,}|\s*$)|Keluaran\s*Sub\s*Kegiatan|Keluaran(?:\s*:|\s{2,}|\s*$)|Hasil(?:\s*:|\s{2,}|\s*$)|Target\s+Kinerja|Dana\s+yang\s+dibutuhkan|Jumlah\s+Anggaran|Rincian\s+Anggaran)\b).*$/',
+            '',
+            $headerPart
+        );
+
+        return (string) preg_replace(
+            '/(?m)(?:[ \t]*\|?[ \t]*(?:\s*:\s*Rp\.?|\bRp\.?\s*\d|\b(?:SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Waktu\s*Pelaksanaan|Kelompok\s*Sasaran|Alokasi(?:\s*20\d{2}|\s*:)?)\b(?!\s*:?\s*\d{1,2}\.\d{2}\.\d{2}))).*$/i',
             '',
             $headerPart
         );
@@ -268,69 +386,302 @@ class SipdRkaPdfParser
 
     private function extractProgram(string $text): string
     {
-        $leftHeader = $this->stripRightHeaderColumns($text);
-        $stopPattern = '(?:Kegiatan\b|\d\.\d{2}\.\d{2}\.\d\.\d{2}\b|Sub\s*Kegiatan\b|Unit\s*Organisasi\b|Sub\s*Unit\b|SPM\b|Jenis\s*Layanan\b|Sumber\s*(?:Pendanaan|Dana)\b|Lokasi\b|Waktu\s*Pelaksanaan\b|Kelompok\s*Sasaran\b|Alokasi\b)';
-
-        if (preg_match(
-            '/\b(\d\.\d{2}\.\d{2})\s+(PROGRAM\b[^\n]*(?:\n(?!\s*' . $stopPattern . ')[^\n]*)*)/i',
-            $leftHeader,
-            $m
-        )) {
-            $title = preg_split('/\b' . $stopPattern . '/i', $m[2])[0];
-
-            return preg_replace('/\s+/', ' ', trim($m[1] . ' ' . $title, " \t\n\r\0\x0B|-:"));
-        }
-
-        return '';
+        return $this->extractHierarchyEntry($text, 'program');
     }
 
     private function extractKegiatan(string $text): string
     {
-        $leftHeader = $this->stripRightHeaderColumns($text);
-        $stopPattern = '(?:Sub\s*Kegiatan\b|\d\.\d{2}\.\d{2}\.\d\.\d{2}\.\d{4,5}\b|SPM\b|Jenis\s*Layanan\b|Sumber\s*(?:Pendanaan|Dana)\b|Lokasi\b|Waktu\s*Pelaksanaan\b|Kelompok\s*Sasaran\b|Alokasi\b)';
-
-        if (preg_match(
-            '/\b(\d\.\d{2}\.\d{2}\.\d\.\d{2})\s+([^\n]+(?:\n(?!\s*' . $stopPattern . ')[^\n]+)*)/i',
-            $leftHeader,
-            $m
-        )) {
-            $title = preg_split('/\b' . $stopPattern . '/i', $m[2])[0];
-
-            return preg_replace('/\s+/', ' ', trim($m[1] . ' ' . $title, " \t\n\r\0\x0B|-:"));
-        }
-
-        return '';
+        return $this->extractHierarchyEntry($text, 'kegiatan');
     }
 
     private function extractSubKegiatan(string $text): string
     {
-        $leftHeader = $this->stripRightHeaderColumns($text);
-        $stopPattern = '(?:SPM\b|Jenis\s*Layanan\b|Sumber\s*(?:Pendanaan|Dana)\b|Lokasi\b|Keluaran\s*Sub\s*Kegiatan\b|Keluaran\b|Waktu\s*Pelaksanaan\b|Keterangan\b|Kelompok\s*Sasaran\b|Alokasi\s*20\d{2}\b|Rincian\s*Anggaran\b|PENDAPATAN\s*ASLI\b|DANA\s*TRANSFER\b|Semua\s*Kota\b|Januari\s*s\.d\b|Indikator\b|Formulir\b|\d\.\d{2}\.\d{2}\b)';
+        $extracted = $this->extractHierarchyEntry($text, 'sub_kegiatan');
+        if ($extracted !== '') {
+            return $extracted;
+        }
 
-        if (preg_match(
-            '/\b(\d\.\d{2}\.\d{2}\.\d\.\d{2}\.\d{4,5})\s+([^\n]+(?:\n(?!\s*' . $stopPattern . ')[^\n]+)*)/i',
-            $leftHeader,
-            $m
-        )) {
-            $title = preg_split('/\b' . $stopPattern . '/i', $m[2])[0];
+        // Fallback langsung pada seluruh bagian sebelum "Rincian Anggaran Belanja Sub Kegiatan" tanpa strip kolom
+        $beforeDetails = $text;
+        if (preg_match('/Rincian\s+Anggaran\s+Belanja\s+Sub\s+Kegiatan/i', $text, $m, PREG_OFFSET_CAPTURE)) {
+            $beforeDetails = substr($text, 0, $m[0][1]);
+        }
 
-            return preg_replace('/\s+/', ' ', trim($m[1] . ' ' . $title, " \t\n\r\0\x0B|-:"));
+        return $this->extractHierarchyByCode($beforeDetails, 'sub_kegiatan');
+    }
+
+    /**
+     * Konfigurasi pola label, kode, dan batas berhenti untuk masing-masing tingkat hierarki SIPD.
+     */
+    private function hierarchyConfig(string $level): array
+    {
+        $indicatorStop = 'Indikator\s+dan\s+Tol[ao]k\s+Ukur\b|Indikator\s+Tol[ao]k\s+Ukur\b|Indikator\s*:|Tol[ao]k\s+Ukur\b|Sebelum\b|Sesudah\b|Capaian\s+Program\b|Masukan\s*:|Masukan\s+Dana\b|Keluaran\s*Sub\s*Kegiatan\b|Keluaran\s*:|Hasil\s*:|Target\s+Kinerja\b|Dana\s+yang\s+dibutuhkan\b|Jumlah\s+Anggaran\b|Rincian\s+Anggaran\b';
+        $rightColStop = 'SPM\b|Jenis\s*Layanan\b|Sumber\s*(?:Pendanaan|Dana)\b|Lokasi\b|Waktu\s*Pelaksanaan\b|Kelompok\s*Sasaran\b|Alokasi(?:\s*20\d{2}|\s*:)\b';
+        $amountStop = '\s*:\s*Rp\.?|\bRp\.?\s*\d';
+
+        return match ($level) {
+            'program' => [
+                'label' => 'Program',
+                'code' => self::PROGRAM_CODE_REGEX,
+                'cutAtColon' => true,
+                'lineStop' => '(?:' . $amountStop . '|\s*:|Kegiatan\b|Sub\s*Kegiatan\b|' . self::KEGIATAN_CODE_REGEX . '\b|' . self::SUB_KEGIATAN_CODE_REGEX . '\b|Unit\s*Organisasi\b|Sub\s*Unit\b|Urusan\s*Pemerintahan\b|Bidang\s*Urusan\b|' . $rightColStop . '|' . $indicatorStop . ')',
+                'inlineStop' => '(?:' . $amountStop . '|\s*:|\b(?:Kegiatan(?:\s*:|\s+' . self::KEGIATAN_CODE_REGEX . ')|Sub\s*Kegiatan\b|' . self::KEGIATAN_CODE_REGEX . '\b|Unit\s*Organisasi\b|Sub\s*Unit\b|' . $rightColStop . '|' . $indicatorStop . '))',
+            ],
+            'kegiatan' => [
+                'label' => '(?<!Sub\s)Kegiatan',
+                'code' => self::KEGIATAN_CODE_REGEX,
+                'cutAtColon' => false,
+                'lineStop' => '(?:' . $amountStop . '|Sub\s*Kegiatan\b|' . self::SUB_KEGIATAN_CODE_REGEX . '\b|' . $rightColStop . '|' . $indicatorStop . ')',
+                'inlineStop' => '(?:' . $amountStop . '|\b(?:Sub\s*Kegiatan\b|' . self::SUB_KEGIATAN_CODE_REGEX . '\b|' . $rightColStop . '|' . $indicatorStop . '))',
+            ],
+            default => [
+                'label' => 'Sub\s*Kegiatan',
+                'code' => self::SUB_KEGIATAN_CODE_REGEX,
+                'cutAtColon' => false,
+                'lineStop' => '(?:' . $amountStop . '|' . $rightColStop . '|Keluaran\s*Sub\s*Kegiatan\b|Keterangan\b|PENDAPATAN\s*ASLI\s*DAERAH\b|DANA\s*TRANSFER\b|Semua\s*Kota\/Kab\b|Semua\s*Kota\b|Januari\s*s\.d\b|Formulir\b|Rincian\s*Anggaran\b|Indikator\s+dan\s+Tol[ao]k\s+Ukur\b|' . self::PROGRAM_CODE_REGEX . '\b|5\.\d\.\d{2}\b)',
+                'inlineStop' => '(?:' . $amountStop . '|\b(?:' . $rightColStop . '|Keluaran\s*Sub\s*Kegiatan\b|Keterangan\b|PENDAPATAN\s*ASLI\s*DAERAH\b|DANA\s*TRANSFER\b|Semua\s*Kota\/Kab\b|Semua\s*Kota\b|Januari\s*s\.d\b|Formulir\b|Rincian\s*Anggaran\b|Indikator\s+dan\s+Tol[ao]k\s+Ukur\b|\d{1,2}\.\d{2}\.\d{2}|5\.\d\.\d{2})\b)',
+            ],
+        };
+    }
+
+    /**
+     * Ekstrak Program/Kegiatan/Sub Kegiatan dari blok header (mendukung format dengan maupun tanpa -layout).
+     */
+    private function extractHierarchyEntry(string $text, string $level): string
+    {
+        $leftHeader = $this->stripRightHeaderColumns($text, true);
+        $cfg = $this->hierarchyConfig($level);
+        $lineGuard = '(?![ \t]*(?:' . $cfg['lineStop'] . '|[:|-]+[ \t]*(?:\n|$)|[ \t]*(?:\n|$)))';
+        $titleGroup = '([^\n]+(?:\n' . $lineGuard . '[^\n]*)*)';
+        $separator = '(?:[ \t]*[:|-]*[ \t]*|[ \t]*(?:\n[ \t]*(?:[:|-][ \t]*)?)+)';
+
+        // 1. Cari kombinasi label + kode + judul (termasuk jika label, ':', kode, dan judul dipisah baris baru)
+        $labelCodePattern = '/(?mi)(?:^|\b)' . $cfg['label']
+            . '\b(?:[ \t]*\n[ \t]*|[ \t]*)*:?(?:[ \t]*\n[ \t]*|[ \t]*)*(?<![\d.])(' . $cfg['code']
+            . ')(?![.\d])' . $separator . $lineGuard . $titleGroup . '/';
+
+        if (preg_match($labelCodePattern, $leftHeader, $m)) {
+            $cleaned = $this->formatExtractedHierarchyTitle($m[1], $m[2], $cfg['inlineStop'], $cfg['cutAtColon']);
+            if ($cleaned !== '') {
+                return $cleaned;
+            }
+        }
+
+        // 2. Cari kode segmen + judul secara langsung (mendukung format kolumnar smalot/pdfparser & label bergeser di pdftotext)
+        $byCode = $this->extractHierarchyByCode($leftHeader, $level);
+        if ($byCode !== '') {
+            return $byCode;
+        }
+
+        // 3. Fallback: cari label + ':' + judul tanpa kode numerik di header (hindari kode Unit Organisasi 5.01.5.05...)
+        $labelOnlyPattern = '/(?mi)(?:^|\|)[ \t]*' . $cfg['label']
+            . '\b[ \t]*(?:\n[ \t]*)?:(?:[ \t]*|[ \t]*(?:\n[ \t]*)+)' . $lineGuard . $titleGroup . '/';
+
+        if (preg_match($labelOnlyPattern, $leftHeader, $m)) {
+            $cleaned = $this->formatExtractedHierarchyTitle('', $m[1], $cfg['inlineStop'], $cfg['cutAtColon']);
+            if ($cleaned !== '' && ! preg_match('/^(?:\d{1,2}\.\d{2}\.\d\.\d{2}|Rp\.?\s*[\d.,]+|[\d.,]+)$/i', $cleaned)) {
+                return $cleaned;
+            }
         }
 
         return '';
     }
 
-    private function extractSumberDana(string $text): string
+    /**
+     * Ekstrak entri hierarki berdasarkan pola kode atau kode spesifik di dalam teks yang sudah dibersihkan kolom kanannya.
+     */
+    private function extractHierarchyByCode(string $cleanText, string $level, ?string $specificCode = null): string
     {
-        if (preg_match('/Sumber\s+(?:Pendanaan|Dana)\s*:?\s*\n?\s*([A-Z][A-Z0-9\s\(\)\-\/]+?)(?=\n|Lokasi\b|Keluaran\b|Waktu\b|\[\s*[#-]\s*\]|$)/i', $text, $m)) {
-            $val = preg_replace('/\s+/', ' ', trim($m[1]));
-            if ($val !== '' && stripos($val, 'Lokasi') === false) {
-                return $val;
+        $cfg = $this->hierarchyConfig($level);
+        $targetCode = $specificCode !== null ? preg_quote($specificCode, '/') : $cfg['code'];
+        $lineGuard = '(?![ \t]*(?:' . $cfg['lineStop'] . '|[:|-]+[ \t]*(?:\n|$)|[ \t]*(?:\n|$)))';
+        $titleGroup = '([^\n]+(?:\n' . $lineGuard . '[^\n]*)*)';
+        $separator = '(?:[ \t]*[:|-]*[ \t]*|[ \t]*(?:\n[ \t]*(?:[:|-][ \t]*)?)+)';
+
+        $pattern = '/(?<![\d.])(' . $targetCode . ')(?![.\d])' . $separator . $lineGuard . $titleGroup . '/im';
+
+        if (preg_match_all($pattern, $cleanText, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $m) {
+                $cleaned = $this->formatExtractedHierarchyTitle($m[1], $m[2], $cfg['inlineStop'], $cfg['cutAtColon']);
+                if ($cleaned !== '') {
+                    return $cleaned;
+                }
             }
         }
 
+        return '';
+    }
+
+    /**
+     * Fallback 2: bentuk label Sub Kegiatan dari kode 6-segmen dan nama file PDF apabila judul tidak tertangkap dari isi PDF.
+     */
+    private function buildSubKegiatanFromFileName(string $subCode, string $fileName): string
+    {
+        $baseName = (string) pathinfo($fileName, PATHINFO_FILENAME);
+        $cleanTitle = preg_replace('/^(?:(?:RISNOV|PPE|PE|SEKRE|RKA|DPA|DPPA)_+|[A-Z]{2,10}_+)/', '', trim($baseName));
+        $cleanTitle = preg_replace('/^(?:RISNOV|PPE|PE|SEKRE|RKA)_+/i', '', (string) $cleanTitle);
+        $cleanTitle = preg_replace('/\s+/', ' ', trim((string) $cleanTitle, " \t\n\r\0\x0B_-:"));
+
+        if ($cleanTitle === '') {
+            return '';
+        }
+
+        return preg_replace('/\s+/', ' ', trim($subCode . ' ' . $cleanTitle));
+    }
+
+    /**
+     * Bersihkan potongan judul hasil ekstraksi dan pastikan judul tidak kosong jika disertai kode.
+     */
+    private function formatExtractedHierarchyTitle(string $code, string $rawTitle, string $inlineStop, bool $cutAtColon = false): string
+    {
+        $title = trim($rawTitle, " \t\n\r\0\x0B|-:");
+        $title = preg_split('/(?:' . $inlineStop . ')/i', $title)[0];
+        $title = preg_replace('/\s*:\s*Rp\.?.*$/is', '', (string) $title);
+        $title = preg_replace('/\bRp\.?\s*\d[\d.,]*.*$/is', '', (string) $title);
+        $title = preg_replace('/(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})\b.*$/is', '', (string) $title);
+        if ($cutAtColon) {
+            $title = preg_split('/\s*:/', (string) $title)[0];
+        }
+        $title = preg_replace('/\s+/', ' ', trim((string) $title, " \t\n\r\0\x0B|-:"));
+
+        if ($title === '') {
+            return '';
+        }
+
+        if ($code === '') {
+            return $title;
+        }
+
+        return preg_replace('/\s+/', ' ', trim($code . ' ' . $title));
+    }
+
+    /**
+     * Turunkan kode Program (3-segmen) dan Kegiatan (5-segmen) dari kode Sub Kegiatan (6-segmen)
+     * atau cari kode mentah di seluruh teks PDF jika judul header tidak tertangkap.
+     */
+    private function resolveHierarchyCodes(string $text, string $program, string $kegiatan, string $subKegiatan): array
+    {
+        $subCode = '';
+        if (preg_match('/(?<![\d.])(' . self::SUB_KEGIATAN_CODE_REGEX . ')(?![.\d])/', $subKegiatan, $m)) {
+            $subCode = $m[1];
+        } elseif (preg_match('/(?<![\d.])(' . self::SUB_KEGIATAN_CODE_REGEX . ')(?![.\d])/', $text, $m)) {
+            $subCode = $m[1];
+        }
+
+        $kegCode = '';
+        if (preg_match('/(?<![\d.])(' . self::KEGIATAN_CODE_REGEX . ')(?![.\d])/', $kegiatan, $m)) {
+            $kegCode = $m[1];
+        } elseif ($subCode !== '') {
+            $parts = explode('.', $subCode);
+            if (count($parts) >= 5) {
+                $kegCode = implode('.', array_slice($parts, 0, 5));
+            }
+        } elseif (preg_match('/(?<![\d.])(' . self::KEGIATAN_CODE_REGEX . ')(?![.\d])/', $text, $m)) {
+            $kegCode = $m[1];
+        }
+
+        $progCode = '';
+        if (preg_match('/(?<![\d.])(' . self::PROGRAM_CODE_REGEX . ')(?![.\d])/', $program, $m)) {
+            $progCode = $m[1];
+        } elseif ($kegCode !== '') {
+            $parts = explode('.', $kegCode);
+            if (count($parts) >= 3) {
+                $progCode = implode('.', array_slice($parts, 0, 3));
+            }
+        } elseif (preg_match('/(?<![\d.])(' . self::PROGRAM_CODE_REGEX . ')(?![.\d])/', $text, $m)) {
+            $progCode = $m[1];
+        }
+
+        return [
+            'program' => $progCode,
+            'kegiatan' => $kegCode,
+            'sub_kegiatan' => $subCode,
+        ];
+    }
+
+    /**
+     * Ambil nama Program / Kegiatan / Sub Kegiatan yang cocok dari tabel rkas jika kode sudah terdaftar di DB.
+     */
+    private function resolveMissingFromDatabase(
+        string $program,
+        string $kegiatan,
+        string $subKegiatan,
+        string $programCode,
+        string $kegiatanCode,
+        string $subKegiatanCode
+    ): array {
+        try {
+            if (! Schema::hasTable('rkas')) {
+                return [$program, $kegiatan, $subKegiatan];
+            }
+
+            if ($subKegiatan === '' && $subKegiatanCode !== '') {
+                $subKegiatan = $this->findRkaHierarchyLabelByCode('sub_kegiatan', $subKegiatanCode);
+            }
+
+            if ($kegiatan === '' && $kegiatanCode !== '') {
+                $kegiatan = $this->findRkaHierarchyLabelByCode('kegiatan', $kegiatanCode);
+            }
+
+            if ($program === '' && $programCode !== '') {
+                $program = $this->findRkaHierarchyLabelByCode('program', $programCode);
+            }
+
+            if (($program === '' || $kegiatan === '') && $subKegiatanCode !== '') {
+                $matchedSubRow = $this->findRkaRowByCode('sub_kegiatan', $subKegiatanCode);
+                if ($matchedSubRow) {
+                    if ($kegiatan === '' && trim((string) $matchedSubRow->kegiatan) !== '') {
+                        $kegiatan = trim((string) $matchedSubRow->kegiatan);
+                    }
+                    if ($program === '' && trim((string) $matchedSubRow->program) !== '') {
+                        $program = trim((string) $matchedSubRow->program);
+                    }
+                }
+            }
+
+            if ($program === '' && $kegiatanCode !== '') {
+                $matchedKegRow = $this->findRkaRowByCode('kegiatan', $kegiatanCode);
+                if ($matchedKegRow && trim((string) $matchedKegRow->program) !== '') {
+                    $program = trim((string) $matchedKegRow->program);
+                }
+            }
+        } catch (\Throwable $e) {
+            return [$program, $kegiatan, $subKegiatan];
+        }
+
+        return [$program, $kegiatan, $subKegiatan];
+    }
+
+    private function findRkaHierarchyLabelByCode(string $column, string $code): string
+    {
+        $row = $this->findRkaRowByCode($column, $code);
+
+        return $row ? trim((string) $row->{$column}) : '';
+    }
+
+    private function findRkaRowByCode(string $column, string $code): ?Rka
+    {
+        return Rka::query()
+            ->where(function ($query) use ($column, $code) {
+                $query->where($column, 'like', $code . ' %')
+                    ->orWhere($column, 'like', $code . '-%');
+            })
+            ->where($column, '!=', $code)
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    private function extractSumberDana(string $text): string
+    {
         if (preg_match('/(PENDAPATAN ASLI DAERAH \(PAD\)|DANA TRANSFER UMUM[^\n]*|DANA ALOKASI UMUM[^\n]*|DANA ALOKASI KHUSUS[^\n]*)/i', $text, $m)) {
             return preg_replace('/\s+/', ' ', trim($m[1]));
+        }
+
+        if (preg_match('/Sumber\s+(?:Pendanaan|Dana)\s*:\s*\n?\s*([A-Z][A-Z0-9\s\(\)\-\/]+?)(?=\n|Lokasi\b|Keluaran\b|Waktu\b|\[\s*[#-]\s*\]|$)/i', $text, $m)) {
+            $val = preg_replace('/\s+/', ' ', trim($m[1]));
+            if ($val !== '' && stripos($val, 'Lokasi') === false && stripos($val, 'Satuan Kerja') === false) {
+                return $val;
+            }
         }
 
         return '';
@@ -389,7 +740,7 @@ class SipdRkaPdfParser
 
             // Ambil header rekening sebelum marker '[#]', '[ # ]', '[-]', '[ - ]', atau 'Sumber Dana:'
             $headerPart = $afterCode;
-            if (preg_match('/(?:\[\s*#\s*\]|\[\s*-\s*\]|Sumber\s+(?:Pendanaan|Dana)\s*:)/i', $afterCode, $markerMatch, PREG_OFFSET_CAPTURE)) {
+            if (preg_match('/(?:\[\s*[#-]\s*\]|Sumber\s+(?:Pendanaan|Dana)\s*:)/i', $afterCode, $markerMatch, PREG_OFFSET_CAPTURE)) {
                 $headerPart = substr($afterCode, 0, $markerMatch[0][1]);
             }
 

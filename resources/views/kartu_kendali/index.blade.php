@@ -185,7 +185,7 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                     <select x-model="dashFilterTahun" @change="dashFilterProgram = ''; dashFilterKegiatan = ''; dashFilterSubKegiatan = ''; dashFilterRekening = ''"
-                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                         <option value="">-- Semua Tahun Anggaran --</option>
                         <template x-for="ta in uniqueTahun(dashSourceRkas)" :key="ta">
                             <option :value="ta" x-text="'TA ' + ta"></option>
@@ -193,7 +193,7 @@
                     </select>
 
                     <select x-model="dashFilterProgram" @change="dashFilterKegiatan = ''; dashFilterSubKegiatan = ''; dashFilterRekening = ''"
-                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                         <option value="">-- Semua Program --</option>
                         <template x-for="p in uniqueProgram(dashSourceByTahun)" :key="p">
                             <option :value="p" x-text="p"></option>
@@ -201,7 +201,7 @@
                     </select>
 
                     <select x-model="dashFilterKegiatan" @change="dashFilterSubKegiatan = ''; dashFilterRekening = ''"
-                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                         <option value="">-- Semua Kegiatan --</option>
                         <template x-for="k in uniqueKegiatanByProgram(dashSourceByTahun, dashFilterProgram)" :key="k">
                             <option :value="k" x-text="k"></option>
@@ -209,7 +209,7 @@
                     </select>
 
                     <select x-model="dashFilterSubKegiatan" @change="dashFilterRekening = ''"
-                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                         <option value="">-- Semua Sub Kegiatan --</option>
                         <template x-for="sk in uniqueSubKegiatanByFilter(dashSourceByTahun, dashFilterProgram, dashFilterKegiatan)" :key="sk">
                             <option :value="sk" x-text="sk"></option>
@@ -217,7 +217,7 @@
                     </select>
 
                     <select x-model="dashFilterRekening"
-                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                         <option value="">-- Semua Rekening --</option>
                         <template x-for="r in filterRekeningsByHierarchy(dashSourceByTahun, dashFilterProgram, dashFilterKegiatan, dashFilterSubKegiatan)" :key="r.id">
                             <option :value="r.id" x-text="r.kode + ' - ' + r.nama"></option>
@@ -491,7 +491,7 @@
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Program</label>
                                 <select x-model="trxProgram" @change="trxKegiatan = ''; trxSubKegiatan = ''; trxRkaId = ''; trxSelectedItemIdx = ''"
-                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                     <option value="">-- Semua Program --</option>
                                     <template x-for="p in uniqueProgram(rkas)" :key="p">
                                         <option :value="p" x-text="p"></option>
@@ -502,7 +502,7 @@
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Kegiatan</label>
                                 <select x-model="trxKegiatan" @change="trxSubKegiatan = ''; trxRkaId = ''; trxSelectedItemIdx = ''"
-                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                     <option value="">-- Semua Kegiatan --</option>
                                     <template x-for="k in uniqueKegiatanByProgram(rkas, trxProgram)" :key="k">
                                         <option :value="k" x-text="k"></option>
@@ -513,7 +513,7 @@
                             <div>
                                 <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Sub Kegiatan</label>
                                 <select x-model="trxSubKegiatan" @change="trxRkaId = ''; trxSelectedItemIdx = ''"
-                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                     <option value="">-- Semua Sub Kegiatan --</option>
                                     <template x-for="sk in uniqueSubKegiatanByFilter(rkas, trxProgram, trxKegiatan)" :key="sk">
                                         <option :value="sk" x-text="sk"></option>
@@ -531,7 +531,7 @@
                                            class="w-full sm:w-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                 </div>
                                 <select x-model="trxRkaId" @change="onTrxRkaChanged()" required
-                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                        class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                     <option value="">-- Pilih Rekening Belanja --</option>
                                     <template x-for="r in trxFilteredRekeningOptions" :key="r.id">
                                         <option :value="r.id" x-text="r.kode + ' - ' + r.nama + ' (Sisa: ' + formatRupiah(r.sisa) + ')'"></option>
@@ -593,7 +593,7 @@
 
                                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
                                     <select x-model="trxSelectedItemIdx"
-                                            class="flex-1 min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 px-3 text-sm">
+                                            class="flex-1 min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 pl-3 pr-10 text-sm">
                                         <option value="">-- Pilih Komponen SSH/SBU --</option>
                                         <template x-for="(comp, idx) in selectedTrxRka.rincian_items" :key="idx">
                                             <option :value="idx" x-text="(comp.spesifikasi || comp.uraian) + ' @ ' + formatRupiah(comp.harga_satuan) + '/' + (comp.satuan || 'unit')"></option>
@@ -822,10 +822,14 @@
                     <template x-if="pdfPreviewDocs.length > 0">
                         <div class="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
                             <div class="flex flex-wrap items-center justify-between gap-3">
-                                <div class="text-sm text-slate-700 dark:text-slate-200">
+                                <div class="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
                                     <span class="font-semibold" x-text="pdfPreviewDocs.length + ' file PDF'"></span>
-                                    &bull;
+                                    <span>&bull;</span>
                                     <span class="font-semibold text-[#001F5B] dark:text-[#FFC000]" x-text="pdfPreviewRecords.filter(r => r.selected).length + ' rekening siap disimpan'"></span>
+                                    <template x-if="pdfPreviewRecords.filter(r => r.selected && isPreviewRecordIncomplete(r)).length > 0">
+                                        <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700"
+                                              x-text="pdfPreviewRecords.filter(r => r.selected && isPreviewRecordIncomplete(r)).length + ' baris perlu dilengkapi'"></span>
+                                    </template>
                                 </div>
                                 <div class="flex items-center gap-3">
                                     <button type="button" @click="clearPdfPreview()"
@@ -839,8 +843,19 @@
                                 </div>
                             </div>
 
+                            {{-- Inline Validation / Import Error Details --}}
+                            <template x-if="pdfImportError">
+                                <div class="p-4 rounded-xl border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-sm text-rose-800 dark:text-rose-200 flex items-start justify-between gap-3">
+                                    <div class="space-y-1">
+                                        <p class="font-bold">Periksa Data Impor Berikut:</p>
+                                        <p class="whitespace-pre-line leading-relaxed" x-text="pdfImportError"></p>
+                                    </div>
+                                    <button type="button" @click="pdfImportError = ''" class="text-rose-500 hover:text-rose-700 font-bold text-lg leading-none">&times;</button>
+                                </div>
+                            </template>
+
                             {{-- Document Warnings if any --}}
-                            <template x-for="doc in pdfPreviewDocs" :key="doc.file_name">
+                            <template x-for="(doc, wIdx) in pdfPreviewDocs" :key="'warn-' + doc.file_name + '-' + wIdx">
                                 <template x-if="doc.warnings && doc.warnings.length > 0">
                                     <div class="p-3.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-sm text-amber-800 dark:text-amber-300">
                                         <span class="font-semibold" x-text="doc.file_name + ':'"></span>
@@ -849,16 +864,89 @@
                                 </template>
                             </template>
 
+                            {{-- Editable Document Metadata Summary Cards --}}
+                            <div class="space-y-3">
+                                <h4 class="text-xs font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">
+                                    Panel Metadata Dokumen PDF (Edit untuk memperbarui otomatis seluruh baris rekening dari dokumen terkait)
+                                </h4>
+                                <div class="grid grid-cols-1 gap-4">
+                                    <template x-for="(doc, dIdx) in pdfPreviewDocs" :key="'doc-' + doc.file_name + '-' + dIdx">
+                                        <div class="p-4 rounded-xl border bg-slate-50/70 dark:bg-slate-900/50 space-y-3"
+                                             :class="(!(doc.program || '').trim() || !(doc.kegiatan || '').trim() || !(doc.sub_kegiatan || '').trim())
+                                                ? 'border-rose-400 dark:border-rose-600'
+                                                : 'border-slate-200 dark:border-slate-800'">
+                                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <span class="text-sm font-bold text-slate-800 dark:text-slate-100" x-text="doc.file_name"></span>
+                                                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                                                          x-text="doc.format_perubahan ? 'Format Perubahan' : 'Format Murni'"></span>
+                                                    <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[#001F5B] dark:text-blue-300"
+                                                          x-text="(doc.accounts_count || 0) + ' rekening'"></span>
+                                                    <template x-if="!(doc.program || '').trim() || !(doc.kegiatan || '').trim() || !(doc.sub_kegiatan || '').trim()">
+                                                        <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                                                            Perlu dilengkapi
+                                                        </span>
+                                                    </template>
+                                                </div>
+                                                <span class="text-sm font-bold text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(doc.total_pagu)"></span>
+                                            </div>
+
+                                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+                                                <div class="lg:col-span-1">
+                                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Tahun Anggaran</label>
+                                                    <input type="text" maxlength="4" x-model="doc.tahun_anggaran"
+                                                           @input="syncDocMetadata(doc, 'tahun_anggaran')"
+                                                           placeholder="2026"
+                                                           class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                </div>
+                                                <div class="lg:col-span-2">
+                                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Sumber Dana</label>
+                                                    <input type="text" x-model="doc.sumber_dana"
+                                                           @input="syncDocMetadata(doc, 'sumber_dana')"
+                                                           placeholder="mis. PENDAPATAN ASLI DAERAH (PAD)"
+                                                           class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                </div>
+                                                <div class="lg:col-span-3">
+                                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Program <span class="text-rose-500">*</span></label>
+                                                    <input type="text" x-model="doc.program"
+                                                           @input="syncDocMetadata(doc, 'program')"
+                                                           placeholder="Contoh: 5.05.03 PROGRAM ..."
+                                                           :class="!(doc.program || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950'"
+                                                           class="w-full rounded-lg border text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                </div>
+                                                <div class="lg:col-span-3">
+                                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Kegiatan <span class="text-rose-500">*</span></label>
+                                                    <input type="text" x-model="doc.kegiatan"
+                                                           @input="syncDocMetadata(doc, 'kegiatan')"
+                                                           placeholder="Contoh: 5.05.03.2.02 ..."
+                                                           :class="!(doc.kegiatan || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950'"
+                                                           class="w-full rounded-lg border text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                </div>
+                                                <div class="lg:col-span-3">
+                                                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">Sub Kegiatan <span class="text-rose-500">*</span></label>
+                                                    <input type="text" x-model="doc.sub_kegiatan"
+                                                           @input="syncDocMetadata(doc, 'sub_kegiatan')"
+                                                           placeholder="Contoh: 5.05.03.2.02.0001 ..."
+                                                           :class="!(doc.sub_kegiatan || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950'"
+                                                           class="w-full rounded-lg border text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+
                             <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                                <table class="w-full text-left border-collapse text-sm min-w-[820px]">
+                                <table class="w-full text-left border-collapse text-sm min-w-[960px]">
                                     <thead>
                                         <tr class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                            <th class="py-3.5 px-4 w-10 text-center">
+                                            <th class="py-3.5 px-3 w-10 text-center">
                                                 <input type="checkbox" checked @change="toggleAllPreview($event.target.checked)" class="w-4 h-4 rounded">
                                             </th>
-                                            <th class="py-3.5 px-4">Program / Kegiatan / Sub Kegiatan</th>
+                                            <th class="py-3.5 px-2 w-12 text-center">No</th>
+                                            <th class="py-3.5 px-4 min-w-[280px]">Program / Kegiatan / Sub Kegiatan</th>
                                             <th class="py-3.5 px-4">Kode Rekening</th>
-                                            <th class="py-3.5 px-4">Nama Rekening</th>
+                                            <th class="py-3.5 px-4 min-w-[220px]">Nama Rekening</th>
                                             <th class="py-3.5 px-4 text-right">Pagu (Rp)</th>
                                             <th class="py-3.5 px-4 text-center">SSH/SBU</th>
                                             <th class="py-3.5 px-4 text-center">Status</th>
@@ -866,41 +954,69 @@
                                     </thead>
                                     <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                                         <template x-for="(rec, idx) in pdfPreviewRecords" :key="idx">
-                                            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                                                <td class="py-3.5 px-4 text-center">
-                                                    <input type="checkbox" x-model="rec.selected" class="w-4 h-4 rounded">
+                                            <tr :class="isPreviewRecordIncomplete(rec)
+                                                    ? 'bg-rose-50/70 dark:bg-rose-950/25 border-l-4 border-l-rose-500'
+                                                    : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'">
+                                                <td class="py-3.5 px-3 text-center align-top">
+                                                    <input type="checkbox" x-model="rec.selected" class="w-4 h-4 rounded mt-2">
                                                 </td>
-                                                <td class="py-3.5 px-4 max-w-xs">
-                                                    <div class="text-xs text-slate-400 dark:text-slate-500 truncate" x-text="rec.program"></div>
-                                                    <div class="font-medium text-slate-800 dark:text-slate-200 truncate mt-0.5" x-text="rec.kegiatan"></div>
-                                                    <div class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5" x-text="rec.sub_kegiatan"></div>
-                                                    <template x-if="rec.sumber_dana">
-                                                        <span class="inline-block mt-1 text-xs font-medium px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-[#001F5B] dark:text-blue-300" x-text="rec.sumber_dana"></span>
-                                                    </template>
+                                                <td class="py-3.5 px-2 text-center align-top text-xs font-semibold text-slate-500 dark:text-slate-400 pt-5" x-text="idx + 1"></td>
+                                                <td class="py-3.5 px-4 align-top space-y-1.5">
+                                                    <div>
+                                                        <input type="text" x-model="rec.program" placeholder="Nama Program (wajib diisi)"
+                                                               :class="!(rec.program || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/50 dark:bg-rose-950/30' : 'border-slate-200 dark:border-slate-700 bg-transparent'"
+                                                               class="w-full rounded-lg border text-xs text-slate-700 dark:text-slate-200 py-1.5 px-2.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                    </div>
+                                                    <div>
+                                                        <input type="text" x-model="rec.kegiatan" placeholder="Nama Kegiatan (wajib diisi)"
+                                                               :class="!(rec.kegiatan || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/50 dark:bg-rose-950/30' : 'border-slate-200 dark:border-slate-700 bg-transparent'"
+                                                               class="w-full rounded-lg border text-xs font-medium text-slate-800 dark:text-slate-100 py-1.5 px-2.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                    </div>
+                                                    <div>
+                                                        <input type="text" x-model="rec.sub_kegiatan" placeholder="Nama Sub Kegiatan (wajib diisi)"
+                                                               :class="!(rec.sub_kegiatan || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/50 dark:bg-rose-950/30' : 'border-slate-200 dark:border-slate-700 bg-transparent'"
+                                                               class="w-full rounded-lg border text-xs text-slate-600 dark:text-slate-300 py-1.5 px-2.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                                    </div>
+                                                    <div class="flex flex-wrap items-center gap-1.5">
+                                                        <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300" x-text="'TA ' + (rec.tahun_anggaran || '2026')"></span>
+                                                        <template x-if="rec.sumber_dana">
+                                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-[#001F5B] dark:text-blue-300" x-text="rec.sumber_dana"></span>
+                                                        </template>
+                                                    </div>
                                                 </td>
-                                                <td class="py-3.5 px-4 whitespace-nowrap">
-                                                    <code class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000]" x-text="rec.kode"></code>
+                                                <td class="py-3.5 px-4 align-top whitespace-nowrap">
+                                                    <input type="text" x-model="rec.kode" placeholder="Kode Rekening"
+                                                           :class="!(rec.kode || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/50 dark:bg-rose-950/30' : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70'"
+                                                           class="w-40 rounded-lg border text-xs font-mono text-[#001F5B] dark:text-[#FFC000] py-2 px-2.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                                 </td>
-                                                <td class="py-3.5 px-4">
-                                                    <input type="text" x-model="rec.nama"
-                                                           class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm text-slate-800 dark:text-slate-100 py-2 px-3">
+                                                <td class="py-3.5 px-4 align-top">
+                                                    <input type="text" x-model="rec.nama" placeholder="Nama Rekening (wajib diisi)"
+                                                           :class="!(rec.nama || '').trim() ? 'border-rose-500 dark:border-rose-500 bg-rose-50/50 dark:bg-rose-950/30' : 'border-slate-200 dark:border-slate-700 bg-transparent'"
+                                                           class="w-full rounded-lg border text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                                 </td>
-                                                <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                                                <td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
                                                     <input type="number" step="1" min="0" x-model.number="rec.pagu"
                                                            class="w-40 text-right rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-sm font-semibold text-slate-800 dark:text-slate-100 py-2 px-3">
                                                 </td>
-                                                <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                                                <td class="py-3.5 px-4 align-top text-center whitespace-nowrap">
                                                     <button type="button" @click="sshModalRka = rec"
                                                             class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] hover:underline">
                                                         <span x-text="(rec.rincian_items ? rec.rincian_items.length : 0) + ' item'"></span>
                                                     </button>
                                                 </td>
-                                                <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                                    <span class="px-2.5 py-1 rounded-md text-xs font-semibold"
-                                                          :class="rec.exists_in_db
-                                                            ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000]'
-                                                            : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'"
-                                                          x-text="rec.exists_in_db ? 'Update Pagu' : 'Baru'"></span>
+                                                <td class="py-3.5 px-4 align-top text-center whitespace-nowrap">
+                                                    <div class="flex flex-col items-center gap-1">
+                                                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold"
+                                                              :class="rec.exists_in_db
+                                                                ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000]'
+                                                                : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'"
+                                                              x-text="rec.exists_in_db ? 'Update Pagu' : 'Baru'"></span>
+                                                        <template x-if="isPreviewRecordIncomplete(rec)">
+                                                            <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                                                                Perlu dilengkapi
+                                                            </span>
+                                                        </template>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         </template>
@@ -950,7 +1066,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                         <select x-model="masterFilterProgram"
                                 @change="masterFilterKegiatan = ''; masterFilterSubKegiatan = ''; masterFilterRekening = ''"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Program --</option>
                             <template x-for="p in uniqueProgram(rkas)" :key="p">
                                 <option :value="p" x-text="p"></option>
@@ -959,7 +1075,7 @@
 
                         <select x-model="masterFilterKegiatan"
                                 @change="masterFilterSubKegiatan = ''; masterFilterRekening = ''"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Kegiatan --</option>
                             <template x-for="k in uniqueKegiatanByProgram(rkas, masterFilterProgram)" :key="k">
                                 <option :value="k" x-text="k"></option>
@@ -968,7 +1084,7 @@
 
                         <select x-model="masterFilterSubKegiatan"
                                 @change="masterFilterRekening = ''"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Sub Kegiatan --</option>
                             <template x-for="sk in uniqueSubKegiatanByFilter(rkas, masterFilterProgram, masterFilterKegiatan)" :key="sk">
                                 <option :value="sk" x-text="sk"></option>
@@ -976,7 +1092,7 @@
                         </select>
 
                         <select x-model="masterFilterRekening"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Rekening RKA --</option>
                             <template x-for="r in filterRekeningsByHierarchy(rkas, masterFilterProgram, masterFilterKegiatan, masterFilterSubKegiatan)" :key="r.id">
                                 <option :value="r.id" x-text="r.kode + ' - ' + r.nama"></option>
@@ -1080,7 +1196,7 @@
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Program</label>
                         <select x-model="lapProgram" @change="lapKegiatan = ''; lapSubKegiatan = ''; lapRkaId = ''"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Program --</option>
                             <template x-for="p in uniqueProgram(rkas)" :key="p">
                                 <option :value="p" x-text="p"></option>
@@ -1090,7 +1206,7 @@
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Kegiatan</label>
                         <select x-model="lapKegiatan" @change="lapSubKegiatan = ''; lapRkaId = ''"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Kegiatan --</option>
                             <template x-for="k in uniqueKegiatanByProgram(rkas, lapProgram)" :key="k">
                                 <option :value="k" x-text="k"></option>
@@ -1100,7 +1216,7 @@
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Sub Kegiatan</label>
                         <select x-model="lapSubKegiatan" @change="lapRkaId = ''"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Sub Kegiatan --</option>
                             <template x-for="sk in uniqueSubKegiatanByFilter(rkas, lapProgram, lapKegiatan)" :key="sk">
                                 <option :value="sk" x-text="sk"></option>
@@ -1110,7 +1226,7 @@
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Rekening RKA</label>
                         <select x-model="lapRkaId"
-                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Rekening --</option>
                             <template x-for="r in filterRekeningsByHierarchy(rkas, lapProgram, lapKegiatan, lapSubKegiatan)" :key="r.id">
                                 <option :value="r.id" x-text="r.kode + ' - ' + r.nama"></option>
@@ -1625,6 +1741,7 @@
             isDragging: false,
             pdfParsing: false,
             pdfImporting: false,
+            pdfImportError: '',
             pdfPreviewDocs: [],
             pdfPreviewRecords: [],
             masterFilterProgram: '',
@@ -2286,6 +2403,7 @@
                 }
 
                 this.pdfParsing = true;
+                this.pdfImportError = '';
                 try {
                     const res = await fetch("{{ route('kartukendali.rka.preview') }}", {
                         method: 'POST',
@@ -2295,7 +2413,7 @@
                         },
                         body: formData,
                     });
-                    const json = await res.json();
+                    const json = await res.json().catch(() => ({}));
                     if (res.ok) {
                         this.pdfPreviewDocs = json.documents || [];
                         this.pdfPreviewRecords = (json.records || []).map(r => ({ ...r, selected: true }));
@@ -2310,6 +2428,23 @@
                 }
             },
 
+            syncDocMetadata(doc, field) {
+                if (!doc || !doc.file_name) return;
+                const val = doc[field] ?? '';
+                this.pdfPreviewRecords.forEach(rec => {
+                    if (rec.source_file === doc.file_name) {
+                        rec[field] = val;
+                    }
+                });
+                this.pdfImportError = '';
+            },
+
+            isPreviewRecordIncomplete(rec) {
+                if (!rec) return true;
+                return ['program', 'kegiatan', 'sub_kegiatan', 'kode', 'nama']
+                    .some(field => !String(rec[field] ?? '').trim());
+            },
+
             toggleAllPreview(checked) {
                 this.pdfPreviewRecords.forEach(r => { r.selected = checked; });
             },
@@ -2317,11 +2452,47 @@
             clearPdfPreview() {
                 this.pdfPreviewDocs = [];
                 this.pdfPreviewRecords = [];
+                this.pdfImportError = '';
             },
 
             async commitPdfImport() {
-                const selectedRecords = this.pdfPreviewRecords.filter(r => r.selected);
-                if (selectedRecords.length === 0) return;
+                this.pdfImportError = '';
+                const selectedRows = [];
+                this.pdfPreviewRecords.forEach((rec, idx) => {
+                    if (rec.selected) {
+                        selectedRows.push({ rec, rowNumber: idx + 1 });
+                    }
+                });
+                if (selectedRows.length === 0) return;
+
+                const requiredFields = [
+                    { key: 'program', label: 'Nama Program' },
+                    { key: 'kegiatan', label: 'Nama Kegiatan' },
+                    { key: 'sub_kegiatan', label: 'Nama Sub Kegiatan' },
+                    { key: 'kode', label: 'Kode Rekening' },
+                    { key: 'nama', label: 'Nama Rekening' },
+                ];
+
+                const validationIssues = [];
+                for (const { rec, rowNumber } of selectedRows) {
+                    const missingLabels = requiredFields
+                        .filter(f => !String(rec[f.key] ?? '').trim())
+                        .map(f => f.label);
+
+                    if (missingLabels.length > 0) {
+                        validationIssues.push(`Baris ${rowNumber}: ${missingLabels.join(', ')} wajib diisi.`);
+                    }
+                }
+
+                if (validationIssues.length > 0) {
+                    const detailMsg = validationIssues.slice(0, 6).join('\n')
+                        + (validationIssues.length > 6 ? `\n...dan ${validationIssues.length - 6} baris lainnya.` : '');
+                    this.pdfImportError = detailMsg;
+                    this.notify(validationIssues.join(' | '), 'error');
+                    return;
+                }
+
+                const selectedRecords = selectedRows.map(item => item.rec);
 
                 this.pdfImporting = true;
                 try {
@@ -2334,7 +2505,7 @@
                         },
                         body: JSON.stringify({ records: selectedRecords }),
                     });
-                    const json = await res.json();
+                    const json = await res.json().catch(() => ({}));
                     if (res.ok) {
                         if (Array.isArray(json.rkas)) {
                             this.rkas = json.rkas;
@@ -2342,9 +2513,20 @@
                         this.clearPdfPreview();
                         this.notify(json.message || 'Data RKA berhasil diimpor ke database.');
                     } else {
-                        this.notify(json.message || 'Gagal menyimpan hasil impor RKA.', 'error');
+                        let errorMsg = json.message || 'Gagal menyimpan hasil impor RKA.';
+                        if (res.status === 422 && json.errors && typeof json.errors === 'object') {
+                            const detailErrors = [...new Set(
+                                Object.values(json.errors).flat().filter(Boolean)
+                            )];
+                            if (detailErrors.length > 0) {
+                                errorMsg = detailErrors.join('\n');
+                            }
+                        }
+                        this.pdfImportError = errorMsg;
+                        this.notify(errorMsg.replace(/\n/g, ' | '), 'error');
                     }
                 } catch (err) {
+                    this.pdfImportError = 'Terjadi kesalahan jaringan saat menyimpan.';
                     this.notify('Terjadi kesalahan jaringan saat menyimpan.', 'error');
                 } finally {
                     this.pdfImporting = false;
