@@ -545,36 +545,35 @@
                             </div>
                         </div>
 
-                        {{-- Baris Tanggal & Jumlah Realisasi --}}
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
-                            <div class="sm:col-span-4">
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Tanggal Transaksi</label>
-                                <input type="date" x-model="trxTanggal" required
-                                       class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                            </div>
+                        {{-- Baris Tanggal Transaksi --}}
+                        <div>
+                            <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Tanggal Transaksi</label>
+                            <input type="date" x-model="trxTanggal" required
+                                   class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        </div>
 
-                            <div class="sm:col-span-8">
-                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Jumlah Realisasi (Rp)</label>
-                                <div class="flex items-stretch gap-2">
-                                    <div class="relative flex-1 min-w-0">
-                                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
-                                            Rp
-                                        </span>
-                                        <input type="text"
-                                               inputmode="numeric"
-                                               :value="formatInputRupiah(trxJumlah)"
-                                               @input="onTrxJumlahInput($event)"
-                                               required
-                                               placeholder="0"
-                                               class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-10 pr-3.5 font-semibold focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                                    </div>
-                                    <button type="button"
-                                            @click="useFullRemainingBalance()"
-                                            :disabled="!selectedTrxRka || Number(selectedTrxRka.sisa) <= 0"
-                                            class="shrink-0 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold border border-[#001F5B] dark:border-[#FFC000] text-[#001F5B] dark:text-[#FFC000] hover:bg-[#001F5B]/5 dark:hover:bg-[#FFC000]/10 disabled:opacity-40 transition-colors whitespace-nowrap"
-                                            x-text="selectedTrxRka ? ('Gunakan Sisa Penuh (' + formatRupiah(selectedTrxRka.sisa) + ')') : 'Gunakan Sisa Penuh'">
-                                    </button>
-                                </div>
+                        {{-- Baris Jumlah Realisasi (Lebar Penuh) --}}
+                        <div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">Jumlah Realisasi (Rp)</label>
+                                <button type="button"
+                                        @click="useFullRemainingBalance()"
+                                        :disabled="!selectedTrxRka || Number(selectedTrxRka.sisa) <= 0"
+                                        class="px-2.5 py-1 rounded-md text-xs font-semibold border border-[#001F5B] dark:border-[#FFC000] text-[#001F5B] dark:text-[#FFC000] hover:bg-[#001F5B]/5 dark:hover:bg-[#FFC000]/10 disabled:opacity-40 transition-colors"
+                                        x-text="selectedTrxRka ? ('Gunakan Sisa Penuh (' + formatRupiah(selectedTrxRka.sisa) + ')') : 'Gunakan Sisa Penuh'">
+                                </button>
+                            </div>
+                            <div class="relative w-full">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-semibold text-slate-500 dark:text-slate-400 pointer-events-none">
+                                    Rp.
+                                </span>
+                                <input type="text"
+                                       inputmode="numeric"
+                                       :value="formatInputRupiah(trxJumlah)"
+                                       @input="onTrxJumlahInput($event)"
+                                       required
+                                       placeholder="0"
+                                       class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-base text-slate-800 dark:text-slate-100 py-2.5 pl-11 pr-4 font-bold tracking-wide focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             </div>
                         </div>
 
