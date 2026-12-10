@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
+use App\Models\Rka;
 use App\Models\Surat;
 use App\Models\User;
 use App\Models\TransaksiKartuKendali;
@@ -107,25 +108,68 @@ Route::middleware('auth')->group(function () {
     Route::get('/template-keuangan', function () {
         return view('template_keuangan.index');
     })->name('template_keuangan.index');
-        
+
+    // Helper data bersama untuk seluruh Template SPJ
+    $buildSpjContext = function (\Illuminate\Http\Request $request) {
+        $rkas = Rka::orderBy('tahun_anggaran', 'desc')
+            ->orderBy('kegiatan')
+            ->orderBy('sub_kegiatan')
+            ->orderBy('kode')
+            ->get();
+
+        $transaksis = TransaksiKartuKendali::with('rka')
+            ->orderBy('tanggal', 'desc')
+            ->orderBy('id', 'desc')
+            ->get();
+
+        $selectedTransaksi = $request->filled('transaksi_id')
+            ? TransaksiKartuKendali::with('rka')->find($request->integer('transaksi_id'))
+            : null;
+
+        $selectedRka = $selectedTransaksi?->rka
+            ?? ($request->filled('rka_id') ? Rka::find($request->integer('rka_id')) : null);
+
+        $users = User::orderBy('name')->get(['id', 'name', 'username', 'role']);
+
+        $pejabatPresets = [
+            'pa' => [
+                'nama' => 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.',
+                'pangkat' => 'Pembina Tingkat I / IV/b',
+                'nip' => '198405222008031001',
+            ],
+            'pptk' => [
+                'nama' => 'SITI NUR AZIZAH, S.Kom.',
+                'pangkat' => '',
+                'nip' => '198501122009042004',
+            ],
+            'bendahara' => [
+                'nama' => 'MUHAMMAD SYAHDANI, S.Ak.',
+                'pangkat' => '',
+                'nip' => '197509012009011006',
+            ],
+        ];
+
+        return compact('rkas', 'transaksis', 'selectedTransaksi', 'selectedRka', 'users', 'pejabatPresets');
+    };
+
     // Rute untuk Template SPJ Makan Minum
-    Route::get('/template-surat/spj', function () {
-        return view('template_surat.spj');
+    Route::get('/template-surat/spj', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj', $buildSpjContext($request));
     })->name('template.spj');
-        
+
     // Rute untuk Template SPJ Narasumber
-    Route::get('/template-surat/spj-narasumber', function () {
-        return view('template_surat.spj_narasumber');
+    Route::get('/template-surat/spj-narasumber', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_narasumber', $buildSpjContext($request));
     })->name('template.spj_narasumber');
-        
+
     // Rute untuk Template SPJ Moderator
-    Route::get('/template-surat/spj-moderator', function () {
-        return view('template_surat.spj_moderator');
+    Route::get('/template-surat/spj-moderator', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_moderator', $buildSpjContext($request));
     })->name('template.spj_moderator');
-        
+
     // Rute untuk Template SPJ HKI
-    Route::get('/template-surat/spj-hki', function () {
-        return view('template_surat.spj_hki');
+    Route::get('/template-surat/spj-hki', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_hki', $buildSpjContext($request));
     })->name('template.spj_hki');
         
     // Rute Kartu Kendali

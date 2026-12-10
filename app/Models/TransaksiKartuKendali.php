@@ -12,6 +12,7 @@ class TransaksiKartuKendali extends Model
         'tanggal',
         'kode',
         'uraian',
+        'template_spj',
         'jumlah',
         'sisa_akhir',
     ];

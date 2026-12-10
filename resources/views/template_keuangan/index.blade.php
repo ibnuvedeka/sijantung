@@ -8,7 +8,7 @@
     <div class="space-y-5">
         <p class="text-sm text-slate-600 dark:text-slate-300">Pilih template SPJ yang ingin digunakan:</p>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
 
             {{-- SPJ Makan & Minum --}}
             <a href="{{ route('template.spj') }}" wire:navigate
@@ -19,10 +19,10 @@
                     </svg>
                 </div>
                 <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#001F5B] dark:group-hover:text-[#FFC000] transition-colors mb-1.5">
-                    SPJ Makan & Minum
+                    SPJ Makan &amp; Minum
                 </h3>
                 <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Template kuitansi dan rincian belanja konsumsi rapat atau kegiatan.
+                    Kuitansi utama, rincian belanja konsumsi rapat/kegiatan, dan lampiran foto nota atau dokumentasi pada 2 halaman A4.
                 </p>
             </a>
 
@@ -38,7 +38,7 @@
                     SPJ Narasumber
                 </h3>
                 <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Honorarium, daftar hadir, dan tanda terima untuk narasumber.
+                    Kuitansi dan daftar nominatif tanda terima honorarium narasumber / pembahas lengkap dengan perhitungan PPh Pasal 21.
                 </p>
             </a>
 
@@ -54,11 +54,11 @@
                     SPJ Moderator
                 </h3>
                 <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Honorarium, kelengkapan berkas, dan tanda terima moderator.
+                    Kuitansi dan daftar tanda terima honorarium moderator / pembawa acara beserta rincian bruto, PPh 21, dan nilai bersih.
                 </p>
             </a>
 
-            {{-- SPJ HKI --}}
+            {{-- SPJ Fasilitasi HKI --}}
             <a href="{{ route('template.spj_hki') }}" wire:navigate
                class="group block p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-all">
                 <div class="w-11 h-11 rounded-lg bg-amber-50 dark:bg-slate-800/80 border border-amber-100 dark:border-slate-700 flex items-center justify-center mb-4 text-[#FFC000] group-hover:scale-105 transition-transform">
@@ -67,10 +67,10 @@
                     </svg>
                 </div>
                 <h3 class="text-base font-semibold text-slate-800 dark:text-slate-100 group-hover:text-[#001F5B] dark:group-hover:text-[#FFC000] transition-colors mb-1.5">
-                    SPJ HKI
+                    SPJ Fasilitasi HKI
                 </h3>
                 <p class="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                    Template kuitansi biaya pendaftaran dan pengurusan HKI.
+                    Kuitansi, rincian biaya pendaftaran/fasilitasi Kekayaan Intelektual (Hak Cipta, Merek, Paten), dan lampiran bukti billing DJKI.
                 </p>
             </a>
 

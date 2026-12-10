@@ -417,9 +417,7 @@
                                                                                 <th class="py-3 px-4">Uraian Belanja</th>
                                                                                 <th class="py-3 px-4 text-right w-36">Jumlah</th>
                                                                                 <th class="py-3 px-4 text-right w-36">Sisa Saldo</th>
-                                                                                <template x-if="canInputTransaksi">
-                                                                                    <th class="py-3 px-4 text-right w-36">Aksi</th>
-                                                                                </template>
+                                                                                <th class="py-3 px-4 text-right w-48">Aksi</th>
                                                                             </tr>
                                                                         </thead>
                                                                         <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -429,20 +427,27 @@
                                                                                     <td class="py-3 px-4 text-slate-800 dark:text-slate-100" x-text="trx.uraian"></td>
                                                                                     <td class="py-3 px-4 text-right font-semibold text-amber-600 dark:text-[#FFC000] whitespace-nowrap" x-text="formatRupiah(trx.jumlah)"></td>
                                                                                     <td class="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap" x-text="formatRupiah(trx.sisa_akhir)"></td>
-                                                                                    <template x-if="canInputTransaksi">
-                                                                                        <td class="py-3 px-4 text-right whitespace-nowrap">
-                                                                                            <div class="inline-flex items-center gap-2">
-                                                                                                <button type="button" @click="openEditModal(trx)"
-                                                                                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:opacity-80">
-                                                                                                    Edit
-                                                                                                </button>
-                                                                                                <button type="button" @click="deleteTransaksi(trx)"
-                                                                                                        class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:opacity-80">
-                                                                                                    Hapus
-                                                                                                </button>
-                                                                                            </div>
-                                                                                        </td>
-                                                                                    </template>
+                                                                                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                                                                                        <div class="inline-flex items-center gap-2">
+                                                                                            <a :href="getSpjRouteUrl(trx.template_spj || detectSpjTemplateByRka(rka) || 'spj', trx.id, trx.rka_id)"
+                                                                                               wire:navigate
+                                                                                               class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:opacity-80">
+                                                                                                Buat SPJ
+                                                                                            </a>
+                                                                                            <template x-if="canInputTransaksi">
+                                                                                                <div class="inline-flex items-center gap-2">
+                                                                                                    <button type="button" @click="openEditModal(trx)"
+                                                                                                            class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:opacity-80">
+                                                                                                        Edit
+                                                                                                    </button>
+                                                                                                    <button type="button" @click="deleteTransaksi(trx)"
+                                                                                                            class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 hover:opacity-80">
+                                                                                                        Hapus
+                                                                                                    </button>
+                                                                                                </div>
+                                                                                            </template>
+                                                                                        </div>
+                                                                                    </td>
                                                                                 </tr>
                                                                             </template>
                                                                         </tbody>
@@ -580,6 +585,30 @@
                                       class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]"></textarea>
                         </div>
 
+                        {{-- Pilihan Template SPJ Otomatis sesuai Rekening Belanja --}}
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                                    Template Dokumen SPJ
+                                </label>
+                                <span x-show="trxTemplateSpj"
+                                      class="text-xs font-semibold px-2 py-0.5 rounded bg-blue-100 dark:bg-[#FFC000]/20 text-[#001F5B] dark:text-[#FFC000]">
+                                    Otomatis sesuai rekening
+                                </span>
+                            </div>
+                            <select x-model="trxTemplateSpj"
+                                    class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                <option value="">Tanpa Template SPJ (Catat Kartu Kendali Saja)</option>
+                                <option value="spj">SPJ Makan &amp; Minum</option>
+                                <option value="spj_narasumber">SPJ Honorarium Narasumber</option>
+                                <option value="spj_moderator">SPJ Honorarium Moderator</option>
+                                <option value="spj_hki">SPJ Pendaftaran / Fasilitasi HKI</option>
+                            </select>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">
+                                Pilihan template menyesuaikan rekening belanja secara otomatis dan dapat diubah manual jika diperlukan.
+                            </p>
+                        </div>
+
                         {{-- Bantu Hitung dari Komponen SSH/SBU (Opsional) --}}
                         <template x-if="selectedTrxRka && selectedTrxRka.rincian_items && selectedTrxRka.rincian_items.length > 0">
                             <div class="p-4 rounded-xl bg-blue-50/70 dark:bg-slate-900/80 border border-blue-200 dark:border-[#FFC000]/30 space-y-2.5">
@@ -689,6 +718,13 @@
                                 <span x-text="trxSubmitting ? 'Menyimpan...' : 'Simpan & Input Lagi'"></span>
                             </button>
                             <button type="button"
+                                    x-show="trxTemplateSpj !== ''"
+                                    @click="submitTransaksi(false, true)"
+                                    :disabled="isTrxSubmitDisabled"
+                                    class="px-4 py-2.5 rounded-lg text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-40 transition-colors">
+                                <span x-text="trxSubmitting ? 'Memproses...' : 'Simpan &amp; Buka Template SPJ →'"></span>
+                            </button>
+                            <button type="button"
                                     @click="clearTrxDraft()"
                                     class="px-4 py-2.5 rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                                 Batal
@@ -762,6 +798,11 @@
                                             <td class="py-3 px-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap align-top" x-text="formatRupiah(trx.sisa_akhir)"></td>
                                             <td class="py-3 px-3 text-right whitespace-nowrap align-top">
                                                 <div class="inline-flex items-center gap-1.5">
+                                                    <a :href="getSpjRouteUrl(trx.template_spj || detectSpjTemplateByRka(selectedTrxRka) || 'spj', trx.id, trx.rka_id)"
+                                                       wire:navigate
+                                                       class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-semibold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:opacity-80">
+                                                        Buat SPJ
+                                                    </a>
                                                     <button type="button" @click="openEditModal(trx)"
                                                             class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-semibold border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:opacity-80">
                                                         Edit
@@ -1459,6 +1500,17 @@
                                   class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]"></textarea>
                     </div>
                     <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Template Dokumen SPJ</label>
+                        <select x-model="editForm.template_spj"
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="">Tanpa Template SPJ (Catat Kartu Kendali Saja)</option>
+                            <option value="spj">SPJ Makan &amp; Minum</option>
+                            <option value="spj_narasumber">SPJ Honorarium Narasumber</option>
+                            <option value="spj_moderator">SPJ Honorarium Moderator</option>
+                            <option value="spj_hki">SPJ Pendaftaran / Fasilitasi HKI</option>
+                        </select>
+                    </div>
+                    <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Jumlah (Rp)</label>
                         <input type="number" min="1" step="0.01" x-model="editForm.jumlah" required
                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 font-semibold focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
@@ -1734,6 +1786,7 @@
             trxItemVolume: 1,
             trxTanggal: new Date().toISOString().split('T')[0],
             trxUraian: '',
+            trxTemplateSpj: '',
             trxJumlah: '',
             trxSubmitting: false,
 
@@ -1791,7 +1844,7 @@
             // Edit Transaksi Modal
             editModalOpen: false,
             editSaving: false,
-            editForm: { id: null, rka_id: null, tanggal: '', uraian: '', jumlah: 0 },
+            editForm: { id: null, rka_id: null, tanggal: '', uraian: '', template_spj: '', jumlah: 0 },
 
             init() {
                 try {
@@ -2167,11 +2220,53 @@
                 this.trxRkaId = '';
                 this.trxSelectedItemIdx = '';
                 this.trxItemVolume = 1;
+                this.trxTemplateSpj = '';
+            },
+
+            detectSpjTemplateByRka(rka) {
+                if (!rka) return '';
+                const kode = String(rka.kode || '').trim().toLowerCase();
+                const nama = String(rka.nama || '').toLowerCase();
+                const sub = String(rka.sub_kegiatan || '').toLowerCase();
+
+                if (kode.startsWith('5.1.02.01.001.00052') || nama.includes('makanan dan minuman') || nama.includes('konsumsi')) {
+                    return 'spj';
+                }
+                if (kode.startsWith('5.1.02.02.001.00003') || nama.includes('narasumber') || nama.includes('pembahas')) {
+                    return 'spj_narasumber';
+                }
+                if (nama.includes('moderator') || nama.includes('pembawa acara')) {
+                    return 'spj_moderator';
+                }
+                if (
+                    nama.includes('kekayaan intelektual') || nama.includes('hki') || nama.includes('pendaftaran merek') || nama.includes('hak cipta') || nama.includes('paten')
+                    || sub.includes('kekayaan intelektual') || sub.includes('hki') || sub.includes('pendaftaran merek') || sub.includes('hak cipta') || sub.includes('paten')
+                ) {
+                    return 'spj_hki';
+                }
+
+                return '';
+            },
+
+            getSpjRouteUrl(templateKey, transaksiId, rkaId) {
+                const routes = {
+                    spj: @json(route('template.spj')),
+                    spj_narasumber: @json(route('template.spj_narasumber')),
+                    spj_moderator: @json(route('template.spj_moderator')),
+                    spj_hki: @json(route('template.spj_hki')),
+                };
+                const base = routes[templateKey] || routes.spj;
+                const params = new URLSearchParams();
+                if (transaksiId) params.set('transaksi_id', transaksiId);
+                if (rkaId) params.set('rka_id', rkaId);
+                const qs = params.toString();
+                return qs ? `${base}?${qs}` : base;
             },
 
             onTrxRkaChanged() {
                 this.trxSelectedItemIdx = '';
                 this.trxItemVolume = 1;
+                this.trxTemplateSpj = this.detectSpjTemplateByRka(this.selectedTrxRka);
             },
 
             clearTrxDraft() {
@@ -2195,8 +2290,7 @@
                 this.trxSubKegiatan = rka.sub_kegiatan || '';
                 this.trxRekeningSearch = '';
                 this.trxRkaId = rka.id;
-                this.trxSelectedItemIdx = '';
-                this.trxItemVolume = 1;
+                this.onTrxRkaChanged();
                 this.activeTab = 'transaksi';
             },
 
@@ -2252,7 +2346,7 @@
                 }
             },
 
-            async submitTransaksi(keepContext = true) {
+            async submitTransaksi(keepContext = true, openSpjAfter = false) {
                 if (!this.trxRkaId) {
                     this.notify('Pilih rekening RKA terlebih dahulu.', 'error');
                     return;
@@ -2262,6 +2356,9 @@
                     this.notify('Saldo tidak mencukupi! Sisa saldo: ' + this.formatRupiah(rka.sisa), 'error');
                     return;
                 }
+
+                const targetRkaId = Number(this.trxRkaId);
+                const chosenTemplate = this.trxTemplateSpj || '';
 
                 this.trxSubmitting = true;
                 try {
@@ -2273,10 +2370,11 @@
                             'X-CSRF-TOKEN': this.csrfToken,
                         },
                         body: JSON.stringify({
-                            rka_id: Number(this.trxRkaId),
+                            rka_id: targetRkaId,
                             kode: rka ? rka.kode : '',
                             tanggal: this.trxTanggal,
                             uraian: this.trxUraian,
+                            template_spj: chosenTemplate || null,
                             jumlah: Number(this.trxJumlah),
                         }),
                     });
@@ -2290,6 +2388,11 @@
                         this.trxItemVolume = 1;
                         if (json.rka && !this.expandedRkaIds.includes(json.rka.id)) {
                             this.expandedRkaIds.push(json.rka.id);
+                        }
+                        if (openSpjAfter && json.data?.id) {
+                            const redirectTpl = chosenTemplate || this.detectSpjTemplateByRka(rka) || 'spj';
+                            window.location.href = this.getSpjRouteUrl(redirectTpl, json.data.id, targetRkaId);
+                            return;
                         }
                         if (keepContext) {
                             this.notify('Transaksi berhasil disimpan. Silakan lanjutkan input transaksi berikutnya.');
@@ -2313,6 +2416,7 @@
                     rka_id: trx.rka_id,
                     tanggal: trx.tanggal,
                     uraian: trx.uraian,
+                    template_spj: trx.template_spj || '',
                     jumlah: Number(trx.jumlah),
                 };
                 this.editModalOpen = true;
@@ -2331,6 +2435,7 @@
                         body: JSON.stringify({
                             tanggal: this.editForm.tanggal,
                             uraian: this.editForm.uraian,
+                            template_spj: this.editForm.template_spj || null,
                             jumlah: Number(this.editForm.jumlah),
                         }),
                     });
