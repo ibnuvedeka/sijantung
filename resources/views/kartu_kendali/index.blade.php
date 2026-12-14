@@ -595,13 +595,26 @@
                                     Otomatis sesuai rekening
                                 </span>
                             </div>
+                            @php
+                                $spjTemplateOptions = [
+                                    '' => 'Tanpa Template SPJ (Catat Kartu Kendali Saja)',
+                                    'spj' => 'SPJ Makan & Minum',
+                                    'spj_narasumber' => 'SPJ Honorarium Narasumber',
+                                    'spj_moderator' => 'SPJ Honorarium Moderator',
+                                    'spj_hki' => 'SPJ Pendaftaran / Fasilitasi HKI',
+                                    'spj_barang' => 'SPJ Pengadaan Barang (Bahan Cetak / Suvenir / PDL)',
+                                    'spj_tenaga_ahli' => 'SPJ Jasa Tenaga Ahli & Laboratorium',
+                                    'spj_tenaga_pendukung' => 'SPJ Jasa Tenaga Pendukung (Adm / Kebersihan)',
+                                    'spj_event_publikasi' => 'SPJ Jasa Acara (EO) & Publikasi Media',
+                                    'spj_honor_pbj' => 'SPJ Honorarium Pengadaan Barang/Jasa (PBJ)',
+                                    'spj_hadiah_lomba' => 'SPJ Hadiah Perlombaan Inovasi',
+                                ];
+                            @endphp
                             <select x-model="trxTemplateSpj"
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                                <option value="">Tanpa Template SPJ (Catat Kartu Kendali Saja)</option>
-                                <option value="spj">SPJ Makan &amp; Minum</option>
-                                <option value="spj_narasumber">SPJ Honorarium Narasumber</option>
-                                <option value="spj_moderator">SPJ Honorarium Moderator</option>
-                                <option value="spj_hki">SPJ Pendaftaran / Fasilitasi HKI</option>
+                                @foreach ($spjTemplateOptions as $tplKey => $tplLabel)
+                                    <option value="{{ $tplKey }}">{{ $tplLabel }}</option>
+                                @endforeach
                             </select>
                             <p class="text-xs text-slate-500 dark:text-slate-400">
                                 Pilihan template menyesuaikan rekening belanja secara otomatis dan dapat diubah manual jika diperlukan.
@@ -1502,11 +1515,9 @@
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Template Dokumen SPJ</label>
                         <select x-model="editForm.template_spj"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                            <option value="">Tanpa Template SPJ (Catat Kartu Kendali Saja)</option>
-                            <option value="spj">SPJ Makan &amp; Minum</option>
-                            <option value="spj_narasumber">SPJ Honorarium Narasumber</option>
-                            <option value="spj_moderator">SPJ Honorarium Moderator</option>
-                            <option value="spj_hki">SPJ Pendaftaran / Fasilitasi HKI</option>
+                            @foreach ($spjTemplateOptions as $tplKey => $tplLabel)
+                                <option value="{{ $tplKey }}">{{ $tplLabel }}</option>
+                            @endforeach
                         </select>
                     </div>
                     <div>
@@ -2228,10 +2239,58 @@
                 const nama = String(rka.nama || '').toLowerCase();
                 const sub = String(rka.sub_kegiatan || '').toLowerCase();
 
-                if (kode.startsWith('5.1.02.01.001.00052') || nama.includes('makanan dan minuman') || nama.includes('konsumsi')) {
+                // 1. Cek kode rekening eksak (14 kode rekening belanja RKA)
+                if (kode.startsWith('5.1.02.01.001.00052')) {
                     return 'spj';
                 }
-                if (kode.startsWith('5.1.02.02.001.00003') || nama.includes('narasumber') || nama.includes('pembahas')) {
+                if (kode.startsWith('5.1.02.02.001.00003')) {
+                    if ((nama.includes('moderator') || nama.includes('pembawa acara')) && !nama.includes('narasumber') && !nama.includes('pembahas')) {
+                        return 'spj_moderator';
+                    }
+                    return 'spj_narasumber';
+                }
+                if (kode.startsWith('5.1.02.01.001.00026') || kode.startsWith('5.1.02.01.001.00035') || kode.startsWith('5.1.02.01.001.00064')) {
+                    return 'spj_barang';
+                }
+                if (kode.startsWith('5.1.02.02.001.00029') || kode.startsWith('5.1.02.02.001.00015')) {
+                    return 'spj_tenaga_ahli';
+                }
+                if (kode.startsWith('5.1.02.02.001.00026') || kode.startsWith('5.1.02.02.001.00030')) {
+                    return 'spj_tenaga_pendukung';
+                }
+                if (kode.startsWith('5.1.02.02.001.00047') || kode.startsWith('5.1.02.02.001.00055')) {
+                    return 'spj_event_publikasi';
+                }
+                if (kode.startsWith('5.1.02.02.001.00081')) {
+                    return 'spj_honor_pbj';
+                }
+                if (kode.startsWith('5.1.02.05.001.00001')) {
+                    return 'spj_hadiah_lomba';
+                }
+
+                // 2. Pencocokan kata kunci nama rekening belanja
+                if (nama.includes('makanan dan minuman') || nama.includes('konsumsi')) {
+                    return 'spj';
+                }
+                if (nama.includes('bahan cetak') || nama.includes('suvenir') || nama.includes('cendera mata') || nama.includes('pakaian dinas') || nama.includes('pdl')) {
+                    return 'spj_barang';
+                }
+                if (nama.includes('tenaga ahli') || nama.includes('laboratorium')) {
+                    return 'spj_tenaga_ahli';
+                }
+                if (nama.includes('tenaga administrasi') || nama.includes('tenaga kebersihan')) {
+                    return 'spj_tenaga_pendukung';
+                }
+                if (nama.includes('penyelenggaraan acara') || nama.includes('iklan/reklame') || nama.includes('pemotretan') || nama.includes('publikasi')) {
+                    return 'spj_event_publikasi';
+                }
+                if (nama.includes('pengadaan barang/jasa')) {
+                    return 'spj_honor_pbj';
+                }
+                if (nama.includes('hadiah') || nama.includes('perlombaan')) {
+                    return 'spj_hadiah_lomba';
+                }
+                if (nama.includes('narasumber') || nama.includes('pembahas')) {
                     return 'spj_narasumber';
                 }
                 if (nama.includes('moderator') || nama.includes('pembawa acara')) {
@@ -2253,6 +2312,12 @@
                     spj_narasumber: @json(route('template.spj_narasumber')),
                     spj_moderator: @json(route('template.spj_moderator')),
                     spj_hki: @json(route('template.spj_hki')),
+                    spj_barang: @json(route('template.spj_barang')),
+                    spj_tenaga_ahli: @json(route('template.spj_tenaga_ahli')),
+                    spj_tenaga_pendukung: @json(route('template.spj_tenaga_pendukung')),
+                    spj_event_publikasi: @json(route('template.spj_event_publikasi')),
+                    spj_honor_pbj: @json(route('template.spj_honor_pbj')),
+                    spj_hadiah_lomba: @json(route('template.spj_hadiah_lomba')),
                 };
                 const base = routes[templateKey] || routes.spj;
                 const params = new URLSearchParams();

@@ -171,6 +171,36 @@ Route::middleware('auth')->group(function () {
     Route::get('/template-surat/spj-hki', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
         return view('template_surat.spj_hki', $buildSpjContext($request));
     })->name('template.spj_hki');
+
+    // Rute untuk Template SPJ Barang / Bahan Cetak / Suvenir / PDL
+    Route::get('/template-surat/spj-barang', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_barang', $buildSpjContext($request));
+    })->name('template.spj_barang');
+
+    // Rute untuk Template SPJ Tenaga Ahli & Laboratorium
+    Route::get('/template-surat/spj-tenaga-ahli', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_tenaga_ahli', $buildSpjContext($request));
+    })->name('template.spj_tenaga_ahli');
+
+    // Rute untuk Template SPJ Tenaga Pendukung (Administrasi & Kebersihan Non-ASN)
+    Route::get('/template-surat/spj-tenaga-pendukung', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_tenaga_pendukung', $buildSpjContext($request));
+    })->name('template.spj_tenaga_pendukung');
+
+    // Rute untuk Template SPJ Penyelenggaraan Acara (EO) & Publikasi Media
+    Route::get('/template-surat/spj-event-publikasi', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_event_publikasi', $buildSpjContext($request));
+    })->name('template.spj_event_publikasi');
+
+    // Rute untuk Template SPJ Honorarium Pengadaan Barang/Jasa (PBJ)
+    Route::get('/template-surat/spj-honor-pbj', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_honor_pbj', $buildSpjContext($request));
+    })->name('template.spj_honor_pbj');
+
+    // Rute untuk Template SPJ Hadiah Perlombaan Inovasi
+    Route::get('/template-surat/spj-hadiah-lomba', function (\Illuminate\Http\Request $request) use ($buildSpjContext) {
+        return view('template_surat.spj_hadiah_lomba', $buildSpjContext($request));
+    })->name('template.spj_hadiah_lomba');
         
     // Rute Kartu Kendali
     Route::get('/kartu-kendali', [KartuKendaliController::class, 'index'])->name('kartukendali.index');

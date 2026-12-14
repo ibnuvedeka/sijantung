@@ -143,6 +143,12 @@
                     { uraian: 'Kudapan / Snack Box', volume: 40, satuan: 'Kotak', harga: 15000 },
                 ],
 
+                taxMode: 'include',
+                tarifPb1: 0,
+                tarifPph23: 2,
+                tarifPpn: 0,
+                tarifPph22: 0,
+
                 spjImages: [],
                 imageGridCols: 2,
 
@@ -346,13 +352,83 @@
                     this.spjImages = this.spjImages.filter(img => img.id !== id);
                 },
 
-                get totalBelanja() {
+                applyTaxPreset(preset) {
+                    if (preset === 'katering_npwp') {
+                        this.tarifPb1 = 0; this.tarifPph23 = 2; this.tarifPpn = 0; this.tarifPph22 = 0;
+                    } else if (preset === 'katering_non_npwp') {
+                        this.tarifPb1 = 0; this.tarifPph23 = 4; this.tarifPpn = 0; this.tarifPph22 = 0;
+                    } else if (preset === 'restoran_pb1') {
+                        this.tarifPb1 = 10; this.tarifPph23 = 0; this.tarifPpn = 0; this.tarifPph22 = 0;
+                    } else if (preset === 'bebas') {
+                        this.tarifPb1 = 0; this.tarifPph23 = 0; this.tarifPpn = 0; this.tarifPph22 = 0;
+                    }
+                },
+
+                get subtotalItems() {
                     return this.items.reduce((sum, it) => sum + ((Number(it.volume) || 0) * (Number(it.harga) || 0)), 0);
                 },
 
-                get totalTerbilang() {
-                    const t = Math.round(this.totalBelanja);
+                get nilaiDpp() {
+                    const sub = Math.round(this.subtotalItems);
+                    if (this.taxMode === 'exclude') return sub;
+                    const addRate = (Number(this.tarifPb1) || 0) + (Number(this.tarifPpn) || 0);
+                    return addRate > 0 ? Math.round(sub / (1 + addRate / 100)) : sub;
+                },
+
+                get nilaiPb1() {
+                    const r = Number(this.tarifPb1) || 0;
+                    if (r <= 0) return 0;
+                    const sub = Math.round(this.subtotalItems);
+                    if (this.taxMode === 'include' && (Number(this.tarifPpn) || 0) <= 0) {
+                        return Math.max(0, sub - this.nilaiDpp);
+                    }
+                    return Math.round(this.nilaiDpp * (r / 100));
+                },
+
+                get nilaiPpn() {
+                    const r = Number(this.tarifPpn) || 0;
+                    if (r <= 0) return 0;
+                    const sub = Math.round(this.subtotalItems);
+                    if (this.taxMode === 'include') {
+                        return Math.max(0, sub - this.nilaiDpp - this.nilaiPb1);
+                    }
+                    return Math.round(this.nilaiDpp * (r / 100));
+                },
+
+                get nilaiPph23() {
+                    const r = Number(this.tarifPph23) || 0;
+                    return r > 0 ? Math.round(this.nilaiDpp * (r / 100)) : 0;
+                },
+
+                get nilaiPph22() {
+                    const r = Number(this.tarifPph22) || 0;
+                    return r > 0 ? Math.round(this.nilaiDpp * (r / 100)) : 0;
+                },
+
+                get totalPajakDipungut() {
+                    return this.nilaiPb1 + this.nilaiPpn + this.nilaiPph23 + this.nilaiPph22;
+                },
+
+                get totalBruto() {
+                    if (this.taxMode === 'include') return Math.round(this.subtotalItems);
+                    return this.nilaiDpp + this.nilaiPb1 + this.nilaiPpn;
+                },
+
+                get totalBersih() {
+                    return Math.max(0, this.nilaiDpp - this.nilaiPph23 - this.nilaiPph22);
+                },
+
+                get totalBrutoTerbilang() {
+                    const t = Math.round(this.totalBruto);
                     return t > 0 ? (terbilang(t).trim() + ' Rupiah') : '-';
+                },
+
+                get totalBelanja() {
+                    return this.totalBruto;
+                },
+
+                get totalTerbilang() {
+                    return this.totalBrutoTerbilang;
                 },
 
                 get bkuSubKegCode() {
@@ -599,6 +675,100 @@
 
             <hr class="border-slate-200 dark:border-slate-800">
 
+            <!-- 5b. Pengaturan Pajak Konsumsi -->
+            <div class="space-y-3">
+                <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Pengaturan Pajak Konsumsi</h4>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button type="button" @click="applyTaxPreset('katering_npwp')"
+                            :class="tarifPb1 === 0 && tarifPph23 === 2 && tarifPpn === 0 && tarifPph22 === 0 ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] border-transparent' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'"
+                            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold text-left transition-colors">
+                        Katering Non-PKP (PPh 23 2%)
+                    </button>
+                    <button type="button" @click="applyTaxPreset('katering_non_npwp')"
+                            :class="tarifPb1 === 0 && tarifPph23 === 4 && tarifPpn === 0 && tarifPph22 === 0 ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] border-transparent' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'"
+                            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold text-left transition-colors">
+                        Katering Non-NPWP (PPh 23 4%)
+                    </button>
+                    <button type="button" @click="applyTaxPreset('restoran_pb1')"
+                            :class="tarifPb1 === 10 && tarifPph23 === 0 && tarifPpn === 0 && tarifPph22 === 0 ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] border-transparent' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'"
+                            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold text-left transition-colors">
+                        Restoran / RM (PB1 10%)
+                    </button>
+                    <button type="button" @click="applyTaxPreset('bebas')"
+                            :class="tarifPb1 === 0 && tarifPph23 === 0 && tarifPpn === 0 && tarifPph22 === 0 ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] border-transparent' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'"
+                            class="px-2.5 py-1.5 rounded-lg border text-xs font-semibold text-left transition-colors">
+                        Bebas Pajak (0%)
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mode Perhitungan Harga Item</label>
+                    <select x-model="taxMode"
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                        <option value="include">Include Pajak (Harga Item = Pagu Bruto Kuitansi)</option>
+                        <option value="exclude">Exclude Pajak (Harga Item = DPP Sebelum Pajak)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Pajak Daerah / PB1</label>
+                        <select x-model.number="tarifPb1"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            <option value="0">0% (Tidak Ada PB1)</option>
+                            <option value="10">10% (Restoran / PB1)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">PPh Ps. 23 (Katering)</label>
+                        <select x-model.number="tarifPph23"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            <option value="0">0% (Tidak Dipotong)</option>
+                            <option value="2">2% (Ber-NPWP)</option>
+                            <option value="4">4% (Non-NPWP)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">PPN</label>
+                        <select x-model.number="tarifPpn"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            <option value="0">0% (Non-PKP / Bebas)</option>
+                            <option value="11">11% (PKP)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">PPh Ps. 22</label>
+                        <select x-model.number="tarifPph22"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            <option value="0">0% (Tidak Dipungut)</option>
+                            <option value="1.5">1,5% (Pembelian Barang)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+                    <div class="flex justify-between text-slate-600 dark:text-slate-300">
+                        <span>Dasar Pengenaan Pajak (DPP)</span>
+                        <span class="font-semibold">Rp <span x-text="formatRupiah(nilaiDpp)"></span></span>
+                    </div>
+                    <div class="flex justify-between text-slate-600 dark:text-slate-300">
+                        <span>Total Pajak Dipungut</span>
+                        <span class="font-semibold text-amber-600 dark:text-[#FFC000]">Rp <span x-text="formatRupiah(totalPajakDipungut)"></span></span>
+                    </div>
+                    <div class="flex justify-between text-slate-800 dark:text-white font-bold pt-1 border-t border-slate-200 dark:border-slate-800">
+                        <span>Total Bruto (Kuitansi)</span>
+                        <span>Rp <span x-text="formatRupiah(totalBruto)"></span></span>
+                    </div>
+                    <div class="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
+                        <span>Diterima Bersih Penyedia</span>
+                        <span>Rp <span x-text="formatRupiah(totalBersih)"></span></span>
+                    </div>
+                </div>
+            </div>
+
+            <hr class="border-slate-200 dark:border-slate-800">
+
             <!-- 6. Pejabat Penandatangan -->
             <div class="space-y-3">
                 <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Pejabat Penandatangan</h4>
@@ -792,13 +962,35 @@
                         <td class="align-top">:</td>
                         <td x-text="namaBank || '-'"></td>
                     </tr>
+                    <template x-if="totalPajakDipungut > 0 || taxMode === 'exclude'">
+                        <tr>
+                            <td class="align-top">Rincian Pajak</td>
+                            <td class="align-top">:</td>
+                            <td class="text-[9.5pt] leading-snug">
+                                DPP Rp. <span x-text="formatRupiah(nilaiDpp)"></span>
+                                <template x-if="nilaiPb1 > 0">
+                                    <span> &bull; PB1 (<span x-text="tarifPb1"></span>%) Rp. <span x-text="formatRupiah(nilaiPb1)"></span></span>
+                                </template>
+                                <template x-if="nilaiPpn > 0">
+                                    <span> &bull; PPN (<span x-text="tarifPpn"></span>%) Rp. <span x-text="formatRupiah(nilaiPpn)"></span></span>
+                                </template>
+                                <template x-if="nilaiPph23 > 0">
+                                    <span> &bull; Pot. PPh 23 (<span x-text="tarifPph23"></span>%) Rp. <span x-text="formatRupiah(nilaiPph23)"></span></span>
+                                </template>
+                                <template x-if="nilaiPph22 > 0">
+                                    <span> &bull; Pot. PPh 22 (<span x-text="tarifPph22"></span>%) Rp. <span x-text="formatRupiah(nilaiPph22)"></span></span>
+                                </template>
+                                &bull; Bersih Diterima Rp. <span class="font-semibold" x-text="formatRupiah(totalBersih)"></span>
+                            </td>
+                        </tr>
+                    </template>
                 </table>
 
                 <div class="flex justify-between items-end mb-6">
                     <div class="border-[2px] border-black bg-gray-100/70 p-2.5 flex items-center min-w-[240px]">
                         <span class="italic font-bold text-base mr-3">Terbilang</span>
                         <span class="font-bold text-base italic">: Rp.</span>
-                        <span class="font-bold text-base ml-4" x-text="formatRupiah(totalBelanja)"></span>
+                        <span class="font-bold text-base ml-4" x-text="formatRupiah(totalBruto)"></span>
                     </div>
 
                     <div class="border border-black p-2.5 w-60 text-xs text-center">
@@ -915,12 +1107,36 @@
                         </template>
                     </tbody>
                     <tfoot>
+                        <tr x-show="totalPajakDipungut > 0 || taxMode === 'exclude'">
+                            <td colspan="5" class="border border-black p-1.5 text-left">Dasar Pengenaan Pajak (DPP)</td>
+                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiDpp)"></td>
+                        </tr>
+                        <tr x-show="nilaiPb1 > 0">
+                            <td colspan="5" class="border border-black p-1.5 text-left">Pajak Daerah Restoran / PB1 (<span x-text="tarifPb1"></span>%)</td>
+                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPb1)"></td>
+                        </tr>
+                        <tr x-show="nilaiPpn > 0">
+                            <td colspan="5" class="border border-black p-1.5 text-left">PPN (<span x-text="tarifPpn"></span>%)</td>
+                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPpn)"></td>
+                        </tr>
+                        <tr x-show="nilaiPph23 > 0">
+                            <td colspan="5" class="border border-black p-1.5 text-left">Potongan PPh Pasal 23 (<span x-text="tarifPph23"></span>%)</td>
+                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPph23)"></td>
+                        </tr>
+                        <tr x-show="nilaiPph22 > 0">
+                            <td colspan="5" class="border border-black p-1.5 text-left">Potongan PPh Pasal 22 (<span x-text="tarifPph22"></span>%)</td>
+                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPph22)"></td>
+                        </tr>
                         <tr class="font-bold bg-gray-50/50">
-                            <td colspan="5" class="border border-black p-1.5 text-left">Total Biaya Belanja Makanan dan Minuman</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(totalBelanja)"></td>
+                            <td colspan="5" class="border border-black p-1.5 text-left">Total Biaya Belanja Makanan dan Minuman (Bruto)</td>
+                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(totalBruto)"></td>
+                        </tr>
+                        <tr x-show="totalPajakDipungut > 0" class="font-bold">
+                            <td colspan="5" class="border border-black p-1.5 text-left">Jumlah Bersih Diterima Penyedia</td>
+                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(totalBersih)"></td>
                         </tr>
                         <tr>
-                            <td colspan="6" class="border border-black p-1.5 text-left italic">Terbilang : <span class="font-semibold" x-text="totalTerbilang"></span></td>
+                            <td colspan="6" class="border border-black p-1.5 text-left italic">Terbilang : <span class="font-semibold" x-text="totalBrutoTerbilang"></span></td>
                         </tr>
                     </tfoot>
                 </table>

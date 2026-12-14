@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class KartuKendaliController extends Controller
 {
+    private const VALID_SPJ_TEMPLATES = 'spj,spj_narasumber,spj_moderator,spj_hki,spj_barang,spj_tenaga_ahli,spj_tenaga_pendukung,spj_event_publikasi,spj_honor_pbj,spj_hadiah_lomba';
+
     public function index()
     {
         $rkas = Rka::orderBy('tahun_anggaran', 'desc')
@@ -33,7 +35,7 @@ class KartuKendaliController extends Controller
             'kode' => 'nullable|string|max:50',
             'tanggal' => 'required|date',
             'uraian' => 'required|string|max:1000',
-            'template_spj' => 'nullable|string|max:50|in:spj,spj_narasumber,spj_moderator,spj_hki',
+            'template_spj' => 'nullable|string|max:50|in:' . self::VALID_SPJ_TEMPLATES,
             'jumlah' => 'required|numeric|min:1',
         ], [
             'id.required_without' => 'Rekening RKA wajib dipilih.',
@@ -96,7 +98,7 @@ class KartuKendaliController extends Controller
         $validated = $request->validate([
             'tanggal' => 'required|date',
             'uraian' => 'required|string|max:1000',
-            'template_spj' => 'nullable|string|max:50|in:spj,spj_narasumber,spj_moderator,spj_hki',
+            'template_spj' => 'nullable|string|max:50|in:' . self::VALID_SPJ_TEMPLATES,
             'jumlah' => 'required|numeric|min:1',
         ], [
             'tanggal.required' => 'Tanggal transaksi wajib diisi.',
