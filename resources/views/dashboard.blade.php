@@ -76,6 +76,114 @@
         </div>
     </div>
 
+    <div class="bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <div class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Realisasi Anggaran Kartu Kendali</div>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                    Ringkasan serapan dari {{ number_format($totalRka) }} rekening RKA terdaftar
+                    @if($countHampirHabis > 0)
+                        <span class="inline-flex items-center ml-1.5 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000]">
+                            {{ $countHampirHabis }} rekening &ge; 85%
+                        </span>
+                    @endif
+                </p>
+            </div>
+            <a href="{{ route('kartukendali.index') }}" wire:navigate class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white dark:text-[#001F5B] bg-[#001F5B] dark:bg-[#FFC000] hover:opacity-90 rounded-xl transition-opacity shadow-xs">
+                <span>Buka Kartu Kendali</span>
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Pagu</div>
+                <div class="text-xl sm:text-2xl font-extrabold text-[#001F5B] dark:text-slate-100 mt-1 break-words">
+                    Rp {{ number_format($totalPagu, 0, ',', '.') }}
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Akumulasi seluruh RKA aktif</div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Terserap</span>
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000]">
+                        {{ number_format($persenSerapan, 1, ',', '.') }}%
+                    </span>
+                </div>
+                <div class="text-xl sm:text-2xl font-extrabold text-amber-600 dark:text-[#FFC000] mt-1 break-words">
+                    Rp {{ number_format($totalTerserap, 0, ',', '.') }}
+                </div>
+                <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden mt-2.5">
+                    <div class="h-full bg-[#001F5B] dark:bg-[#FFC000] rounded-full transition-all" style="width: {{ min(100, max(0, $persenSerapan)) }}%"></div>
+                </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sisa Saldo</div>
+                <div class="text-xl sm:text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 break-words">
+                    Rp {{ number_format($totalSisa, 0, ',', '.') }}
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">Anggaran tersedia siap realisasi</div>
+            </div>
+        </div>
+
+        <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Top 5 Rekening Serapan Tertinggi / Hampir Habis (&ge; 85%)
+                </div>
+                <a href="{{ route('kartukendali.index') }}" wire:navigate class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline">
+                    Lihat semua rekening &rarr;
+                </a>
+            </div>
+
+            @if($topSerapanRkas->isEmpty())
+                <div class="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 text-sm text-slate-500 dark:text-slate-400 text-center">
+                    Belum ada realisasi anggaran yang tercatat pada Kartu Kendali.
+                </div>
+            @else
+                <div class="divide-y divide-slate-200/80 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-xl overflow-hidden">
+                    @foreach($topSerapanRkas as $item)
+                        <a href="{{ route('kartukendali.index') }}" wire:navigate class="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-900/70 transition-colors">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <code class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000]">{{ $item['kode'] }}</code>
+                                        <span class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{{ $item['nama'] }}</span>
+                                        @if($item['is_habis'])
+                                            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">Habis</span>
+                                        @elseif($item['is_hampir_habis'])
+                                            <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000] border border-amber-200 dark:border-amber-800">Hampir Habis</span>
+                                        @endif
+                                    </div>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">{{ $item['sub_kegiatan'] ?: '-' }}</p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <div class="text-sm font-bold {{ $item['is_habis'] ? 'text-rose-600 dark:text-rose-400' : ($item['is_hampir_habis'] ? 'text-amber-600 dark:text-[#FFC000]' : 'text-[#001F5B] dark:text-slate-100') }}">
+                                        {{ number_format($item['persen'], 1, ',', '.') }}%
+                                    </div>
+                                    <div class="text-xs text-slate-500 dark:text-slate-400">
+                                        Sisa Rp {{ number_format($item['sisa'], 0, ',', '.') }}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-2 flex items-center gap-3">
+                                <div class="flex-1 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full {{ $item['is_habis'] ? 'bg-rose-500' : ($item['is_hampir_habis'] ? 'bg-amber-500 dark:bg-[#FFC000]' : 'bg-[#001F5B] dark:bg-[#FFC000]') }}"
+                                         style="width: {{ min(100, max(0, $item['persen'])) }}%"></div>
+                                </div>
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                    Rp {{ number_format($item['terserap'], 0, ',', '.') }} / Rp {{ number_format($item['pagu'], 0, ',', '.') }}
+                                </span>
+                            </div>
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    </div>
+
     <div class="bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-6 shadow-xs">
         <div class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider mb-4">Akses Cepat</div>
         <div class="flex flex-wrap gap-3">

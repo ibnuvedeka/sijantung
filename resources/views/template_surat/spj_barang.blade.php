@@ -75,6 +75,15 @@
                    class="px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
                     &larr; Daftar Template
                 </a>
+                <a href="{{ route('template_keuangan.index', ['tab' => 'riwayat']) }}" wire:navigate
+                   class="px-3.5 py-2 rounded-lg text-sm font-semibold border border-blue-200 dark:border-slate-700 bg-blue-50/70 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
+                    Lihat Data Hasil SPJ
+                </a>
+                <button type="button" id="btn-simpan-draft" onclick="window.__activeSpjSaveDraft && window.__activeSpjSaveDraft()"
+                        class="px-3.5 py-2 rounded-lg text-sm font-semibold border border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-2 transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+                    <span id="btn-simpan-draft-label">Simpan Draft SPJ</span>
+                </button>
                 <button type="button" id="btn-cetak" onclick="window.__activeSpjCetak && window.__activeSpjCetak()"
                         class="bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] px-4 py-2 rounded-lg shadow-xs text-sm font-semibold flex items-center gap-2 transition-colors">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
@@ -92,7 +101,10 @@
             const presets = @json($presets);
             const fallbackPreset = @json($defaultPresetRka);
             const initialTrxId = @json($selectedTransaksi?->id);
+            const initialTrxPayload = @json($selectedTransaksi?->spj_payload);
             const initialRkaId = @json($selectedRka?->id);
+            const initialSpjDoc = @json($selectedSpjDocument ?? null);
+            const saveSpjDocUrl = @json(route('spj_documents.save'));
 
             const allRkas = rawRkas.length > 0 ? rawRkas : [fallbackPreset];
 
@@ -168,9 +180,35 @@
                 },
 
                 printing: false,
+                savingDraft: false,
+                draftStatus: '',
+                draftStatusType: 'success',
+                spjDocId: initialSpjDoc?.id || null,
+                spjDocStatus: initialSpjDoc?.status || '',
+                spjDocCatatanRevisi: initialSpjDoc?.catatan_revisi || '',
+                spjDocVerifier: initialSpjDoc?.verifier?.name || '',
 
                 init() {
+                    window.__activeSpjSaveDraft = () => this.simpanDraftSpj(false);
                     window.__activeSpjCetak = () => this.simpanDanCetak();
+
+                    if (initialSpjDoc) {
+                        if (initialSpjDoc.transaksi_id) {
+                            this.selectedTransaksiId = String(initialSpjDoc.transaksi_id);
+                        }
+                        const docRka = this.rkas.find(r => Number(r.id) === Number(initialSpjDoc.rka_id))
+                            || initialSpjDoc.rka
+                            || initialSpjDoc.transaksi?.rka;
+                        if (docRka) {
+                            this.selectRkaRecord(docRka);
+                        }
+                        if (initialSpjDoc.payload && typeof initialSpjDoc.payload === 'object') {
+                            this.hydrateDraftPayload(initialSpjDoc.payload);
+                        }
+                        this.draftStatus = `Dokumen SPJ #${initialSpjDoc.id} dimuat.`;
+                        this.draftStatusType = 'success';
+                        return;
+                    }
 
                     if (initialTrxId) {
                         const trx = this.transaksis.find(t => Number(t.id) === Number(initialTrxId));
@@ -300,6 +338,158 @@
                                 harga: nominal,
                             }];
                         }
+                    }
+
+                    const savedPayload = (trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0)
+                        ? trx.spj_payload
+                        : (Number(trx.id) === Number(initialTrxId) && initialTrxPayload && typeof initialTrxPayload === 'object' ? initialTrxPayload : null);
+
+                    if (savedPayload) {
+                        this.hydrateDraftPayload(savedPayload);
+                        this.draftStatus = 'Draft SPJ tersimpan otomatis dimuat.';
+                        this.draftStatusType = 'success';
+                    } else {
+                        this.draftStatus = '';
+                    }
+                },
+
+                buildDraftPayload() {
+                    return {
+                        program: this.program,
+                        selectedKegiatan: this.selectedKegiatan,
+                        selectedSubKegiatan: this.selectedSubKegiatan,
+                        selectedRkaId: this.selectedRkaId,
+                        rekBelanja: this.rekBelanja,
+                        kodeRekening: this.kodeRekening,
+                        namaPenyedia: this.namaPenyedia,
+                        namaPemilik: this.namaPemilik,
+                        npwpPenyedia: this.npwpPenyedia,
+                        namaBank: this.namaBank,
+                        nomorRek: this.nomorRek,
+                        noNota: this.noNota,
+                        tglKuitansi: this.tglKuitansi,
+                        noSuratPesanan: this.noSuratPesanan,
+                        noBast: this.noBast,
+                        tglBast: this.tglBast,
+                        keperluan: this.keperluan,
+                        items: (this.items || []).map(it => ({
+                            uraian: it.uraian ?? '',
+                            spesifikasi: it.spesifikasi ?? '',
+                            volume: Number(it.volume) || 1,
+                            satuan: it.satuan ?? 'Buah',
+                            harga: Number(it.harga) || 0,
+                        })),
+                        taxMode: this.taxMode,
+                        tarifPpn: Number(this.tarifPpn) || 0,
+                        tarifPph22: Number(this.tarifPph22) || 0,
+                        imageGridCols: Number(this.imageGridCols) || 2,
+                        signers: { ...this.signers },
+                    };
+                },
+
+                hydrateDraftPayload(p) {
+                    if (!p || typeof p !== 'object') return;
+                    const fields = [
+                        'program', 'selectedKegiatan', 'selectedSubKegiatan', 'selectedRkaId',
+                        'rekBelanja', 'kodeRekening', 'namaPenyedia', 'namaPemilik', 'npwpPenyedia',
+                        'namaBank', 'nomorRek', 'noNota', 'tglKuitansi', 'noSuratPesanan',
+                        'noBast', 'tglBast', 'keperluan', 'taxMode', 'tarifPpn', 'tarifPph22', 'imageGridCols',
+                    ];
+                    fields.forEach(k => {
+                        if (p[k] !== undefined && p[k] !== null) {
+                            this[k] = p[k];
+                        }
+                    });
+                    if (Array.isArray(p.items) && p.items.length > 0) {
+                        this.items = p.items.map(it => ({
+                            uraian: it.uraian ?? '',
+                            spesifikasi: it.spesifikasi ?? '',
+                            volume: Number(it.volume) || 1,
+                            satuan: it.satuan ?? 'Buah',
+                            harga: Number(it.harga) || 0,
+                        }));
+                    }
+                    if (p.signers && typeof p.signers === 'object') {
+                        this.signers = { ...this.signers, ...p.signers };
+                    }
+                },
+
+                async simpanDraftSpj(silent = false) {
+                    const btnLabel = document.getElementById('btn-simpan-draft-label');
+                    this.savingDraft = true;
+                    if (!silent && btnLabel) btnLabel.textContent = 'Menyimpan...';
+
+                    try {
+                        const rkaIdNumeric = this.selectedRkaId && !isNaN(Number(this.selectedRkaId)) ? Number(this.selectedRkaId) : null;
+                        const res = await fetch(saveSpjDocUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            },
+                            body: JSON.stringify({
+                                spj_id: this.spjDocId || null,
+                                transaksi_id: this.selectedTransaksiId ? Number(this.selectedTransaksiId) : null,
+                                rka_id: rkaIdNumeric,
+                                template_spj: 'spj_barang',
+                                nomor_spj: this.noNota || null,
+                                tanggal_spj: this.tglKuitansi || null,
+                                kode_rekening: this.kodeRekening || null,
+                                sub_kegiatan: this.selectedSubKegiatan || null,
+                                perihal: this.keperluan || null,
+                                nama_penerima: this.namaPenyedia || this.namaPemilik || null,
+                                total_bruto: Math.round(Number(this.totalBruto) || 0),
+                                total_pajak: Math.round(Number(this.totalPajak) || 0),
+                                total_bersih: Math.round(Number(this.totalBersih) || 0),
+                                payload: this.buildDraftPayload(),
+                            }),
+                        });
+                        const json = await res.json().catch(() => ({}));
+
+                        if (res.ok && json.success && json.data) {
+                            this.spjDocId = json.data.id;
+                            this.spjDocStatus = json.data.status || 'draft';
+                            this.spjDocCatatanRevisi = json.data.catatan_revisi || '';
+                            this.spjDocVerifier = json.data.verifier?.name || '';
+
+                            try {
+                                const url = new URL(window.location.href);
+                                url.searchParams.set('spj_id', String(json.data.id));
+                                window.history.replaceState({}, '', url.toString());
+                            } catch (e) {}
+
+                            if (this.selectedTransaksiId) {
+                                const target = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
+                                if (target) {
+                                    target.spj_payload = json.data.payload;
+                                    target.template_spj = json.data.template_spj;
+                                }
+                            }
+                            const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                            this.draftStatus = `Dokumen SPJ #${json.data.id} tersimpan (${jam}).`;
+                            this.draftStatusType = 'success';
+                            if (!silent && btnLabel) {
+                                btnLabel.textContent = 'Draft Tersimpan';
+                                setTimeout(() => { btnLabel.textContent = 'Simpan Draft SPJ'; }, 2200);
+                            }
+                            return true;
+                        }
+
+                        const errMsg = json.message || 'Gagal menyimpan dokumen SPJ.';
+                        this.draftStatus = errMsg;
+                        this.draftStatusType = 'error';
+                        if (!silent) alert(errMsg);
+                        if (!silent && btnLabel) btnLabel.textContent = 'Simpan Draft SPJ';
+                        return false;
+                    } catch (e) {
+                        this.draftStatus = 'Terjadi kesalahan jaringan saat menyimpan dokumen SPJ.';
+                        this.draftStatusType = 'error';
+                        if (!silent) alert(this.draftStatus);
+                        if (!silent && btnLabel) btnLabel.textContent = 'Simpan Draft SPJ';
+                        return false;
+                    } finally {
+                        this.savingDraft = false;
                     }
                 },
 
@@ -457,6 +647,8 @@
                     };
 
                     try {
+                        await this.simpanDraftSpj(true);
+
                         const response = await fetch("{{ route('surat.store') }}", {
                             method: 'POST',
                             headers: {
@@ -494,6 +686,29 @@
         <!-- PANEL KIRI -->
         <div class="w-full lg:w-[40%] xl:w-[38%] bg-white dark:bg-[#0f172a] rounded-xl shadow-xs p-5 overflow-y-auto no-print border border-slate-200 dark:border-slate-800 space-y-5" style="max-height: 85vh;">
 
+            <!-- Status & Catatan Revisi Dokumen SPJ -->
+            <template x-if="spjDocId">
+                <div class="p-3.5 rounded-xl border text-xs space-y-1.5"
+                     :class="spjDocStatus === 'revisi'
+                        ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                        : (spjDocStatus === 'valid'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
+                            : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300')">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="font-bold uppercase tracking-wider" x-text="'Arsip SPJ #' + spjDocId"></span>
+                        <span class="px-2 py-0.5 rounded font-bold uppercase text-[10px]"
+                              :class="spjDocStatus === 'revisi' ? 'bg-rose-600 text-white' : (spjDocStatus === 'valid' ? 'bg-emerald-600 text-white' : 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]')"
+                              x-text="spjDocStatus === 'revisi' ? 'Perlu Revisi' : (spjDocStatus === 'valid' ? 'Valid' : (spjDocStatus === 'menunggu_periksa' ? 'Menunggu Periksa' : 'Draft'))"></span>
+                    </div>
+                    <template x-if="spjDocStatus === 'revisi' && spjDocCatatanRevisi">
+                        <div class="pt-1 border-t border-rose-200 dark:border-rose-800/70">
+                            <p class="font-semibold">Catatan Revisi Pemeriksa<span x-show="spjDocVerifier" x-text="' (' + spjDocVerifier + ')'"></span>:</p>
+                            <p class="mt-0.5 leading-relaxed whitespace-pre-line" x-text="spjDocCatatanRevisi"></p>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
             <!-- 1. Transaksi Kartu Kendali -->
             <div class="p-4 rounded-xl bg-blue-50/60 dark:bg-slate-900/70 border border-blue-200/80 dark:border-[#FFC000]/30 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -506,13 +721,18 @@
                     </label>
                 </div>
                 <select x-model="selectedTransaksiId" @change="onTransaksiSelectChange()"
-                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                     <option value="">-- Pilih Transaksi Kartu Kendali --</option>
                     <template x-for="trx in filteredTransaksis" :key="trx.id">
                         <option :value="String(trx.id)"
-                                x-text="`[${trx.tanggal}] ${trx.kode || (trx.rka ? trx.rka.kode : '')} - ${(trx.uraian || '').slice(0, 48)} (Rp ${formatRupiah(trx.jumlah)})`"></option>
+                                x-text="`${trx.spj_payload ? '[Draft] ' : ''}[${trx.tanggal}] ${trx.kode || (trx.rka ? trx.rka.kode : '')} - ${(trx.uraian || '').slice(0, 48)} (Rp ${formatRupiah(trx.jumlah)})`"></option>
                     </template>
                 </select>
+                <template x-if="draftStatus">
+                    <p class="text-xs font-medium"
+                       :class="draftStatusType === 'error' ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'"
+                       x-text="draftStatus"></p>
+                </template>
             </div>
 
             <!-- 2. Cascading Anggaran RKA -->
@@ -521,7 +741,7 @@
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Kegiatan</label>
                     <select x-model="selectedKegiatan" @change="onKegiatanChange()"
-                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                         <template x-for="k in kegiatanOptions" :key="k">
                             <option :value="k" x-text="k"></option>
                         </template>
@@ -530,7 +750,7 @@
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Sub Kegiatan</label>
                     <select x-model="selectedSubKegiatan" @change="onSubKegiatanChange()"
-                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                         <template x-for="sk in subKegiatanOptions" :key="sk">
                             <option :value="sk" x-text="sk"></option>
                         </template>
@@ -539,7 +759,7 @@
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Rekening Belanja</label>
                     <select x-model="selectedRkaId" @change="onRekeningChange()"
-                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                         <template x-for="r in rekeningOptions" :key="r.id">
                             <option :value="String(r.id)" x-text="r.kode + ' - ' + r.nama"></option>
                         </template>
@@ -683,7 +903,7 @@
                 <div>
                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mode Perhitungan Harga</label>
                     <select x-model="taxMode"
-                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                         <option value="include">Include PPN (Harga Item = Nilai Bruto Kuitansi)</option>
                         <option value="exclude">Exclude PPN (Harga Item = DPP Sebelum PPN)</option>
                     </select>
@@ -692,7 +912,7 @@
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tarif PPN</label>
                         <select x-model.number="tarifPpn"
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                             <option value="0">0% (Non-PKP)</option>
                             <option value="11">11% (PKP)</option>
                         </select>
@@ -700,7 +920,7 @@
                     <div>
                         <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">PPh Pasal 22</label>
                         <select x-model.number="tarifPph22"
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                             <option value="0">0% (Bebas PPh 22)</option>
                             <option value="1.5">1,5% (Ber-NPWP)</option>
                             <option value="3">3% (Non-NPWP)</option>
@@ -735,7 +955,7 @@
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2">
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">PPTK</label>
                     <select x-model="signers.pptkPreset" @change="onSignerPresetChange('pptk')"
-                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                         <option value="preset">Preset: {{ $presets['pptk']['nama'] }}</option>
                         <template x-for="u in users" :key="'pptk-' + u.id">
                             <option :value="'user:' + u.id" x-text="u.name + ' (' + (u.role || 'User') + ')'"></option>
@@ -750,7 +970,7 @@
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2">
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Pengguna Anggaran</label>
                     <select x-model="signers.paPreset" @change="onSignerPresetChange('pa')"
-                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                         <option value="preset">Preset: {{ $presets['pa']['nama'] }}</option>
                         <template x-for="u in users" :key="'pa-' + u.id">
                             <option :value="'user:' + u.id" x-text="u.name + ' (' + (u.role || 'User') + ')'"></option>
@@ -766,7 +986,7 @@
                 <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2">
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Bendahara Pengeluaran</label>
                     <select x-model="signers.bendaharaPreset" @change="onSignerPresetChange('bendahara')"
-                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3 pr-10">
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
                         <option value="preset">Preset: {{ $presets['bendahara']['nama'] }}</option>
                         <template x-for="u in users" :key="'bend-' + u.id">
                             <option :value="'user:' + u.id" x-text="u.name + ' (' + (u.role || 'User') + ')'"></option>

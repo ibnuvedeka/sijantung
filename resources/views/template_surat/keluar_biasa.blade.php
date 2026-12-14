@@ -11,394 +11,912 @@
 
             body * { visibility: hidden; }
             #print-area, #print-area * { visibility: visible; }
-            
-            #print-area { 
-                position: absolute !important; 
-                left: 0 !important; 
-                top: 0 !important; 
-                width: 100% !important; 
-                margin: 0 !important; 
-                padding: 0 !important; 
-                box-shadow: none !important; 
-                display: block !important; 
+
+            #print-area {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                display: block !important;
             }
-            
+
             .no-print { display: none !important; }
-            
-            @page { size: A4; margin: 0mm; } 
-            
-            body { 
+
+            .preview-zoom-wrap {
+                transform: none !important;
+                zoom: 1 !important;
+                width: 100% !important;
+            }
+
+            @page { size: A4; margin: 0mm; }
+
+            body {
                 margin: 0;
                 padding: 0;
-                -webkit-print-color-adjust: exact !important; 
-                print-color-adjust: exact !important; 
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
-            
+
             .a4-paper {
                 box-shadow: none !important;
-                margin: 0 auto !important; 
-                padding: 7mm !important; 
+                margin: 0 auto !important;
+                padding: 7mm !important;
                 width: 210mm !important;
-                min-height: auto !important; 
+                min-height: auto !important;
                 height: auto !important;
                 box-sizing: border-box !important;
             }
         }
-        
+
         /* Tampilan layar monitor (Tetap menggunakan 297mm agar preview terlihat presisi) */
         .a4-paper {
             width: 210mm;
             min-height: 297mm;
             background: white;
-            padding: 7mm; 
-            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            padding: 7mm;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
             margin: 0 auto;
             font-family: 'Arial', Times, serif;
             color: black;
             font-size: 12pt;
             line-height: 1.5;
         }
-        
+
         #box_qr_draggable::-webkit-resizer {
             display: none;
         }
     </style>
 
     <x-slot name="header">
-        <div class="flex justify-between items-center w-full no-print">
-            <h2 class="font-semibold text-xl text-gray-800 dark:text-gray-200 leading-tight">
-                {{ __('TEMPLATE SURAT KELUAR BIASA') }}
-            </h2>
-            <div class="flex items-center gap-2">
-            <button id="btn-cetak" onclick="simpanDanCetak()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded shadow flex items-center text-sm font-bold transition-all">
-                <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
-                Cetak / Simpan PDF
-            </button>
+        <div class="flex flex-wrap justify-between items-center gap-3 w-full no-print">
+            <div>
+                <h2 class="text-base sm:text-lg font-bold text-[#001F5B] dark:text-[#FFC000] leading-tight">
+                    Template Surat Keluar Biasa
+                </h2>
+                <p id="autosave-status" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Autosave lokal aktif
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" id="btn-reset" onclick="resetFormKeluarBiasa()"
+                        class="px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    <span>Reset Form</span>
+                </button>
+                <button type="button" id="btn-export-word" onclick="exportKeWord()"
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg shadow-xs flex items-center gap-2 text-sm font-semibold transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3M6 20h12a2 2 0 002-2V8.828a2 2 0 00-.586-1.414l-4.828-4.828A2 2 0 0013.172 2H6a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <span>Export Word (.docx)</span>
+                </button>
+                <button type="button" id="btn-cetak" onclick="simpanDanCetak()"
+                        class="bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] px-4 py-2 rounded-lg shadow-xs flex items-center gap-2 text-sm font-semibold transition-colors">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <span>Cetak / Simpan PDF</span>
+                </button>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-6 flex flex-col lg:flex-row gap-6 items-start max-w-full px-4 sm:px-6 lg:px-8">
-        
-        <div class="w-full lg:w-1/3 bg-white dark:bg-gray-800 rounded-lg shadow-sm p-6 overflow-y-auto no-print border border-gray-200 dark:border-gray-700" style="max-height: 85vh;">
-            <h3 class="font-bold text-lg text-gray-900 dark:text-white mb-4 border-b pb-2">Pengaturan Surat</h3>
-            
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Penerbit Surat</label>
-                    <select id="in_instansi" onchange="updatePreview()" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
-                        <option value="setda">Sekretariat Daerah</option>
-                        <option value="bappelitbang">Bappelitbang</option>
-                    </select>
-                </div>
+    <div class="py-4 flex flex-col lg:flex-row gap-6 items-start max-w-full px-2 sm:px-4 lg:px-6">
 
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Nomor Urut Surat</label>
-                    <div class="flex items-center mt-1">
-                        <span class="text-xs text-gray-500 bg-gray-100 p-2 border border-r-0 rounded-l-md border-gray-300">000.9.2/</span>
-                        <input type="text" id="in_nomor" onkeyup="updatePreview()" placeholder="123" class="block w-20 border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm z-10">
-                        <input type="text" id="in_suffix" onkeyup="updatePreview()" value="-Litbang/Bappelitbang/2026" class="block w-full border-gray-300 rounded-r-md shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm">
-                    </div>
-                </div>
+        <!-- PANEL KIRI: ACCORDION TERSTRUKTUR -->
+        <div class="w-full lg:w-[40%] xl:w-[38%] bg-white dark:bg-[#0f172a] rounded-xl shadow-xs p-4 overflow-y-auto no-print border border-slate-200 dark:border-slate-800 space-y-3" style="max-height: 85vh;">
 
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Tanggal Pembuatan Surat</label>
-                    <input type="date" id="in_tgl_surat" onchange="updatePreview()" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 text-sm">
-                </div>
-
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Perihal</label>
-                    <input type="text" id="in_perihal" onkeyup="updatePreview()" value="Pemberitahuan..." class="mt-1 block w-full rounded-md border-gray-300 shadow-sm text-sm">
-                </div>
-
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Yth.</label>
-                        <textarea id="in_tujuan" onkeyup="updatePreview()" rows="2" class="mt-1 block w-full rounded-md border-gray-300 text-sm">Bapak/Ibu</textarea>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Di (Tempat)</label>
-                        <input type="text" id="in_tempat_tujuan" onkeyup="updatePreview()" value="Rantau" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Isi Paragraf Pembuka / Utama</label>
-                    <textarea id="in_pembuka" onkeyup="updatePreview()" rows="4" class="mt-1 block w-full rounded-md border-gray-300 text-sm">Sehubungan dengan...</textarea>
-                </div>
-
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Isi Paragraf Penutup</label>
-                    <textarea id="in_penutup" onkeyup="updatePreview()" rows="3" class="mt-1 block w-full rounded-md border-gray-300 text-sm">Demikian surat ini kami sampaikan.......</textarea>
-                </div>
-                
-                <div class="mt-4">
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1">Upload QR Code TTE</label>
-                    <input type="file" id="in_qr_code" accept="image/png, image/jpeg" onchange="previewQRCode(event)" class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 border border-gray-300 rounded-md">
-                    <span class="text-[11px] text-gray-500 mt-1 block">*Format: JPG/PNG. Otomatis tampil di area Tanda Tangan.</span>
-                </div>
-
-                <hr class="border-gray-300 dark:border-gray-600">
-                
-                <div>
-                    <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300">Gunakan Lampiran (Daftar SKPD Terlampir)?</label>
-                    <select id="in_lampiran" onchange="updatePreview()" class="mt-1 block w-full rounded-md border-gray-300 text-sm">
-                        <option value="ya">Ya, Gunakan Lampiran</option>
-                        <option value="tidak">Tidak, Hapus Lampiran</option>
-                    </select>
-                </div>
-
-                <div id="box_daftar_undangan" class="border border-gray-200 rounded p-3 bg-gray-50 h-96 overflow-y-auto">
-                    <label class="block text-sm font-bold text-gray-700 mb-2">Pilih Daftar SKPD:</label>
-                    
-                    <div class="flex items-start mb-2 border-b border-gray-300 pb-2">
-                        <div class="flex items-center h-5">
-                            <input type="checkbox" id="chk_all" onchange="toggleSelectAll(this)" class="w-4 h-4 text-green-600 border-gray-300 rounded focus:ring-green-500">
+            <!-- SEKSI 1: IDENTITAS & PENOMORAN SURAT -->
+            <details open class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 overflow-hidden">
+                <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none bg-white dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+                    <span class="font-bold text-xs uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">1. Identitas &amp; Penomoran Surat</span>
+                    <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Penerbit Surat</label>
+                            <select id="in_instansi" onchange="onInstansiChange()"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                <option value="setda">Sekretariat Daerah</option>
+                                <option value="bappelitbang">Bappelitbang</option>
+                            </select>
                         </div>
-                        <div class="ml-2 text-sm">
-                            <label for="chk_all" class="font-bold text-gray-900">Pilih Semua</label>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Sifat Surat</label>
+                            <select id="in_sifat" onchange="updatePreview()"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                <option value="Biasa">Biasa</option>
+                                <option value="Penting">Penting</option>
+                                <option value="Segera">Segera</option>
+                                <option value="Rahasia">Rahasia</option>
+                            </select>
                         </div>
                     </div>
-                    
-                    <div id="checkbox_container" class="space-y-1 text-sm"></div>
-                </div>
 
-            </div>
-        </div>
-
-        <div class="w-full lg:w-2/3 overflow-x-auto flex flex-col items-center gap-8 pb-10 print:block print:gap-0 print:pb-0 text-black dark:text-black" id="print-area">
-            
-            <div class="a4-paper relative text-black dark:text-black">
-                
-                <div class="flex items-center justify-between pb-2">
-                    <div class="w-24 flex-shrink-0 flex items-center justify-center">
-                        <img src="{{ asset('images/logotapin.png') }}" class="h-24 w-auto block" alt="Logo Tapin">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Kode Klasifikasi</label>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <select id="in_klasifikasi_select" onchange="onKlasifikasiSelectChange()"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                <option value="000.9.2">000.9.2 (Litbang / Inovasi)</option>
+                                <option value="000.1.5">000.1.5 (Undangan / Rapat)</option>
+                                <option value="800.1.11.1">800.1.11.1 (Kepegawaian / ST)</option>
+                                <option value="__manual__">Ketik Manual...</option>
+                            </select>
+                            <input type="text" id="in_klasifikasi_manual" value="000.9.2" oninput="updatePreview()" placeholder="mis. 000.9.2"
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        </div>
                     </div>
-                    
-                    <div class="text-center flex-1 pl-4 leading-tight w-full">
-                        <h1 class="text-[14pt] font-bold uppercase tracking-wider -mt-3">Pemerintah Kabupaten Tapin</h1>
-                        <h2 id="out_instansi_nama" class="text-[14pt] font-bold uppercase mt-1 leading-tight m-0">SEKRETARIAT DAERAH</h2>
-                        <p id="out_instansi_alamat" class="text-[11pt] mt-0 m-0 tracking-wide w-full" style="text-align: justify; text-align-last: justify;">Jalan Datu Nuraya RT 1 Rangda Malingkung, Kawasan Rantau Baru Rantau, Tapin 71114</p>
+
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Nomor Urut &amp; Suffix</label>
+                            <button type="button" id="btn-nomor-auto" onclick="ambilNomorOtomatis()"
+                                    class="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-50 dark:bg-[#FFC000]/15 text-[#001F5B] dark:text-[#FFC000] border border-blue-200 dark:border-[#FFC000]/30 hover:opacity-85 transition-opacity">
+                                Nomor Otomatis
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-12 gap-2">
+                            <input type="text" id="in_nomor" oninput="updatePreview()" placeholder="001"
+                                   class="col-span-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <input type="text" id="in_suffix" oninput="updatePreview()" value="-Litbang/Bappelitbang/{{ date('Y') }}"
+                                   class="col-span-8 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        </div>
+                        <p id="hint_nomor_auto" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 hidden"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Tanggal Pembuatan Surat</label>
+                        <input type="date" id="in_tgl_surat" value="{{ date('Y-m-d') }}" onchange="updatePreview()"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                     </div>
                 </div>
+            </details>
 
-                <div class="w-full border-t-[1px] border-black mb-[2px]"></div>
-                <div class="w-full border-t-[4px] border-black mb-5"></div>
+            <!-- SEKSI 2: TUJUAN & ISI SURAT -->
+            <details open class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 overflow-hidden">
+                <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none bg-white dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+                    <span class="font-bold text-xs uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">2. Tujuan &amp; Isi Surat</span>
+                    <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Perihal</label>
+                        <input type="text" id="in_perihal" oninput="updatePreview()" value="Pemberitahuan / Penyampaian Informasi"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                    </div>
 
-                <div class="text-right mb-6 text-[12pt]">
-                    Rantau, <span id="out_tgl_surat">..........................</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Yth.</label>
+                            <textarea id="in_tujuan" oninput="updatePreview()" rows="2"
+                                      class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">Bapak/Ibu</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Di (Tempat)</label>
+                            <input type="text" id="in_tempat_tujuan" oninput="updatePreview()" value="Rantau"
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                        <span class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Preset Frasa Cepat</span>
+                        <div class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="applyFrasaPreset('rakor')"
+                                    class="px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
+                                Rapat Koordinasi
+                            </button>
+                            <button type="button" onclick="applyFrasaPreset('fgd')"
+                                    class="px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
+                                FGD / Sosialisasi
+                            </button>
+                            <button type="button" onclick="applyFrasaPreset('permintaan_data')"
+                                    class="px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
+                                Pemberitahuan / Permintaan Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Isi Paragraf Pembuka / Utama</label>
+                        <textarea id="in_pembuka" oninput="updatePreview()" rows="4"
+                                  class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">Sehubungan dengan pelaksanaan program dan kegiatan pada Bappelitbang Kabupaten Tapin, bersama ini kami sampaikan hal-hal sebagaimana tersebut pada pokok surat untuk dapat menjadi perhatian dan ditindaklanjuti.</textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Isi Paragraf Penutup</label>
+                        <textarea id="in_penutup" oninput="updatePreview()" rows="3"
+                                  class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">Demikian surat ini kami sampaikan. Atas perhatian dan kerjasama yang baik kami ucapkan terima kasih.</textarea>
+                    </div>
                 </div>
+            </details>
 
-                <div class="mb-6 text-[12pt] w-full">
-                    <table class="table-auto w-full">
-                        <tr>
-                            <td class="w-24 align-top">Nomor</td>
-                            <td class="w-4 align-top text-center">:</td>
-                            <td class="align-top whitespace-nowrap">000.9.2/<span id="out_nomor">...</span><span id="out_suffix">-Litbang/Bappelitbang/2026</span></td>
-                        </tr>
-                        <tr>
-                            <td class="w-24 align-top">Sifat</td>
-                            <td class="w-4 align-top text-center">:</td>
-                            <td class="align-top">Biasa</td>
-                        </tr>
-                        <tr id="row_lampiran_header">
-                            <td class="w-24 align-top">Lampiran</td>
-                            <td class="w-4 align-top text-center">:</td>
-                            <td class="align-top">satu lampiran</td>
-                        </tr>
-                        <tr>
-                            <td class="w-24 align-top">Hal</td>
-                            <td class="w-4 align-top text-center">:</td>
-                            <td class="font-normal align-top text-justify pr-4" id="out_perihal">Pemberitahuan...</td>
-                        </tr>
-                    </table>
-
-                    <div class="mt-4 mb-6 text-[12pt] ml-12">
-                        <p class="leading-snug">
-                            Yth. <span id="out_tujuan">Bapak/Ibu</span><br>                           
-                            <span id="out_teks_terlampir" style="display: none;">(Daftar Terlampir)<br></span>
-                            di<br>
-                            <span class="pl-0" id="out_tempat_tujuan">Rantau</span>
+            <!-- SEKSI 3: TANDA TANGAN (TTE / BASAH) & TEMBUSAN -->
+            <details class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 overflow-hidden">
+                <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none bg-white dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+                    <span class="font-bold text-xs uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">3. Tanda Tangan (Kosong / TTE / Basah) &amp; Tembusan</span>
+                    <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Mode Tanda Tangan</label>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" id="btn_mode_kosong" onclick="setTtdMode('kosong')"
+                                    class="py-2 px-2 rounded-lg text-[11px] font-semibold border transition-colors">
+                                Kosong / Tanpa TTD
+                            </button>
+                            <button type="button" id="btn_mode_tte" onclick="setTtdMode('tte')"
+                                    class="py-2 px-2 rounded-lg text-[11px] font-semibold border transition-colors">
+                                TTE Elektronik
+                            </button>
+                            <button type="button" id="btn_mode_basah" onclick="setTtdMode('basah')"
+                                    class="py-2 px-2 rounded-lg text-[11px] font-semibold border transition-colors">
+                                Tanda Tangan Basah
+                            </button>
+                        </div>
+                        <input type="hidden" id="in_ttd_mode" value="kosong">
+                        <p id="info_ttd_kosong" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
+                            Area tanda tangan dikosongkan untuk TTD manual atau TTE terpisah (bawaan Sekretariat Daerah).
                         </p>
                     </div>
 
-                    <div class="text-justify text-[12pt] leading-normal mb-6">
-                        <div class="mb-3" style="text-indent: 3rem; text-align: justify;" id="out_pembuka"></div>
-                        <div class="mb-3 text-justify" id="out_penutup"></div>
+                    <div id="panel_ttd_basah" class="p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Preset Pejabat Penandatangan</label>
+                            <select id="in_pejabat_preset" onchange="applyPejabatPreset()"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                <option value="sekda">Sekretaris Daerah Kabupaten Tapin</option>
+                                <option value="kaban">Kepala Bappelitbang Kabupaten Tapin</option>
+                                <option value="__manual__">Edit Manual</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Jabatan Penandatangan</label>
+                            <input type="text" id="in_ttd_jabatan" oninput="updatePreview()" value="SEKRETARIS DAERAH,"
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Nama Lengkap &amp; Gelar</label>
+                            <input type="text" id="in_ttd_nama" oninput="updatePreview()" value="UNDA ABSORI, S.H., M.H."
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Pangkat / Golongan</label>
+                                <input type="text" id="in_ttd_pangkat" oninput="updatePreview()" value="Pembina Utama Muda (IV/c)"
+                                       class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">NIP</label>
+                                <input type="text" id="in_ttd_nip" oninput="updatePreview()" value="NIP. 197007222005011013"
+                                       class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
+                            </div>
+                        </div>
                     </div>
 
-                    <table class="w-full mt-12" style="page-break-inside: avoid; break-inside: avoid; border-collapse: collapse; border: none;">
-                        <tr>
-                            <td class="w-1/2 align-bottom text-left pb-4 text-[12pt]">
-                                <p class="mb-1">Tembusan:</p>
-                                <ol class="list-decimal pl-5 m-0" id="out_tembusan"></ol>
-                            </td>
-                            
-                            <td class="w-1/2 align-bottom text-right">
-                                <div class="flex justify-end w-full relative min-h-[150px]">
-                                    <div id="box_ttd_text" class="w-80 text-center" style="display: none;"></div>
-                                    <div id="box_ttd_tte" class="w-[36rem] -mr-32" style="display: block;">
+                    <div class="p-3 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Upload QR Code TTE (Bisa Drag &amp; Resize)</label>
+                        <input type="file" id="in_qr_code" accept="image/png, image/jpeg" onchange="previewQRCode(event)"
+                               class="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#001F5B] file:text-white dark:file:bg-[#FFC000] dark:file:text-[#001F5B] border border-slate-300 dark:border-slate-700 rounded-lg">
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button type="button" onclick="resetPosisiQR()"
+                                    class="px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]">
+                                Reset Posisi QR
+                            </button>
+                            <button type="button" onclick="hapusQR()"
+                                    class="px-2.5 py-1 rounded-md text-xs font-semibold border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30">
+                                Hapus QR
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Tembusan (1 baris per penerima, kosongkan jika tanpa tembusan)</label>
+                        <textarea id="in_tembusan" oninput="onTembusanManualInput()" rows="3" placeholder="Bupati Tapin&#10;Wakil Bupati Tapin"
+                                  class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">Bupati Tapin
+Wakil Bupati Tapin.</textarea>
+                    </div>
+                </div>
+            </details>
+
+            <!-- SEKSI 4: LAMPIRAN DAFTAR TUJUAN (SKPD) -->
+            <details class="group rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/50 overflow-hidden">
+                <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none bg-white dark:bg-slate-900/80 border-b border-slate-200/80 dark:border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-xs uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">4. Lampiran Daftar SKPD</span>
+                        <span id="badge_selected_count" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 dark:bg-[#FFC000]/20 text-[#001F5B] dark:text-[#FFC000]">0 dipilih</span>
+                    </div>
+                    <svg class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                </summary>
+                <div class="p-4 space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Gunakan Lampiran (Daftar SKPD Terlampir)?</label>
+                        <select id="in_lampiran" onchange="updatePreview()"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="ya">Ya, Gunakan Lampiran</option>
+                            <option value="tidak">Tidak, Hapus Lampiran</option>
+                        </select>
+                    </div>
+
+                    <div id="box_daftar_undangan" class="space-y-3">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="in_search_skpd" oninput="filterSkpdList()" placeholder="Cari SKPD / instansi..."
+                                   class="flex-1 min-w-[160px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <button type="button" onclick="pilihSemuaSkpd()"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90">
+                                Pilih Semua
+                            </button>
+                            <button type="button" onclick="bersihkanSkpd()"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+                                Bersihkan
+                            </button>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="in_custom_undangan" placeholder="Tambah tujuan kustom (instansi/perorangan)..."
+                                   onkeydown="if(event.key==='Enter'){event.preventDefault();tambahUndanganKustom();}"
+                                   class="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <button type="button" onclick="tambahUndanganKustom()"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap">
+                                + Tambah
+                            </button>
+                        </div>
+
+                        <div id="custom_undangan_list" class="flex flex-wrap gap-1.5"></div>
+
+                        <div class="border border-slate-200 dark:border-slate-800 rounded-xl p-3 bg-white dark:bg-slate-950 h-72 overflow-y-auto">
+                            <div id="checkbox_container" class="space-y-1.5 text-sm"></div>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </div>
+
+        <!-- PANEL KANAN: PRATINJAU A4 + TOOLBAR ZOOM -->
+        <div class="w-full lg:flex-1 flex flex-col items-center gap-4 pb-10">
+            <!-- Mini Zoom Toolbar (no-print) -->
+            <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Pratinjau Dokumen A4 (Siap Cetak)</span>
+                <div class="inline-flex items-center gap-1">
+                    <span class="text-xs text-slate-500 dark:text-slate-400 mr-1">Zoom:</span>
+                    <button type="button" data-zoom="0.75" onclick="setPreviewZoom(0.75)" class="zoom-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">75%</button>
+                    <button type="button" data-zoom="0.9" onclick="setPreviewZoom(0.9)" class="zoom-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">90%</button>
+                    <button type="button" data-zoom="1" onclick="setPreviewZoom(1)" class="zoom-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]">100%</button>
+                </div>
+            </div>
+
+            <div class="w-full overflow-x-auto flex flex-col items-center gap-8 print:block print:gap-0 print:pb-0 text-black dark:text-black" id="print-area">
+                <div id="preview-zoom-wrap" class="preview-zoom-wrap flex flex-col items-center gap-8 print:block print:gap-0" style="transform-origin: top center;">
+
+                    <div class="a4-paper relative text-black dark:text-black">
+                        <div class="flex items-center justify-between pb-2">
+                            <div class="w-24 flex-shrink-0 flex items-center justify-center">
+                                <img src="{{ asset('images/logotapin.png') }}" class="h-24 w-auto block" alt="Logo Tapin">
+                            </div>
+
+                            <div class="text-center flex-1 pl-4 leading-tight w-full">
+                                <h1 class="text-[14pt] font-bold uppercase tracking-wider -mt-3">Pemerintah Kabupaten Tapin</h1>
+                                <h2 id="out_instansi_nama" class="text-[14pt] font-bold uppercase mt-1 leading-tight m-0">SEKRETARIAT DAERAH</h2>
+                                <p id="out_instansi_alamat" class="text-[11pt] mt-0 m-0 tracking-wide w-full" style="text-align: justify; text-align-last: justify;">Jalan Datu Nuraya RT 1 Rangda Malingkung, Kawasan Rantau Baru Rantau, Tapin 71114</p>
+                            </div>
+                        </div>
+
+                        <div class="w-full border-t-[1px] border-black mb-[2px]"></div>
+                        <div class="w-full border-t-[4px] border-black mb-5"></div>
+
+                        <div class="text-right mb-1 text-[12pt]">
+                            Rantau, <span id="out_tgl_surat">..........................</span>
+                        </div>
+
+                        <div class="mb-6 text-[12pt] w-full">
+                            <table class="table-auto w-full">
+                                <tr>
+                                    <td class="w-24 align-top">Nomor</td>
+                                    <td class="w-4 align-top text-center">:</td>
+                                    <td class="align-top whitespace-nowrap"><span id="out_klasifikasi">000.9.2</span>/<span id="out_nomor">...</span><span id="out_suffix">-Litbang/Bappelitbang/{{ date('Y') }}</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="w-24 align-top">Sifat</td>
+                                    <td class="w-4 align-top text-center">:</td>
+                                    <td class="align-top" id="out_sifat">Biasa</td>
+                                </tr>
+                                <tr id="row_lampiran_header">
+                                    <td class="w-24 align-top">Lampiran</td>
+                                    <td class="w-4 align-top text-center">:</td>
+                                    <td class="align-top">satu lampiran</td>
+                                </tr>
+                                <tr>
+                                    <td class="w-24 align-top">Hal</td>
+                                    <td class="w-4 align-top text-center">:</td>
+                                    <td class="font-normal align-top text-justify pr-4" id="out_perihal">Pemberitahuan...</td>
+                                </tr>
+                            </table>
+
+                            <div class="mt-4 mb-6 text-[12pt]">
+                                <table class="w-full border-collapse table-fixed leading-snug" style="border: none;">
+                                    <tr>
+                                        <td class="align-top p-0" style="width: 3rem;">Yth.</td>
+                                        <td class="align-top p-0">
+                                            <div id="out_tujuan">Bapak/Ibu</div>
+                                            <div id="out_teks_terlampir" style="display: none;">(Daftar Terlampir)</div>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="2" class="align-top p-0">di</td>
+                                    </tr>
+                                    <tr>
+                                        <td colspan="2" class="align-top p-0 pl-6" style="padding-left: 1.5rem;">
+                                            <span id="out_tempat_tujuan">Rantau</span>
+                                        </td>
+                                    </tr>
+                                </table>
+                            </div>
+
+                            <div class="text-justify text-[12pt] leading-normal mb-6">
+                                <div class="mb-3" style="text-indent: 3rem; text-align: justify;" id="out_pembuka"></div>
+                                <div class="mb-3 text-justify" id="out_penutup"></div>
+                            </div>
+
+                            <div class="w-full mt-10" style="page-break-inside: avoid; break-inside: avoid;">
+                                <div class="w-full flex justify-end relative min-h-[120px]">
+                                    <div id="box_ttd_text" class="w-80 text-center leading-snug text-[11.5pt]" style="display: none;"></div>
+                                    <div id="box_ttd_tte" class="w-[36rem] -mr-32" style="display: none;">
                                         <img src="{{ asset('images/ttebox_kaban.png') }}" class="w-full h-auto block" alt="TTE Bappelitbang">
                                     </div>
-                                    <div id="box_qr_draggable" class="absolute z-50 p-1 cursor-move hidden bg-transparent border border-transparent hover:border-dashed hover:border-gray-500 transition-colors" 
+                                    <div id="box_qr_draggable" class="absolute z-50 p-1 cursor-move hidden bg-transparent border border-transparent hover:border-dashed hover:border-slate-500 transition-colors"
                                          style="width: 112px; height: 112px; resize: both; overflow: hidden; bottom: 0; right: 0;">
                                         <img id="out_img_qr" src="" class="w-full h-full object-contain pointer-events-none" alt="QR Code Upload">
                                     </div>
                                 </div>
-                            </td>
-                        </tr>
-                    </table>
+                                <div id="box_tembusan_wrap" class="w-full text-left mt-4 text-[12pt]">
+                                    <p class="mb-1">Tembusan:</p>
+                                    <ol class="list-decimal pl-5 m-0" id="out_tembusan"></ol>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="halaman_lampiran" class="a4-paper relative mt-8 print:mt-0 text-black dark:text-black" style="page-break-before: always; break-before: page; margin-top: 0 !important;">
+                        <div class="w-1/2 ml-auto text-[11pt] mb-8 leading-tight">
+                            <table class="w-full">
+                                <tr><td class="w-20 align-top">Lampiran I</td><td class="w-4 align-top"></td><td class="align-top" id="out_judul_lampiran">Surat Sekretaris Daerah</td></tr>
+                                <tr><td class="align-top">Nomor</td><td class="align-top">:</td><td class="align-top"><span id="out_klasifikasi_lamp">000.9.2</span>/<span id="out_nomor_lamp">...</span><span id="out_suffix_lamp"></span></td></tr>
+                                <tr><td class="align-top">Tanggal</td><td class="align-top">:</td><td class="align-top" id="out_tgl_lamp">...</td></tr>
+                            </table>
+                        </div>
+
+                        <h3 class="text-center font-bold text-[12pt] uppercase mb-6 underline">Daftar SKPD</h3>
+
+                        <div class="px-10 text-[12pt]">
+                            <table class="w-full" id="tabel_undangan_lampiran"></table>
+                        </div>
+                    </div>
 
                 </div>
             </div>
-
-            <div id="halaman_lampiran" class="a4-paper relative mt-8 print:mt-0 text-black dark:text-black" style="page-break-before: always; break-before: page; margin-top: 0 !important;">
-                <div class="w-1/2 ml-auto text-[11pt] mb-8 leading-tight">
-                    <table class="w-full">
-                        <tr><td class="w-20 align-top">Lampiran I</td><td class="w-4 align-top"></td><td class="align-top" id="out_judul_lampiran">Surat Sekretaris Daerah</td></tr>
-                        <tr><td class="align-top">Nomor</td><td class="align-top">:</td><td class="align-top">000.9.2/<span id="out_nomor_lamp">...</span><span id="out_suffix_lamp"></span></td></tr>
-                        <tr><td class="align-top">Tanggal</td><td class="align-top">:</td><td class="align-top" id="out_tgl_lamp">...</td></tr>
-                    </table>
-                </div>
-
-                <h3 class="text-center font-bold text-[12pt] uppercase mb-6 underline">Daftar SKPD</h3>
-
-                <div class="px-10 text-[12pt]">
-                    <table class="w-full" id="tabel_undangan_lampiran"></table>
-                </div>
-            </div>
-
         </div>
     </div>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
-
 <script>
 (() => {
+    const STORAGE_KEY = 'sijantung_draft_keluar_biasa_v3';
+    const CURRENT_YEAR = '{{ date("Y") }}';
+    const TODAY_ISO = '{{ date("Y-m-d") }}';
+
     const daftarUndangan = ["Bupati Tapin", "Wakil Bupati Tapin", "Sekretaris Daerah Kabupaten Tapin", "Asisten Pemerintahan dan Kesejahteraan Rakyat", "Asisten Ekonomi dan Pembangunan", "Asisten Administrasi Umum", "Staf Ahlli Bidang Pemerintahan, Hukum dan Politik", "Staf Ahli Bidang Ekonomi, Keuangan & Pembangunan", "Staf Ahli Bidang Kemasyarakatan & SDM", "Sekretaris DPRD Kabupaten Tapin", "PLT. Inspektorat/Inspektur Kabupaten Tapin", "Kepala Badan Perencanaan Pembangunan, Penelitian, dan Pengembangan Kabupaten Tapin", "Kepala Badan Keuangan Dan Aset Daerah Kabupaten Tapin", "Kepala Badan Pendapatan Daerah Kabupaten Tapin", "Kepala Badan Kepegawaian dan Pengembangan Sumber Daya Manusia Kabupaten Tapin", "Kepala Badan Penanggulangan Bencana Daerah Kabupaten Tapin", "Kepala Badan Kesatuan Bangsa dan Politik Kabupaten Tapin", "Kepala Dinas Ketahanan Pangan Kabupaten Tapin", "Kepala Dinas Perpustakaan dan Kearsipan Kabupaten Tapin", "Kepala Dinas Perhubungan Kabupaten Tapin", "Kepala Satuan Polisi Pamong Praja dan Kebakaran Kabupaten Tapin", "Plt. Kepala Dinas Pengendalian Penduduk dan Keluarga Berencana Kabupaten Tapin", "Kepala Dinas Kesehatan Kabupaten Tapin", "Kepala Dinas Pemberdayaan Masyarakat dan Desa Kabupaten Tapin", "Kepala Dinas Tenaga Kerja Kabupaten Tapin", "Kepala Dinas Pendidikan Kabupaten Tapin", "Kepala Dinas Pemuda dan Olahraga Kabupaten Tapin", "Kepala Dinas Sosial Kabupaten Tapin", "Kepala Dinas Pertanian Kabupaten Tapin", "Kepala Dinas Komunikasi dan Informatika Kabupaten Tapin", "Kepala Dinas Kebudayaan dan Pariwisata Kabupaten Tapin", "Kepala Dinas Pekerjaan Umum dan Penataan Ruang Kabupaten Tapin", "Kepala Dinas Perumahan, Kawasan Permukiman dan Pertanahan Kabupaten Tapin", "Kepala Dinas Pemberdayaan Perempuan dan Perlindungan Anak Kabupaten Tapin", "Kepala Dinas Perindustrian Kabupaten Tapin", "Kepala Dinas Lingkungan Hidup Kabupaten Tapin", "Kepala Dinas Perdagangan Kabupaten Tapin", "Kepala Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu Kabupaten Tapin", "Kepala Dinas Kependudukan dan Pencatatan Sipil Kabupaten Tapin", "Kepala Dinas Perikanan Kabupaten Tapin", "Kepala Bagian Tata Pemerintahan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Kesejahteraan Rakyat Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Protokol dan Komunikasi Pimpinan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Perekonomi dan Administrasi Pembangunan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Perlengkapan dan Rumah Tangga Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Pengadaan Barang dan Jasa Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Hukum Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Umum Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Organisasi Sekretariat Daerah Kabupaten Tapin", "Camat Tapin Utara Kabupaten Tapin", "Camat Tapin Selatan Kabupaten Tapin", "Camat Tapin Tengah Kabupaten Tapin", "Camat Bakarangan Kabupaten Tapin", "Camat Bungur Kabupaten Tapin", "Plt. Camat Binuang Kabupaten Tapin", "Camat Candi Laras Selatan Kabupaten Tapin", "Camat Piani Kabupaten Tapin", "Camat Salam Babaris Kabupaten Tapin", "Camat Hatungun Kabupaten Tapin", "Camat Lokpaikat Kabupaten Tapin", "Plt. Camat Candi Laras Utara Kabupaten Tapin", "Direktur BLUD Datu Sanggul Kabupaten Tapin", "Kepala UPTD Puskesmas se Kabupaten Tapin Kabupaten Tapin"];
 
-    // Format Tanggal Indonesia
+    const PEJABAT_PRESETS = {
+        sekda: {
+            jabatan: 'SEKRETARIS DAERAH,',
+            nama: 'UNDA ABSORI, S.H., M.H.',
+            pangkat: 'Pembina Utama Muda (IV/c)',
+            nip: 'NIP. 197007222005011013',
+        },
+        kaban: {
+            jabatan: 'KEPALA BADAN,',
+            nama: 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.',
+            pangkat: 'Pembina Tingkat I / IV/b',
+            nip: 'NIP. 198405222008031001',
+        },
+    };
+
+    const FRASA_PRESETS = {
+        rakor: {
+            perihal: 'Penyampaian Hasil Rapat Koordinasi',
+            pembuka: 'Menindaklanjuti hasil Rapat Koordinasi penyelenggaraan program pembangunan dan kelitbangan daerah Kabupaten Tapin, bersama ini kami sampaikan poin-poin tindak lanjut yang perlu menjadi perhatian masing-masing Perangkat Daerah.',
+            penutup: 'Demikian pemberitahuan ini kami sampaikan untuk dapat dilaksanakan sebagaimana mestinya. Atas perhatian dan kerjasamanya diucapkan terima kasih.',
+        },
+        fgd: {
+            perihal: 'Penyampaian Materi dan Tindak Lanjut FGD / Sosialisasi',
+            pembuka: 'Sehubungan dengan telah dilaksanakannya kegiatan Focus Group Discussion (FGD) / Sosialisasi pada Bappelitbang Kabupaten Tapin, bersama ini kami sampaikan bahan tindak lanjut serta rekomendasi pelaksanaan pada masing-masing unit kerja.',
+            penutup: 'Demikian kami sampaikan, besar harapan kami agar hasil kegiatan ini dapat dimanfaatkan secara optimal. Atas perhatian dan kerjasamanya kami ucapkan terima kasih.',
+        },
+        permintaan_data: {
+            perihal: 'Permintaan Data dan Informasi Pendukung Perencanaan',
+            pembuka: 'Dalam rangka penyusunan dokumen perencanaan pembangunan daerah serta evaluasi inovasi Kabupaten Tapin Tahun ' + CURRENT_YEAR + ', bersama ini kami mohon kesediaan Bapak/Ibu/Saudara untuk menyampaikan data dan dokumen pendukung sebagaimana terlampir paling lambat 5 (lima) hari kerja sejak surat ini diterima.',
+            penutup: 'Demikian permohonan ini kami sampaikan. Atas perhatian, dukungan, dan kerjasama yang baik kami ucapkan terima kasih.',
+        },
+    };
+
+    let customUndangan = [];
+    let tembusanTouched = false;
+    let currentZoom = 1;
+    let isRestoring = false;
+
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function getVal(id, fallback = '') {
+        const el = document.getElementById(id);
+        return el ? el.value : fallback;
+    }
+
+    function setVal(id, value) {
+        const el = document.getElementById(id);
+        if (el && value !== undefined && value !== null) {
+            el.value = value;
+        }
+    }
+
     function formatTanggal(dateStr) {
-        if(!dateStr) return '...';
+        if (!dateStr) return '...';
         const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+        const parts = String(dateStr).split('-');
+        if (parts.length === 3) {
+            const y = parseInt(parts[0], 10);
+            const m = parseInt(parts[1], 10) - 1;
+            const d = parseInt(parts[2], 10);
+            if (!isNaN(y) && !isNaN(m) && !isNaN(d) && bulan[m]) {
+                return `${d} ${bulan[m]} ${y}`;
+            }
+        }
         const d = new Date(dateStr);
+        if (isNaN(d)) return dateStr;
         return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
     }
 
-    // Fungsi Utama Update Live Preview
-    function updatePreview() {
-        const instansi = document.getElementById('in_instansi') ? document.getElementById('in_instansi').value : '';
-        const nomor = document.getElementById('in_nomor') ? document.getElementById('in_nomor').value : '...';
-        const suffix = document.getElementById('in_suffix') ? document.getElementById('in_suffix').value : '';
-        const tglSurat = document.getElementById('in_tgl_surat') ? document.getElementById('in_tgl_surat').value : '';
-        const perihal = document.getElementById('in_perihal') ? document.getElementById('in_perihal').value : '';
-        const tujuan = document.getElementById('in_tujuan') ? document.getElementById('in_tujuan').value : '';
-        const tempatTujuan = document.getElementById('in_tempat_tujuan') ? document.getElementById('in_tempat_tujuan').value : '';
-        const pembuka = document.getElementById('in_pembuka') ? document.getElementById('in_pembuka').value : '';
-        const lampiran = document.getElementById('in_lampiran') ? document.getElementById('in_lampiran').value : '';
-        const elPenutup = document.getElementById('in_penutup');
-        const penutup = elPenutup ? elPenutup.value : '';
+    function updateTtdModeButtons(mode) {
+        const btnKosong = document.getElementById('btn_mode_kosong');
+        const btnTte = document.getElementById('btn_mode_tte');
+        const btnBasah = document.getElementById('btn_mode_basah');
+        const panelBasah = document.getElementById('panel_ttd_basah');
+        const infoKosong = document.getElementById('info_ttd_kosong');
+        const activeCls = 'py-2 px-2 rounded-lg text-[11px] font-semibold border border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] transition-colors';
+        const inactiveCls = 'py-2 px-2 rounded-lg text-[11px] font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 transition-colors';
 
-        // Logika Instansi
+        if (btnKosong) btnKosong.className = mode === 'kosong' ? activeCls : inactiveCls;
+        if (btnTte) btnTte.className = mode === 'tte' ? activeCls : inactiveCls;
+        if (btnBasah) btnBasah.className = mode === 'basah' ? activeCls : inactiveCls;
+        if (panelBasah) panelBasah.style.display = mode === 'basah' ? 'block' : 'none';
+        if (infoKosong) infoKosong.style.display = mode === 'kosong' ? 'block' : 'none';
+    }
+
+    function setTtdMode(mode) {
+        setVal('in_ttd_mode', mode);
+        updateTtdModeButtons(mode);
+        updatePreview();
+    }
+
+    function applyPejabatPreset(triggerPreview = true) {
+        const key = getVal('in_pejabat_preset');
+        const preset = PEJABAT_PRESETS[key];
+        if (!preset) return;
+        setVal('in_ttd_jabatan', preset.jabatan);
+        setVal('in_ttd_nama', preset.nama);
+        setVal('in_ttd_pangkat', preset.pangkat);
+        setVal('in_ttd_nip', preset.nip);
+        if (triggerPreview) updatePreview();
+    }
+
+    function onKlasifikasiSelectChange() {
+        const val = getVal('in_klasifikasi_select');
+        const manualEl = document.getElementById('in_klasifikasi_manual');
+        if (val !== '__manual__' && manualEl) {
+            manualEl.value = val;
+        } else if (manualEl) {
+            manualEl.focus();
+        }
+        updatePreview();
+    }
+
+    function onInstansiChange() {
+        const instansi = getVal('in_instansi', 'setda');
         if (instansi === 'setda') {
-            if(document.getElementById('out_instansi_nama')) {
-                document.getElementById('out_instansi_nama').innerHTML = "SEKRETARIAT DAERAH";
-                document.getElementById('out_instansi_nama').className = "text-[18pt] font-bold uppercase mt-1 text-black leading-tight m-0";
-            }
-            if(document.getElementById('out_instansi_alamat')) document.getElementById('out_instansi_alamat').innerText = "Jalan Datu Nuraya RT 1 Rangda Malingkung, Kawasan Rantau Baru Rantau, Tapin 71114";
-            if(document.getElementById('out_judul_lampiran')) document.getElementById('out_judul_lampiran').innerText = "Surat Sekretaris Daerah";
-
-            if(document.getElementById('box_ttd_text')) document.getElementById('box_ttd_text').style.display = "block";
-            if(document.getElementById('box_ttd_tte')) document.getElementById('box_ttd_tte').style.display = "none";
-            
-            if(document.getElementById('out_tembusan')) {
-                document.getElementById('out_tembusan').innerHTML = `<li>Bupati Tapin</li><li>Wakil Bupati Tapin.</li>`;
+            setVal('in_ttd_mode', 'kosong');
+            setVal('in_pejabat_preset', 'sekda');
+            applyPejabatPreset(false);
+            updateTtdModeButtons('kosong');
+            if (!tembusanTouched) {
+                setVal('in_tembusan', "Bupati Tapin\nWakil Bupati Tapin.");
             }
         } else {
-            if(document.getElementById('out_instansi_nama')) {
-                document.getElementById('out_instansi_nama').innerHTML = `<img src="/images/namakantor.png" class="h-16 w-auto mx-auto" alt="Logo Nama Bappelitbang">`;
-                document.getElementById('out_instansi_nama').className = "mt-1 m-0";
-            }
-            if(document.getElementById('out_instansi_alamat')) document.getElementById('out_instansi_alamat').innerText = "Jalan Datu Nuraya RT 1 Rangda Malingkung, Kawasan Rantau Baru Rantau, Tapin 71114";
-            if(document.getElementById('out_judul_lampiran')) document.getElementById('out_judul_lampiran').innerText = "Surat Kepala Bappelitbang";
-
-            if(document.getElementById('box_ttd_text')) document.getElementById('box_ttd_text').style.display = "none";
-            if(document.getElementById('box_ttd_tte')) document.getElementById('box_ttd_tte').style.display = "block";
-
-            if(document.getElementById('out_tembusan')) {
-                document.getElementById('out_tembusan').innerHTML = `<li>Bupati Tapin</li><li>Wakil Bupati Tapin</li><li>Sekretaris Daerah Kabupaten Tapin.</li>`;
+            setVal('in_ttd_mode', 'tte');
+            setVal('in_pejabat_preset', 'kaban');
+            applyPejabatPreset(false);
+            updateTtdModeButtons('tte');
+            if (!tembusanTouched) {
+                setVal('in_tembusan', "Bupati Tapin\nWakil Bupati Tapin\nSekretaris Daerah Kabupaten Tapin.");
             }
         }
+        updatePreview();
+    }
 
-        // Teks Standar
-        if(document.getElementById('out_nomor')) document.getElementById('out_nomor').innerText = nomor;
-        if(document.getElementById('out_suffix')) document.getElementById('out_suffix').innerText = suffix;
-        if(document.getElementById('out_nomor_lamp')) document.getElementById('out_nomor_lamp').innerText = nomor;
-        if(document.getElementById('out_suffix_lamp')) document.getElementById('out_suffix_lamp').innerText = suffix;
-        if(document.getElementById('out_perihal')) document.getElementById('out_perihal').innerText = perihal;
-        
-        // KUNCI: Ubah innerText menjadi innerHTML dan konversi Enter (\n) menjadi <br>
-        if(document.getElementById('out_tujuan')) document.getElementById('out_tujuan').innerHTML = tujuan.replace(/\n/g, '<br>');
-        
-        if(document.getElementById('out_tempat_tujuan')) document.getElementById('out_tempat_tujuan').innerText = tempatTujuan;
-        
-        // Logika Pembuka
-        const outPembuka = document.getElementById('out_pembuka');
-        if (outPembuka && pembuka) {
-            const barisPembuka = pembuka.split('\n'); 
-            let hasilPembuka = '';
-            barisPembuka.forEach(baris => {
-                if(baris.trim() !== '') hasilPembuka += `<p style="text-indent: 3rem; margin-bottom: 0.25rem;">${baris}</p>`;
+    function onTembusanManualInput() {
+        tembusanTouched = true;
+        updatePreview();
+    }
+
+    function applyFrasaPreset(key) {
+        const preset = FRASA_PRESETS[key];
+        if (!preset) return;
+        setVal('in_perihal', preset.perihal);
+        setVal('in_pembuka', preset.pembuka);
+        setVal('in_penutup', preset.penutup);
+        updatePreview();
+    }
+
+    function saveDraftLocal() {
+        if (isRestoring) return;
+        try {
+            const checkedIndices = [];
+            daftarUndangan.forEach((_, idx) => {
+                const cb = document.getElementById(`chk_${idx}`);
+                if (cb && cb.checked) checkedIndices.push(idx);
             });
-            outPembuka.innerHTML = hasilPembuka;
-        }
-        
-        // Logika Penutup
-        const outPenutup = document.getElementById('out_penutup');
-        if (outPenutup && penutup) {
-            const barisPenutup = penutup.split('\n');
-            let hasilPenutup = '';
-            barisPenutup.forEach(baris => {
-                if(baris.trim() !== '') hasilPenutup += `<p style="text-indent: 3rem; margin-bottom: 0.25rem;">${baris}</p>`;
-            });
-            outPenutup.innerHTML = hasilPenutup;
-        }
+            const draft = {
+                instansi: getVal('in_instansi'),
+                sifat: getVal('in_sifat'),
+                klasifikasiSelect: getVal('in_klasifikasi_select'),
+                klasifikasiManual: getVal('in_klasifikasi_manual'),
+                nomor: getVal('in_nomor'),
+                suffix: getVal('in_suffix'),
+                tglSurat: getVal('in_tgl_surat'),
+                perihal: getVal('in_perihal'),
+                tujuan: getVal('in_tujuan'),
+                tempatTujuan: getVal('in_tempat_tujuan'),
+                pembuka: getVal('in_pembuka'),
+                penutup: getVal('in_penutup'),
+                ttdMode: getVal('in_ttd_mode'),
+                pejabatPreset: getVal('in_pejabat_preset'),
+                ttdJabatan: getVal('in_ttd_jabatan'),
+                ttdNama: getVal('in_ttd_nama'),
+                ttdPangkat: getVal('in_ttd_pangkat'),
+                ttdNip: getVal('in_ttd_nip'),
+                tembusan: getVal('in_tembusan'),
+                tembusanTouched,
+                lampiran: getVal('in_lampiran'),
+                checkedIndices,
+                customUndangan,
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+            const statusEl = document.getElementById('autosave-status');
+            if (statusEl) {
+                const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                statusEl.textContent = `Draft lokal tersimpan otomatis (${jam})`;
+            }
+        } catch (e) {}
+    }
 
-        // Format Tanggal Surat
-        const txtTglSurat = formatTanggal(tglSurat);
-        if(document.getElementById('out_tgl_surat')) document.getElementById('out_tgl_surat').innerText = tglSurat ? txtTglSurat : "..........................";
-        if(document.getElementById('out_tgl_lamp')) document.getElementById('out_tgl_lamp').innerText = tglSurat ? txtTglSurat : "..........................";
+    function restoreDraftLocal() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return false;
+            const d = JSON.parse(raw);
+            if (!d || typeof d !== 'object') return false;
 
-        // Logika Lampiran
-        const halamanLampiran = document.getElementById('halaman_lampiran');
-        const rowLampiranHeader = document.getElementById('row_lampiran_header');
-        const outTeksTerlampir = document.getElementById('out_teks_terlampir');
-        const boxDaftarUndangan = document.getElementById('box_daftar_undangan'); 
+            isRestoring = true;
+            setVal('in_instansi', d.instansi || 'setda');
+            setVal('in_sifat', d.sifat || 'Biasa');
+            setVal('in_klasifikasi_select', d.klasifikasiSelect || '000.9.2');
+            setVal('in_klasifikasi_manual', d.klasifikasiManual || '000.9.2');
+            setVal('in_nomor', d.nomor ?? '');
+            setVal('in_suffix', d.suffix || `-Litbang/Bappelitbang/${CURRENT_YEAR}`);
+            setVal('in_tgl_surat', d.tglSurat || TODAY_ISO);
+            setVal('in_perihal', d.perihal ?? 'Pemberitahuan / Penyampaian Informasi');
+            setVal('in_tujuan', d.tujuan ?? 'Bapak/Ibu');
+            setVal('in_tempat_tujuan', d.tempatTujuan ?? 'Rantau');
+            setVal('in_pembuka', d.pembuka ?? '');
+            setVal('in_penutup', d.penutup ?? '');
+            setVal('in_ttd_mode', d.ttdMode || (d.instansi === 'bappelitbang' ? 'tte' : 'kosong'));
+            setVal('in_pejabat_preset', d.pejabatPreset || 'sekda');
+            setVal('in_ttd_jabatan', d.ttdJabatan ?? PEJABAT_PRESETS.sekda.jabatan);
+            setVal('in_ttd_nama', d.ttdNama ?? PEJABAT_PRESETS.sekda.nama);
+            setVal('in_ttd_pangkat', d.ttdPangkat ?? PEJABAT_PRESETS.sekda.pangkat);
+            setVal('in_ttd_nip', d.ttdNip ?? PEJABAT_PRESETS.sekda.nip);
+            setVal('in_tembusan', d.tembusan ?? '');
+            tembusanTouched = Boolean(d.tembusanTouched);
+            setVal('in_lampiran', d.lampiran || 'ya');
 
-        if (lampiran === 'ya') {
-            if(halamanLampiran) halamanLampiran.style.display = 'block';
-            if(rowLampiranHeader) rowLampiranHeader.style.display = 'table-row';
-            if(outTeksTerlampir) outTeksTerlampir.style.display = 'inline';
-            if(boxDaftarUndangan) boxDaftarUndangan.style.display = 'block'; 
-            renderDaftarUndangan(); 
-        } else {
-            if(halamanLampiran) halamanLampiran.style.display = 'none';
-            if(rowLampiranHeader) rowLampiranHeader.style.display = 'none';
-            if(outTeksTerlampir) outTeksTerlampir.style.display = 'none';
-            if(boxDaftarUndangan) boxDaftarUndangan.style.display = 'none'; 
+            if (Array.isArray(d.checkedIndices)) {
+                const set = new Set(d.checkedIndices.map(Number));
+                daftarUndangan.forEach((_, idx) => {
+                    const cb = document.getElementById(`chk_${idx}`);
+                    if (cb) cb.checked = set.has(idx);
+                });
+            }
+            if (Array.isArray(d.customUndangan)) {
+                customUndangan = d.customUndangan.filter(x => typeof x === 'string' && x.trim() !== '');
+            }
+            renderCustomUndanganPills();
+            updateTtdModeButtons(getVal('in_ttd_mode', 'kosong'));
+            isRestoring = false;
+            return true;
+        } catch (e) {
+            isRestoring = false;
+            return false;
         }
     }
 
-    // Fungsi Checkbox & Render Lampiran
-    function toggleSelectAll(source) {
-        const isChecked = source.checked;
-        daftarUndangan.forEach((nama, index) => {
-            const checkbox = document.getElementById(`chk_${index}`);
-            if (checkbox) checkbox.checked = isChecked;
+    function resetFormKeluarBiasa() {
+        if (!confirm('Reset seluruh isian form surat keluar biasa dan hapus draft lokal?')) return;
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        isRestoring = true;
+        tembusanTouched = false;
+        customUndangan = [];
+
+        setVal('in_instansi', 'setda');
+        setVal('in_sifat', 'Biasa');
+        setVal('in_klasifikasi_select', '000.9.2');
+        setVal('in_klasifikasi_manual', '000.9.2');
+        setVal('in_nomor', '');
+        setVal('in_suffix', `-Litbang/Bappelitbang/${CURRENT_YEAR}`);
+        setVal('in_tgl_surat', TODAY_ISO);
+        setVal('in_perihal', 'Pemberitahuan / Penyampaian Informasi');
+        setVal('in_tujuan', 'Bapak/Ibu');
+        setVal('in_tempat_tujuan', 'Rantau');
+        setVal('in_pembuka', 'Sehubungan dengan pelaksanaan program dan kegiatan pada Bappelitbang Kabupaten Tapin, bersama ini kami sampaikan hal-hal sebagaimana tersebut pada pokok surat untuk dapat menjadi perhatian dan ditindaklanjuti.');
+        setVal('in_penutup', 'Demikian surat ini kami sampaikan. Atas perhatian dan kerjasama yang baik kami ucapkan terima kasih.');
+        setVal('in_ttd_mode', 'kosong');
+        setVal('in_pejabat_preset', 'sekda');
+        setVal('in_ttd_jabatan', PEJABAT_PRESETS.sekda.jabatan);
+        setVal('in_ttd_nama', PEJABAT_PRESETS.sekda.nama);
+        setVal('in_ttd_pangkat', PEJABAT_PRESETS.sekda.pangkat);
+        setVal('in_ttd_nip', PEJABAT_PRESETS.sekda.nip);
+        setVal('in_tembusan', "Bupati Tapin\nWakil Bupati Tapin.");
+        setVal('in_lampiran', 'ya');
+        setVal('in_search_skpd', '');
+
+        daftarUndangan.forEach((_, idx) => {
+            const cb = document.getElementById(`chk_${idx}`);
+            if (cb) cb.checked = false;
         });
-        renderDaftarUndangan();
+
+        hapusQR();
+        renderCustomUndanganPills();
+        filterSkpdList();
+        updateTtdModeButtons('kosong');
+        isRestoring = false;
+        updatePreview();
+
+        const statusEl = document.getElementById('autosave-status');
+        if (statusEl) statusEl.textContent = 'Form direset ke pengaturan awal';
+    }
+
+    function updatePreview() {
+        const instansi = getVal('in_instansi', 'setda');
+        const klasifikasi = (getVal('in_klasifikasi_manual', '000.9.2') || '000.9.2').trim();
+        const nomor = getVal('in_nomor') || '...';
+        const suffix = getVal('in_suffix');
+        const sifat = getVal('in_sifat', 'Biasa');
+        const tglSurat = getVal('in_tgl_surat');
+        const perihal = getVal('in_perihal');
+        const tujuan = getVal('in_tujuan');
+        const tempatTujuan = getVal('in_tempat_tujuan');
+        const pembuka = getVal('in_pembuka');
+        const penutup = getVal('in_penutup');
+        const lampiran = getVal('in_lampiran', 'ya');
+        const ttdMode = getVal('in_ttd_mode', 'kosong');
+
+        const outNama = document.getElementById('out_instansi_nama');
+        const outAlamat = document.getElementById('out_instansi_alamat');
+        const outJudulLamp = document.getElementById('out_judul_lampiran');
+        if (instansi === 'setda') {
+            if (outNama) {
+                outNama.innerHTML = 'SEKRETARIAT DAERAH';
+                outNama.className = 'text-[18pt] font-bold uppercase mt-1 text-black leading-tight m-0';
+            }
+            if (outAlamat) outAlamat.innerText = 'Jalan Datu Nuraya RT 1 Rangda Malingkung, Kawasan Rantau Baru Rantau, Tapin 71114';
+            if (outJudulLamp) outJudulLamp.innerText = 'Surat Sekretaris Daerah';
+        } else {
+            if (outNama) {
+                outNama.innerHTML = `<img src="/images/namakantor.png" class="h-16 w-auto mx-auto" alt="Logo Nama Bappelitbang">`;
+                outNama.className = 'mt-1 m-0';
+            }
+            if (outAlamat) outAlamat.innerText = 'Jalan Datu Nuraya RT 1 Rangda Malingkung, Kawasan Rantau Baru Rantau, Tapin 71114';
+            if (outJudulLamp) outJudulLamp.innerText = 'Surat Kepala Bappelitbang';
+        }
+
+        const boxText = document.getElementById('box_ttd_text');
+        const boxTte = document.getElementById('box_ttd_tte');
+        if (ttdMode === 'kosong') {
+            if (boxText) boxText.style.display = 'none';
+            if (boxTte) boxTte.style.display = 'none';
+        } else if (ttdMode === 'tte') {
+            if (boxText) boxText.style.display = 'none';
+            if (boxTte) boxTte.style.display = 'block';
+        } else {
+            if (boxTte) boxTte.style.display = 'none';
+            if (boxText) {
+                boxText.style.display = 'block';
+                const jabatan = escapeHtml(getVal('in_ttd_jabatan'));
+                const nama = escapeHtml(getVal('in_ttd_nama'));
+                const pangkat = escapeHtml(getVal('in_ttd_pangkat'));
+                const nip = escapeHtml(getVal('in_ttd_nip'));
+                boxText.innerHTML = `
+                    <p class="font-bold uppercase">${jabatan}</p>
+                    <div style="height: 68px;"></div>
+                    <p class="font-bold underline decoration-1 underline-offset-2">${nama}</p>
+                    ${pangkat ? `<p>${pangkat}</p>` : ''}
+                    ${nip ? `<p>${nip}</p>` : ''}
+                `;
+            }
+        }
+
+        const tembusanWrap = document.getElementById('box_tembusan_wrap');
+        const outTembusan = document.getElementById('out_tembusan');
+        const tembusanLines = getVal('in_tembusan').split('\n').map(l => l.trim()).filter(Boolean);
+        if (tembusanWrap && outTembusan) {
+            if (tembusanLines.length === 0) {
+                tembusanWrap.style.display = 'none';
+                outTembusan.innerHTML = '';
+            } else {
+                tembusanWrap.style.display = 'block';
+                outTembusan.innerHTML = tembusanLines.map(line => `<li>${escapeHtml(line)}</li>`).join('');
+            }
+        }
+
+        if (document.getElementById('out_klasifikasi')) document.getElementById('out_klasifikasi').innerText = klasifikasi;
+        if (document.getElementById('out_klasifikasi_lamp')) document.getElementById('out_klasifikasi_lamp').innerText = klasifikasi;
+        if (document.getElementById('out_nomor')) document.getElementById('out_nomor').innerText = nomor;
+        if (document.getElementById('out_suffix')) document.getElementById('out_suffix').innerText = suffix;
+        if (document.getElementById('out_nomor_lamp')) document.getElementById('out_nomor_lamp').innerText = nomor;
+        if (document.getElementById('out_suffix_lamp')) document.getElementById('out_suffix_lamp').innerText = suffix;
+        if (document.getElementById('out_sifat')) document.getElementById('out_sifat').innerText = sifat;
+        if (document.getElementById('out_perihal')) document.getElementById('out_perihal').innerText = perihal;
+        if (document.getElementById('out_tujuan')) document.getElementById('out_tujuan').innerHTML = escapeHtml(tujuan).replace(/\n/g, '<br>');
+        if (document.getElementById('out_tempat_tujuan')) document.getElementById('out_tempat_tujuan').innerText = tempatTujuan;
+
+        const outPembuka = document.getElementById('out_pembuka');
+        if (outPembuka) {
+            const baris = pembuka.split('\n').filter(b => b.trim() !== '');
+            outPembuka.innerHTML = baris.map(b => `<p style="text-indent: 3rem; margin-bottom: 0.25rem;">${escapeHtml(b)}</p>`).join('');
+        }
+
+        const outPenutup = document.getElementById('out_penutup');
+        if (outPenutup) {
+            const baris = penutup.split('\n').filter(b => b.trim() !== '');
+            outPenutup.innerHTML = baris.map(b => `<p style="text-indent: 3rem; margin-bottom: 0.25rem;">${escapeHtml(b)}</p>`).join('');
+        }
+
+        const txtTglSurat = formatTanggal(tglSurat);
+        if (document.getElementById('out_tgl_surat')) document.getElementById('out_tgl_surat').innerText = tglSurat ? txtTglSurat : '..........................';
+        if (document.getElementById('out_tgl_lamp')) document.getElementById('out_tgl_lamp').innerText = tglSurat ? txtTglSurat : '..........................';
+
+        const halamanLampiran = document.getElementById('halaman_lampiran');
+        const rowLampiranHeader = document.getElementById('row_lampiran_header');
+        const outTeksTerlampir = document.getElementById('out_teks_terlampir');
+        const boxDaftarUndangan = document.getElementById('box_daftar_undangan');
+
+        if (lampiran === 'ya') {
+            if (halamanLampiran) halamanLampiran.style.display = 'block';
+            if (rowLampiranHeader) rowLampiranHeader.style.display = 'table-row';
+            if (outTeksTerlampir) outTeksTerlampir.style.display = 'block';
+            if (boxDaftarUndangan) boxDaftarUndangan.style.display = 'block';
+            renderDaftarUndangan();
+        } else {
+            if (halamanLampiran) halamanLampiran.style.display = 'none';
+            if (rowLampiranHeader) rowLampiranHeader.style.display = 'none';
+            if (outTeksTerlampir) outTeksTerlampir.style.display = 'none';
+            if (boxDaftarUndangan) boxDaftarUndangan.style.display = 'none';
+        }
+
+        saveDraftLocal();
     }
 
     function initCheckboxes() {
@@ -407,55 +925,114 @@
         container.innerHTML = '';
         daftarUndangan.forEach((nama, index) => {
             const div = document.createElement('div');
-            div.className = "flex items-start";
+            div.className = 'skpd-item flex items-start gap-2 py-0.5';
+            div.dataset.label = nama.toLowerCase();
             div.innerHTML = `
-                <div class="flex items-center h-5">
-                    <input type="checkbox" id="chk_${index}" value="${nama}" onchange="renderDaftarUndangan()" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
-                </div>
-                <div class="ml-2 text-sm">
-                    <label for="chk_${index}" class="text-gray-700">${nama}</label>
-                </div>
+                <input type="checkbox" id="chk_${index}" value="${escapeHtml(nama)}" onchange="renderDaftarUndangan(); saveDraftLocal();"
+                       class="mt-0.5 w-4 h-4 text-[#001F5B] border-slate-300 dark:border-slate-600 rounded focus:ring-[#001F5B]">
+                <label for="chk_${index}" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 cursor-pointer leading-snug">${escapeHtml(nama)}</label>
             `;
             container.appendChild(div);
         });
     }
 
-    // FUNGSI PEMECAH HALAMAN (Menghindari row tabel terpotong setengah)
+    function filterSkpdList() {
+        const kw = getVal('in_search_skpd').trim().toLowerCase();
+        const items = document.querySelectorAll('#checkbox_container .skpd-item');
+        items.forEach(item => {
+            const match = !kw || (item.dataset.label || '').includes(kw);
+            item.style.display = match ? 'flex' : 'none';
+        });
+    }
+
+    function pilihSemuaSkpd() {
+        const items = document.querySelectorAll('#checkbox_container .skpd-item');
+        items.forEach(item => {
+            if (item.style.display !== 'none') {
+                const cb = item.querySelector('input[type="checkbox"]');
+                if (cb) cb.checked = true;
+            }
+        });
+        renderDaftarUndangan();
+        saveDraftLocal();
+    }
+
+    function bersihkanSkpd() {
+        daftarUndangan.forEach((_, idx) => {
+            const cb = document.getElementById(`chk_${idx}`);
+            if (cb) cb.checked = false;
+        });
+        customUndangan = [];
+        renderCustomUndanganPills();
+        renderDaftarUndangan();
+        saveDraftLocal();
+    }
+
+    function tambahUndanganKustom() {
+        const input = document.getElementById('in_custom_undangan');
+        if (!input) return;
+        const val = input.value.trim();
+        if (!val) return;
+        customUndangan.push(val);
+        input.value = '';
+        renderCustomUndanganPills();
+        renderDaftarUndangan();
+        saveDraftLocal();
+    }
+
+    function hapusUndanganKustom(idx) {
+        customUndangan.splice(idx, 1);
+        renderCustomUndanganPills();
+        renderDaftarUndangan();
+        saveDraftLocal();
+    }
+
+    function renderCustomUndanganPills() {
+        const wrap = document.getElementById('custom_undangan_list');
+        if (!wrap) return;
+        if (customUndangan.length === 0) {
+            wrap.innerHTML = '';
+            return;
+        }
+        wrap.innerHTML = customUndangan.map((nama, idx) => `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <span>${escapeHtml(nama)}</span>
+                <button type="button" onclick="hapusUndanganKustom(${idx})" class="hover:text-rose-600 font-bold leading-none">&times;</button>
+            </span>
+        `).join('');
+    }
+
     function renderDaftarUndangan() {
         const tabel = document.getElementById('tabel_undangan_lampiran');
-        if(!tabel) return;
-        tabel.innerHTML = ''; 
-        
-        let counter = 1;
-        let totalChecked = 0; 
-        
+        if (!tabel) return;
+        tabel.innerHTML = '';
+
+        const selected = [];
         daftarUndangan.forEach((nama, index) => {
             const checkbox = document.getElementById(`chk_${index}`);
             if (checkbox && checkbox.checked) {
-                const tr = document.createElement('tr');
-                
-                // MANTRA CSS Anti Terbelah
-                tr.style.pageBreakInside = "avoid";
-                tr.style.breakInside = "avoid";
-                
-                tr.innerHTML = `<td class="w-10 py-1 align-top">${counter}.</td><td class="align-top">${nama}</td>`;
-                tabel.appendChild(tr);
-                counter++;
-                totalChecked++; 
+                selected.push(nama);
             }
         });
+        customUndangan.forEach(nama => selected.push(nama));
 
-        const chkAll = document.getElementById('chk_all');
-        if (chkAll) {
-            chkAll.checked = (totalChecked === daftarUndangan.length && daftarUndangan.length > 0);
+        const badge = document.getElementById('badge_selected_count');
+        if (badge) badge.textContent = `${selected.length} dipilih`;
+
+        if (selected.length === 0) {
+            tabel.innerHTML = '<tr><td colspan="2" class="text-center text-gray-400 italic">Silakan centang daftar SKPD di panel sebelah kiri...</td></tr>';
+            return;
         }
 
-        if (counter === 1) {
-            tabel.innerHTML = '<tr><td colspan="2" class="text-center text-gray-400 italic">Silakan centang daftar undangan di panel sebelah kiri...</td></tr>';
-        }
+        selected.forEach((nama, idx) => {
+            const tr = document.createElement('tr');
+            tr.style.pageBreakInside = 'avoid';
+            tr.style.breakInside = 'avoid';
+            tr.innerHTML = `<td class="w-10 py-1 align-top">${idx + 1}.</td><td class="align-top">${escapeHtml(nama)}</td>`;
+            tabel.appendChild(tr);
+        });
     }
 
-    // Drag Element QR Code
     function dragElement(elmnt) {
         if (!elmnt) return;
         let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
@@ -463,7 +1040,7 @@
 
         function dragMouseDown(e) {
             e = e || window.event;
-            let rect = elmnt.getBoundingClientRect();
+            const rect = elmnt.getBoundingClientRect();
             if (e.clientX > rect.right - 20 && e.clientY > rect.bottom - 20) return;
             e.preventDefault();
             pos3 = e.clientX;
@@ -478,10 +1055,10 @@
             pos2 = pos4 - e.clientY;
             pos3 = e.clientX;
             pos4 = e.clientY;
-            elmnt.style.top = (elmnt.offsetTop - pos2) + "px";
-            elmnt.style.left = (elmnt.offsetLeft - pos1) + "px";
-            elmnt.style.right = "auto";
-            elmnt.style.bottom = "auto";
+            elmnt.style.top = (elmnt.offsetTop - pos2) + 'px';
+            elmnt.style.left = (elmnt.offsetLeft - pos1) + 'px';
+            elmnt.style.right = 'auto';
+            elmnt.style.bottom = 'auto';
         }
         function closeDragElement() {
             document.onmouseup = null;
@@ -489,58 +1066,219 @@
         }
     }
 
-    // Upload Preview QR Code
-    window.previewQRCode = function(event) {
-        const input = event.target;
-        const file = input.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                const boxQrDraggable = document.getElementById('box_qr_draggable');
-                const imgQr = document.getElementById('out_img_qr');
-                if (boxQrDraggable && imgQr) {
-                    imgQr.src = e.target.result;
-                    boxQrDraggable.classList.remove('hidden');
-                    boxQrDraggable.style.display = 'block';
-                    boxQrDraggable.style.bottom = '20px';
-                    boxQrDraggable.style.right = '150px';
-                }
-            }
-            reader.readAsDataURL(file);
+    function resetPosisiQR() {
+        const box = document.getElementById('box_qr_draggable');
+        if (!box) return;
+        box.style.top = 'auto';
+        box.style.left = 'auto';
+        box.style.bottom = '20px';
+        box.style.right = '150px';
+        box.style.width = '112px';
+        box.style.height = '112px';
+    }
+
+    function hapusQR() {
+        const box = document.getElementById('box_qr_draggable');
+        const img = document.getElementById('out_img_qr');
+        const input = document.getElementById('in_qr_code');
+        if (img) img.src = '';
+        if (box) {
+            box.classList.add('hidden');
+            box.style.display = 'none';
         }
+        if (input) input.value = '';
+    }
+
+    window.previewQRCode = function (event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            const box = document.getElementById('box_qr_draggable');
+            const img = document.getElementById('out_img_qr');
+            if (box && img) {
+                img.src = e.target.result;
+                box.classList.remove('hidden');
+                box.style.display = 'block';
+                resetPosisiQR();
+            }
+        };
+        reader.readAsDataURL(file);
     };
 
-    // FUNGSI AJAX SIMPAN KE DATABASE LALU CETAK
+    function setPreviewZoom(scale) {
+        currentZoom = Number(scale) || 1;
+        const wrap = document.getElementById('preview-zoom-wrap');
+        if (wrap) {
+            wrap.style.zoom = String(currentZoom);
+        }
+        document.querySelectorAll('.zoom-btn').forEach(btn => {
+            const z = Number(btn.dataset.zoom);
+            if (z === currentZoom) {
+                btn.className = 'zoom-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]';
+            } else {
+                btn.className = 'zoom-btn px-2.5 py-1 rounded-md text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200';
+            }
+        });
+    }
+
+    async function ambilNomorOtomatis() {
+        const btn = document.getElementById('btn-nomor-auto');
+        const hint = document.getElementById('hint_nomor_auto');
+        const klasifikasi = (getVal('in_klasifikasi_manual', '000.9.2') || '000.9.2').trim();
+        const tgl = getVal('in_tgl_surat') || TODAY_ISO;
+        const tahun = tgl.slice(0, 4) || CURRENT_YEAR;
+
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Mengambil...';
+        }
+
+        try {
+            const url = `{{ route('surat.nextNumber') }}?klasifikasi=${encodeURIComponent(klasifikasi)}&tahun=${encodeURIComponent(tahun)}`;
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            const json = await res.json().catch(() => ({}));
+            if (res.ok && json.next_number) {
+                setVal('in_nomor', json.next_number);
+                updatePreview();
+                if (hint) {
+                    hint.textContent = json.last_nomor_surat
+                        ? `Saran +1 dari arsip terakhir: ${json.last_nomor_surat}`
+                        : 'Belum ada surat keluar sebelumnya pada klasifikasi ini, dimulai dari 001.';
+                    hint.classList.remove('hidden');
+                }
+            }
+        } catch (e) {
+            if (hint) {
+                hint.textContent = 'Gagal mengambil nomor otomatis. Silakan isi manual.';
+                hint.classList.remove('hidden');
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Nomor Otomatis';
+            }
+        }
+    }
+
+    function getSelectedLampiran() {
+        const selected = [];
+        daftarUndangan.forEach((nama, index) => {
+            const checkbox = document.getElementById(`chk_${index}`);
+            if (checkbox && checkbox.checked) selected.push(nama);
+        });
+        customUndangan.forEach(nama => selected.push(nama));
+        return selected;
+    }
+
+    async function exportKeWord() {
+        const btn = document.getElementById('btn-export-word');
+        const originalHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span>Mengekspor...</span>';
+        }
+
+        try {
+            const qrBox = document.getElementById('box_qr_draggable');
+            const qrImg = document.getElementById('out_img_qr');
+            const qrVisible = qrBox && !qrBox.classList.contains('hidden') && qrBox.style.display !== 'none';
+            const qrSrc = (qrVisible && qrImg && typeof qrImg.src === 'string' && qrImg.src.startsWith('data:image/'))
+                ? qrImg.src
+                : null;
+
+            const perihal = getVal('in_perihal').trim();
+            const payload = {
+                jenis_surat: 'keluar_biasa',
+                instansi: getVal('in_instansi', 'setda'),
+                klasifikasi: (getVal('in_klasifikasi_manual', '000.9.2') || '000.9.2').trim(),
+                nomor: getVal('in_nomor').trim(),
+                suffix: getVal('in_suffix'),
+                sifat: getVal('in_sifat', 'Biasa'),
+                tgl_surat: getVal('in_tgl_surat'),
+                perihal: perihal,
+                tujuan: getVal('in_tujuan'),
+                tempat_tujuan: getVal('in_tempat_tujuan'),
+                pembuka: getVal('in_pembuka'),
+                penutup: getVal('in_penutup'),
+                ttd_mode: getVal('in_ttd_mode', 'kosong'),
+                ttd_jabatan: getVal('in_ttd_jabatan'),
+                ttd_nama: getVal('in_ttd_nama'),
+                ttd_pangkat: getVal('in_ttd_pangkat'),
+                ttd_nip: getVal('in_ttd_nip'),
+                qr_base64: qrSrc,
+                tembusan: getVal('in_tembusan').split('\n').map(l => l.trim()).filter(Boolean),
+                lampiran: getVal('in_lampiran', 'ya'),
+                daftar_lampiran: getSelectedLampiran(),
+            };
+
+            const res = await fetch("{{ route('template.surat.exportWord') }}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document, application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                alert(err.message || 'Gagal mengekspor dokumen ke Microsoft Word.');
+                return;
+            }
+
+            const blob = await res.blob();
+            let filename = 'Surat_Keluar_Biasa_' + (perihal.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'SIJANTUNG') + '.docx';
+            const disp = res.headers.get('Content-Disposition') || '';
+            const match = disp.match(/filename="?([^";]+)"?/i);
+            if (match && match[1]) filename = match[1];
+
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        } catch (e) {
+            alert('Terjadi kesalahan jaringan saat mengekspor file Word (.docx).');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = originalHtml;
+            }
+        }
+    }
+
     async function simpanDanCetak() {
-        const noDepan = document.getElementById('in_nomor') ? document.getElementById('in_nomor').value : '';
-        const noSuffix = document.getElementById('in_suffix') ? document.getElementById('in_suffix').value : '';
-        const nomorSurat = "000.9.2/" + noDepan + noSuffix; 
-        
-        const perihal = document.getElementById('in_perihal') ? document.getElementById('in_perihal').value : '';
-        const tanggalSurat = document.getElementById('in_tgl_surat') ? document.getElementById('in_tgl_surat').value : '';
-        const instansi = document.getElementById('in_instansi') ? document.getElementById('in_instansi').value : '';
+        const klasifikasi = (getVal('in_klasifikasi_manual', '000.9.2') || '000.9.2').trim();
+        const noDepan = getVal('in_nomor').trim();
+        const noSuffix = getVal('in_suffix');
+        const nomorSurat = `${klasifikasi}/${noDepan}${noSuffix}`;
+
+        const perihal = getVal('in_perihal').trim();
+        const tanggalSurat = getVal('in_tgl_surat');
+        const instansi = getVal('in_instansi', 'setda');
         const pengirim = instansi === 'setda' ? 'Sekretariat Daerah' : 'Bappelitbang';
-        
-        if(!noDepan || !tanggalSurat) {
+
+        if (!noDepan || !tanggalSurat) {
             alert('Mohon isi Nomor Urut Surat dan Tanggal Pembuatan Surat sebelum mencetak!');
-            return; 
+            return;
         }
 
         const btnCetak = document.getElementById('btn-cetak');
         const teksAsli = btnCetak.innerHTML;
-        btnCetak.innerHTML = 'Menyimpan ke Database...';
+        btnCetak.innerHTML = 'Menyimpan...';
         btnCetak.disabled = true;
 
-        document.title = "Surat Keluar Biasa - " + (perihal ? perihal : "SIJANTUNG");
+        document.title = 'Surat Keluar Biasa - ' + (perihal || 'SIJANTUNG');
 
-        // --- KUNCI ANTI-POTONG TERBARU ---
-        // Fungsi untuk menarik layar dan kotak kertas mentok ke kiri sebelum dicetak
         const resetScroll = () => {
             const printArea = document.getElementById('print-area');
-            if (printArea) {
-                printArea.scrollLeft = 0; // Kunci: Menarik paksa gulungan kotak ke kiri
-            }
-            window.scrollTo(0, 0); // Menarik layar utama ke atas
+            if (printArea) printArea.scrollLeft = 0;
+            window.scrollTo(0, 0);
         };
 
         try {
@@ -549,35 +1287,28 @@
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}' 
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
                 },
                 body: JSON.stringify({
                     nomor_surat: nomorSurat,
-                    perihal: perihal,
+                    perihal: perihal || 'Surat Keluar Biasa',
                     tanggal_surat: tanggalSurat,
                     pengirim: pengirim,
-                    status: 'Keluar' 
-                })
+                    status: 'Keluar',
+                }),
             });
 
-            if (response.ok) {
-                resetScroll(); // Panggil fungsi penarik layar
-                window.print();
-            } else {
-                const errorData = await response.json();
-                console.log(errorData);
-                alert('Data gagal disimpan ke database. Kemungkinan Nomor Surat sudah ada/duplikat.');
-                resetScroll(); 
-                window.print(); 
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                alert(err.message || 'Gagal mencatat ke arsip surat, melanjutkan proses cetak.');
             }
         } catch (error) {
-            console.error('Error:', error);
-            alert('Terjadi kesalahan jaringan saat menyimpan data.');
-            resetScroll(); 
-            window.print(); 
+            alert('Terjadi kesalahan jaringan saat mencatat surat, melanjutkan proses cetak.');
         } finally {
             btnCetak.innerHTML = teksAsli;
             btnCetak.disabled = false;
+            resetScroll();
+            setTimeout(() => window.print(), 100);
         }
     }
 
@@ -587,18 +1318,40 @@
         container.dataset.initialized = 'true';
 
         initCheckboxes();
+        const restored = restoreDraftLocal();
+        if (!restored) {
+            setVal('in_ttd_mode', getVal('in_instansi', 'setda') === 'bappelitbang' ? 'tte' : 'kosong');
+            updateTtdModeButtons(getVal('in_ttd_mode', 'kosong'));
+        }
         updatePreview();
-        dragElement(document.getElementById("box_qr_draggable"));
+        dragElement(document.getElementById('box_qr_draggable'));
     }
 
     window.updatePreview = updatePreview;
-    window.toggleSelectAll = toggleSelectAll;
+    window.saveDraftLocal = saveDraftLocal;
     window.renderDaftarUndangan = renderDaftarUndangan;
     window.simpanDanCetak = simpanDanCetak;
+    window.exportKeWord = exportKeWord;
+    window.resetFormKeluarBiasa = resetFormKeluarBiasa;
+    window.setTtdMode = setTtdMode;
+    window.applyPejabatPreset = applyPejabatPreset;
+    window.onKlasifikasiSelectChange = onKlasifikasiSelectChange;
+    window.onInstansiChange = onInstansiChange;
+    window.onTembusanManualInput = onTembusanManualInput;
+    window.applyFrasaPreset = applyFrasaPreset;
+    window.filterSkpdList = filterSkpdList;
+    window.pilihSemuaSkpd = pilihSemuaSkpd;
+    window.bersihkanSkpd = bersihkanSkpd;
+    window.tambahUndanganKustom = tambahUndanganKustom;
+    window.hapusUndanganKustom = hapusUndanganKustom;
+    window.resetPosisiQR = resetPosisiQR;
+    window.hapusQR = hapusQR;
+    window.setPreviewZoom = setPreviewZoom;
+    window.ambilNomorOtomatis = ambilNomorOtomatis;
     window.__initKeluarBiasaPage = initKeluarBiasaTemplate;
 
     if (document.readyState === 'loading') {
-        document.addEventListener("DOMContentLoaded", initKeluarBiasaTemplate, { once: true });
+        document.addEventListener('DOMContentLoaded', initKeluarBiasaTemplate, { once: true });
     } else {
         initKeluarBiasaTemplate();
     }

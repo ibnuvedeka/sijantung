@@ -176,6 +176,161 @@ class KartuKendaliController extends Controller
         ]);
     }
 
+    public function saveSpjDraft(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'template_spj' => 'nullable|string|max:50|in:' . self::VALID_SPJ_TEMPLATES,
+            'spj_payload' => 'required|array',
+        ], [
+            'template_spj.in' => 'Jenis template SPJ tidak valid.',
+            'spj_payload.required' => 'Data draft SPJ wajib diisi.',
+            'spj_payload.array' => 'Format data draft SPJ tidak valid.',
+        ]);
+
+        $transaksi = TransaksiKartuKendali::findOrFail($id);
+        $cleanPayload = $this->sanitizeSpjPayload($validated['spj_payload']);
+
+        if (! is_array($cleanPayload)) {
+            $cleanPayload = [];
+        }
+
+        $cleanPayload['_saved_at'] = now()->toIso8601String();
+        if (! empty($validated['template_spj'])) {
+            $cleanPayload['_template'] = $validated['template_spj'];
+        }
+
+        $updateData = [
+            'spj_payload' => $cleanPayload,
+        ];
+
+        if (! empty($validated['template_spj'])) {
+            $updateData['template_spj'] = $validated['template_spj'];
+        }
+
+        $transaksi->update($updateData);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Draft SPJ berhasil disimpan.',
+            'data' => $transaksi->fresh(),
+        ]);
+    }
+
+    public function exportCsv(Request $request)
+    {
+        $query = Rka::query()->withSum('transaksis', 'jumlah');
+
+        $tahun = trim((string) ($request->input('tahun_anggaran') ?? $request->input('tahun') ?? ''));
+        $program = trim((string) $request->input('program', ''));
+        $kegiatan = trim((string) $request->input('kegiatan', ''));
+        $subKegiatan = trim((string) $request->input('sub_kegiatan', ''));
+        $rkaId = $request->filled('rka_id') ? $request->integer('rka_id') : null;
+
+        if ($tahun !== '') {
+            $query->where('tahun_anggaran', $tahun);
+        }
+        if ($program !== '') {
+            $query->where('program', $program);
+        }
+        if ($kegiatan !== '') {
+            $query->where('kegiatan', $kegiatan);
+        }
+        if ($subKegiatan !== '') {
+            $query->where('sub_kegiatan', $subKegiatan);
+        }
+        if ($rkaId) {
+            $query->where('id', $rkaId);
+        }
+
+        $rkas = $query
+            ->orderBy('tahun_anggaran', 'desc')
+            ->orderBy('program')
+            ->orderBy('kegiatan')
+            ->orderBy('sub_kegiatan')
+            ->orderBy('kode')
+            ->get();
+
+        $fileName = 'rekap-kartu-kendali-' . ($tahun !== '' ? $tahun . '-' : '') . now()->format('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($rkas) {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            // UTF-8 BOM agar karakter dan kolom rapi saat dibuka langsung di Microsoft Excel
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'No',
+                'Tahun Anggaran',
+                'Program',
+                'Kegiatan',
+                'Sub Kegiatan',
+                'Kode Rekening',
+                'Nama Rekening',
+                'Pagu (Rp)',
+                'Total Realisasi (Rp)',
+                'Sisa Saldo (Rp)',
+                'Serapan (%)',
+            ]);
+
+            $grandPagu = 0.0;
+            $grandRealisasi = 0.0;
+            $grandSisa = 0.0;
+
+            foreach ($rkas as $index => $rka) {
+                $pagu = (float) $rka->pagu;
+                $realisasi = $rka->transaksis_sum_jumlah !== null
+                    ? (float) $rka->transaksis_sum_jumlah
+                    : max(0.0, $pagu - (float) $rka->sisa);
+                $sisa = max(0.0, $pagu - $realisasi);
+                $serapan = $pagu > 0 ? round(min(100.0, ($realisasi / $pagu) * 100), 2) : 0.0;
+
+                $grandPagu += $pagu;
+                $grandRealisasi += $realisasi;
+                $grandSisa += $sisa;
+
+                fputcsv($handle, [
+                    $index + 1,
+                    $rka->tahun_anggaran ?: date('Y'),
+                    $rka->program ?: '-',
+                    $rka->kegiatan ?: '-',
+                    $rka->sub_kegiatan ?: '-',
+                    $rka->kode,
+                    $rka->nama,
+                    number_format($pagu, 2, '.', ''),
+                    number_format($realisasi, 2, '.', ''),
+                    number_format($sisa, 2, '.', ''),
+                    number_format($serapan, 2, '.', '') . '%',
+                ]);
+            }
+
+            $grandSerapan = $grandPagu > 0
+                ? round(min(100.0, ($grandRealisasi / $grandPagu) * 100), 2)
+                : 0.0;
+
+            fputcsv($handle, [
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                'TOTAL',
+                number_format($grandPagu, 2, '.', ''),
+                number_format($grandRealisasi, 2, '.', ''),
+                number_format($grandSisa, 2, '.', ''),
+                number_format($grandSerapan, 2, '.', '') . '%',
+            ]);
+
+            fclose($handle);
+        }, $fileName, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store, no-cache',
+        ]);
+    }
+
     public function previewPdf(Request $request, SipdRkaPdfParser $parser)
     {
         $request->validate([
@@ -605,9 +760,41 @@ class KartuKendaliController extends Controller
                 '/\b(?:SPM|Jenis\s*Layanan|Sumber\s*(?:Pendanaan|Dana)|Lokasi|Keluaran\s*Sub\s*Kegiatan|Keluaran|Waktu\s*Pelaksanaan|Keterangan|Kelompok\s*Sasaran|Alokasi\s*20\d{2}|PENDAPATAN\s*ASLI\s*DAERAH|DANA\s*TRANSFER|Semua\s*Kota\/Kab|Januari\s*s\.d)\b/i',
                 $clean
             )[0];
+            $clean = (string) preg_replace('/\b([\p{L}\p{N}]+)(?:\s+\1)+\b/iu', '$1', $clean);
         }
 
         return preg_replace('/\s+/', ' ', trim($clean, " \t\n\r\0\x0B|-:"));
+    }
+
+    /**
+     * Recursively strip base64 image blobs so spj_payload JSON stays compact in database.
+     */
+    private function sanitizeSpjPayload(mixed $value): mixed
+    {
+        if (is_array($value)) {
+            $sanitized = [];
+            foreach ($value as $key => $item) {
+                if (is_string($key) && preg_match('/^(?:foto|fotos|fotoPreviews|lampiranFoto|buktiFoto|dokumentasiFotos|images?|base64)$/i', $key)) {
+                    continue;
+                }
+
+                $cleaned = $this->sanitizeSpjPayload($item);
+                if ($cleaned !== '__STRIPPED_BINARY__') {
+                    $sanitized[$key] = $cleaned;
+                }
+            }
+
+            return $sanitized;
+        }
+
+        if (is_string($value)) {
+            $trimmed = ltrim($value);
+            if (str_starts_with($trimmed, 'data:image/') || str_starts_with($trimmed, 'data:application/')) {
+                return '__STRIPPED_BINARY__';
+            }
+        }
+
+        return $value;
     }
 
     /**

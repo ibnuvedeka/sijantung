@@ -43,30 +43,48 @@ class SuratController extends Controller
      */
     public function store(Request $request)
     {
-    // 1. Validasi data (memastikan form tidak ada yang kosong)
-    $request->validate([
-        'nomor_surat' => 'required|string|max:255',
-        'perihal' => 'required|string|max:255',
-        'tanggal_surat' => 'required|date',
-        'pengirim' => 'required|string|max:255',
-        'status' => 'required|in:Masuk,Keluar',
-        'file_pdf' => 'nullable|mimes:pdf|max:10240', // max 10MB
-    ]);
+        // 1. Validasi data (memastikan form tidak ada yang kosong)
+        $validated = $request->validate([
+            'nomor_surat' => 'required|string|max:255',
+            'perihal' => 'required|string|max:255',
+            'tanggal_surat' => 'required|date',
+            'pengirim' => 'required|string|max:255',
+            'status' => 'required|in:Masuk,Keluar',
+            'file_pdf' => 'nullable|mimes:pdf|max:10240', // max 10MB
+        ]);
 
-    $data = $request->all();
+        $data = [
+            'nomor_surat' => trim($validated['nomor_surat']),
+            'perihal' => trim($validated['perihal']),
+            'tanggal_surat' => $validated['tanggal_surat'],
+            'pengirim' => trim($validated['pengirim']),
+            'status' => $validated['status'],
+        ];
 
-    if ($request->hasFile('file_pdf')) {
-        $file = $request->file('file_pdf');
-        $filename = time() . '_' . $file->getClientOriginalName();
-        $file->move(public_path('uploads/surat'), $filename);
-        $data['file_pdf'] = 'uploads/surat/' . $filename;
-    }
+        if ($request->hasFile('file_pdf')) {
+            $file = $request->file('file_pdf');
+            $filename = time() . '_' . $file->getClientOriginalName();
+            $file->move(public_path('uploads/surat'), $filename);
+            $data['file_pdf'] = 'uploads/surat/' . $filename;
+        }
 
-    // 2. Simpan data ke dalam tabel surats
-    Surat::create($data);
+        if ($request->expectsJson()) {
+            $surat = Surat::updateOrCreate(
+                ['nomor_surat' => $data['nomor_surat']],
+                $data
+            );
 
-    // 3. Kembalikan user ke halaman tabel dengan pesan sukses
-    return redirect()->route('surat.index')->with('success', 'Data surat berhasil ditambahkan!');
+            return response()->json([
+                'success' => true,
+                'data' => $surat,
+            ], 201);
+        }
+
+        // 2. Simpan data ke dalam tabel surats
+        Surat::create($data);
+
+        // 3. Kembalikan user ke halaman tabel dengan pesan sukses
+        return redirect()->route('surat.index')->with('success', 'Data surat berhasil ditambahkan!');
     }
 
     /**
@@ -131,5 +149,69 @@ class SuratController extends Controller
         $surat->delete();
 
         return redirect()->route('surat.index')->with('success', 'Data surat berhasil dihapus!');
+    }
+
+    /**
+     * Memberikan saran nomor urut surat keluar berikutnya berdasarkan data terakhir pada tabel surats.
+     */
+    public function nextNumber(Request $request)
+    {
+        $klasifikasi = trim((string) $request->query('klasifikasi', ''));
+        $tahun = trim((string) $request->query('tahun', date('Y')));
+
+        $query = Surat::query()->where('status', 'Keluar');
+        if ($klasifikasi !== '') {
+            $query->where('nomor_surat', 'like', $klasifikasi . '/%');
+        }
+        if ($tahun !== '') {
+            $query->where(function ($q) use ($tahun) {
+                $q->whereYear('tanggal_surat', $tahun)
+                    ->orWhere('nomor_surat', 'like', '%' . $tahun . '%');
+            });
+        }
+
+        $surats = $query->orderByDesc('id')->limit(300)->get(['nomor_surat']);
+
+        // Fallback jika klasifikasi spesifik belum memiliki riwayat surat pada tahun berjalan
+        if ($surats->isEmpty() && $klasifikasi !== '') {
+            $surats = Surat::query()
+                ->where('status', 'Keluar')
+                ->whereYear('tanggal_surat', $tahun ?: date('Y'))
+                ->orderByDesc('id')
+                ->limit(300)
+                ->get(['nomor_surat']);
+        }
+
+        $maxNumber = 0;
+        $lastNomorSurat = null;
+
+        foreach ($surats as $row) {
+            $raw = trim((string) $row->nomor_surat);
+            if (preg_match('/\/\s*(\d+)/', $raw, $m)) {
+                $num = (int) $m[1];
+                if ($num > $maxNumber) {
+                    $maxNumber = $num;
+                    $lastNomorSurat = $raw;
+                }
+            } elseif (preg_match('/^(\d+)/', $raw, $m)) {
+                $num = (int) $m[1];
+                if ($num > $maxNumber) {
+                    $maxNumber = $num;
+                    $lastNomorSurat = $raw;
+                }
+            }
+        }
+
+        $nextNumeric = $maxNumber + 1;
+        $formatted = $nextNumeric < 100
+            ? str_pad((string) $nextNumeric, 3, '0', STR_PAD_LEFT)
+            : (string) $nextNumeric;
+
+        return response()->json([
+            'success' => true,
+            'next_number' => $formatted,
+            'numeric' => $nextNumeric,
+            'last_nomor_surat' => $lastNomorSurat,
+        ]);
     }
 }

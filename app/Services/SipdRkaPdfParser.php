@@ -149,6 +149,8 @@ class SipdRkaPdfParser
             }
         }
 
+        $subKegiatan = $this->deduplicateConsecutiveWords($subKegiatan);
+
         $accounts = $this->extractAccounts(
             $normalizedText,
             $tahunAnggaran,
@@ -198,7 +200,7 @@ class SipdRkaPdfParser
             $updated = 0;
 
             foreach ($records as $rec) {
-                $subKegiatan = preg_replace('/\s+/', ' ', trim((string) ($rec['sub_kegiatan'] ?? '')));
+                $subKegiatan = $this->deduplicateConsecutiveWords((string) ($rec['sub_kegiatan'] ?? ''));
                 $kode = trim((string) ($rec['kode'] ?? ''));
 
                 if ($subKegiatan === '' || $kode === '') {
@@ -263,7 +265,8 @@ class SipdRkaPdfParser
     public function cleanAccountName(string $name): string
     {
         $clean = preg_split('/(?:\[\s*[#-]\s*\]|Sumber\s+(?:Pendanaan|Dana)\s*:)/i', $name)[0];
-        $clean = preg_replace('/(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})\b/', ' ', $clean);
+        $clean = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?![\d.,])/', ' ', $clean);
+        $clean = preg_replace('/\(\s*\)/', ' ', $clean);
         $clean = preg_replace(
             '/\b(?:Rincian\s+Perhitungan|Sebelum|Sesudah|Koefisien|Satuan|Harga\s*\(Rp\)|PPN|Jumlah\s*\(Rp\)|Bertambah\s*\/|\(Berkurang\)|Kode\s+Rekening|Uraian)\b/i',
             ' ',
@@ -271,6 +274,16 @@ class SipdRkaPdfParser
         );
 
         return preg_replace('/\s+/', ' ', trim($clean, " \t\n\r\0\x0B|-:"));
+    }
+
+    public function deduplicateConsecutiveWords(string $text): string
+    {
+        $clean = preg_replace('/\s+/', ' ', trim($text));
+        if ($clean === '') {
+            return '';
+        }
+
+        return (string) preg_replace('/\b([\p{L}\p{N}]+)(?:\s+\1)+\b/iu', '$1', $clean);
     }
 
     private function extractTextWithPhpParser(string $filePath): string
@@ -398,7 +411,7 @@ class SipdRkaPdfParser
     {
         $extracted = $this->extractHierarchyEntry($text, 'sub_kegiatan');
         if ($extracted !== '') {
-            return $extracted;
+            return $this->deduplicateConsecutiveWords($extracted);
         }
 
         // Fallback langsung pada seluruh bagian sebelum "Rincian Anggaran Belanja Sub Kegiatan" tanpa strip kolom
@@ -407,7 +420,7 @@ class SipdRkaPdfParser
             $beforeDetails = substr($text, 0, $m[0][1]);
         }
 
-        return $this->extractHierarchyByCode($beforeDetails, 'sub_kegiatan');
+        return $this->deduplicateConsecutiveWords($this->extractHierarchyByCode($beforeDetails, 'sub_kegiatan'));
     }
 
     /**
@@ -538,7 +551,7 @@ class SipdRkaPdfParser
         $title = preg_split('/(?:' . $inlineStop . ')/i', $title)[0];
         $title = preg_replace('/\s*:\s*Rp\.?.*$/is', '', (string) $title);
         $title = preg_replace('/\bRp\.?\s*\d[\d.,]*.*$/is', '', (string) $title);
-        $title = preg_replace('/(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})\b.*$/is', '', (string) $title);
+        $title = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?![\d.,]).*$/is', '', (string) $title);
         if ($cutAtColon) {
             $title = preg_split('/\s*:/', (string) $title)[0];
         }
@@ -770,7 +783,7 @@ class SipdRkaPdfParser
 
     private function extractAccountPagu(string $headerPart, bool $isPerubahan): float
     {
-        preg_match_all('/(-?\d{1,3}(?:[.,]\d{3})+[.,]\d{2})\b/', $headerPart, $numMatches);
+        preg_match_all('/(?<![\d.,])(-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2})(?![\d.,])/', $headerPart, $numMatches);
 
         if (empty($numMatches[1])) {
             return 0.0;
@@ -803,12 +816,12 @@ class SipdRkaPdfParser
                 continue;
             }
 
-            $uraianRaw = preg_replace('/(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2}).*$/', '', $lines[0]);
+            $uraianRaw = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?![\d.,]).*$/', '', $lines[0]);
             $uraian = preg_replace('/\s+/', ' ', trim($uraianRaw, " \t|-:"));
 
             $spesifikasi = '';
             if (preg_match('/Spesifikasi\s*:\s*([^\n|]+)/i', $chunk, $specMatch)) {
-                $spesifikasi = preg_replace('/(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2}).*$/', '', $specMatch[1]);
+                $spesifikasi = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?![\d.,]).*$/', '', $specMatch[1]);
                 $spesifikasi = preg_replace('/\s+/', ' ', trim($spesifikasi));
             }
 
@@ -820,7 +833,9 @@ class SipdRkaPdfParser
                 $satuan = preg_replace('/\s+/', ' ', trim($chosen[2]));
             }
 
-            preg_match_all('/(-?\d{1,3}(?:[.,]\d{3})+[.,]\d{2})\b/', $chunk, $moneyMatches);
+            $koefisien = $koefisien > 0 ? $koefisien : 1.0;
+
+            preg_match_all('/(?<![\d.,])(-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2})(?![\d.,])/', $chunk, $moneyMatches);
             $moneyValues = array_map(fn (string $v) => $this->parseIndonesianNumber($v), $moneyMatches[1] ?? []);
 
             $hargaSatuan = 0.0;
@@ -829,12 +844,55 @@ class SipdRkaPdfParser
             if ($isPerubahan && count($moneyValues) >= 4) {
                 $hargaSatuan = max(0.0, $moneyValues[2]);
                 $jumlah = max(0.0, $moneyValues[3]);
+            } elseif ($isPerubahan && count($moneyValues) === 3 && $moneyValues[0] == 0.0 && $moneyValues[1] > 0 && $moneyValues[2] > 0) {
+                $hargaSatuan = max(0.0, $moneyValues[1]);
+                $jumlah = max(0.0, $moneyValues[2]);
             } elseif (count($moneyValues) >= 2) {
                 $hargaSatuan = max(0.0, $moneyValues[0]);
                 $jumlah = max(0.0, $moneyValues[1]);
             } elseif (count($moneyValues) === 1) {
                 $jumlah = max(0.0, $moneyValues[0]);
-                $hargaSatuan = $koefisien > 0 ? round($jumlah / $koefisien, 2) : $jumlah;
+                $hargaSatuan = round($jumlah / $koefisien, 2);
+            }
+
+            // Validasi dan rekonsiliasi harga_satuan * koefisien == jumlah
+            if ($koefisien > 0) {
+                if ($hargaSatuan == 0.0 && $jumlah > 0.0) {
+                    if ($isPerubahan && count($moneyValues) >= 5 && $moneyValues[3] > 0 && $moneyValues[4] > 0) {
+                        $candH = max(0.0, $moneyValues[3]);
+                        $candJ = max(0.0, $moneyValues[4]);
+                        if (abs(($candH * $koefisien) - $candJ) <= max(1.0, $candJ * 0.001)) {
+                            $hargaSatuan = $candH;
+                            $jumlah = $candJ;
+                        } else {
+                            $hargaSatuan = round($jumlah / $koefisien, 2);
+                        }
+                    } else {
+                        $hargaSatuan = round($jumlah / $koefisien, 2);
+                    }
+                } elseif ($jumlah == 0.0 && $hargaSatuan > 0.0) {
+                    $jumlah = round($hargaSatuan * $koefisien, 2);
+                } elseif ($hargaSatuan > 0.0 && $jumlah > 0.0) {
+                    $tolerance = max(1.0, $jumlah * 0.001);
+                    if (abs(($hargaSatuan * $koefisien) - $jumlah) > $tolerance) {
+                        if ($koefisien != 1.0 && abs(($jumlah * $koefisien) - $hargaSatuan) <= max(1.0, $hargaSatuan * 0.001)) {
+                            [$hargaSatuan, $jumlah] = [$jumlah, $hargaSatuan];
+                        } else {
+                            $matchesPpn = abs(($hargaSatuan * $koefisien * 1.11) - $jumlah) <= max(1.0, $jumlah * 0.01)
+                                || abs(($hargaSatuan * $koefisien * 1.10) - $jumlah) <= max(1.0, $jumlah * 0.01)
+                                || abs(($hargaSatuan * $koefisien * 1.12) - $jumlah) <= max(1.0, $jumlah * 0.01);
+
+                            if (! $matchesPpn) {
+                                $ratio = $jumlah / $hargaSatuan;
+                                if ($jumlah > $hargaSatuan && $ratio >= 1 && abs($ratio - round($ratio)) < 0.001) {
+                                    $koefisien = round($ratio);
+                                } else {
+                                    $hargaSatuan = round($jumlah / $koefisien, 2);
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if ($uraian !== '' && ($jumlah > 0 || $hargaSatuan > 0)) {

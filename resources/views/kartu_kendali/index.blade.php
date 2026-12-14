@@ -2,6 +2,12 @@
     @php
         $canInputTransaksi = auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'input transaksi kartu kendali']);
         $canManageRka = auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'import rka sipd']);
+        $spjDocsByTrx = \Illuminate\Support\Facades\Schema::hasTable('spj_documents')
+            ? \App\Models\SpjDocument::whereNotNull('transaksi_id')
+                ->orderBy('id', 'asc')
+                ->get(['id', 'transaksi_id', 'template_spj', 'status', 'nomor_spj', 'catatan_revisi'])
+                ->keyBy('transaksi_id')
+            : collect();
     @endphp
 
     <x-slot name="header">
@@ -424,15 +430,27 @@
                                                                             <template x-for="trx in getTransaksisForRka(rka.id)" :key="trx.id">
                                                                                 <tr>
                                                                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap" x-text="trx.tanggal"></td>
-                                                                                    <td class="py-3 px-4 text-slate-800 dark:text-slate-100" x-text="trx.uraian"></td>
+                                                                                    <td class="py-3 px-4 text-slate-800 dark:text-slate-100">
+                                                                                        <div x-text="trx.uraian"></div>
+                                                                                        <template x-if="hasSavedSpj(trx)">
+                                                                                            <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border"
+                                                                                                  :class="getSpjBadgeMeta(trx).badgeClass"
+                                                                                                  :title="getSpjDocForTrx(trx)?.catatan_revisi || ''"
+                                                                                                  x-text="getSpjBadgeMeta(trx).label">
+                                                                                            </span>
+                                                                                        </template>
+                                                                                    </td>
                                                                                     <td class="py-3 px-4 text-right font-semibold text-amber-600 dark:text-[#FFC000] whitespace-nowrap" x-text="formatRupiah(trx.jumlah)"></td>
                                                                                     <td class="py-3 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap" x-text="formatRupiah(trx.sisa_akhir)"></td>
                                                                                     <td class="py-3 px-4 text-right whitespace-nowrap">
                                                                                         <div class="inline-flex items-center gap-2">
-                                                                                            <a :href="getSpjRouteUrl(trx.template_spj || detectSpjTemplateByRka(rka) || 'spj', trx.id, trx.rka_id)"
+                                                                                            <a :href="getSpjRouteUrl(getSpjDocForTrx(trx)?.template_spj || trx.template_spj || detectSpjTemplateByRka(rka) || 'spj', trx.id, trx.rka_id, getSpjDocForTrx(trx)?.id || null)"
                                                                                                wire:navigate
-                                                                                               class="px-3 py-1.5 rounded-lg text-sm font-semibold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:opacity-80">
-                                                                                                Buat SPJ
+                                                                                               class="px-3 py-1.5 rounded-lg text-sm font-semibold border transition-opacity hover:opacity-80"
+                                                                                               :class="hasSavedSpj(trx)
+                                                                                                  ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950'
+                                                                                                  : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'"
+                                                                                               x-text="hasSavedSpj(trx) ? 'Edit / Cetak SPJ' : 'Buat SPJ'">
                                                                                             </a>
                                                                                             <template x-if="canInputTransaksi">
                                                                                                 <div class="inline-flex items-center gap-2">
@@ -634,7 +652,7 @@
 
                                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
                                     <select x-model="trxSelectedItemIdx"
-                                            class="flex-1 min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 pl-3 pr-10 text-sm">
+                                            class="flex-1 min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 text-sm">
                                         <option value="">-- Pilih Komponen SSH/SBU --</option>
                                         <template x-for="(comp, idx) in selectedTrxRka.rincian_items" :key="idx">
                                             <option :value="idx" x-text="(comp.spesifikasi || comp.uraian) + ' @ ' + formatRupiah(comp.harga_satuan) + '/' + (comp.satuan || 'unit')"></option>
@@ -805,15 +823,27 @@
                                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                                             <td class="py-3 px-3 text-center text-slate-500 dark:text-slate-400 align-top" x-text="idx + 1"></td>
                                             <td class="py-3 px-3 text-slate-600 dark:text-slate-300 whitespace-nowrap align-top" x-text="trx.tanggal"></td>
-                                            <td class="py-3 px-3 text-slate-800 dark:text-slate-100 whitespace-pre-line align-top" x-text="trx.uraian"></td>
+                                            <td class="py-3 px-3 text-slate-800 dark:text-slate-100 whitespace-pre-line align-top">
+                                                <div x-text="trx.uraian"></div>
+                                                <template x-if="hasSavedSpj(trx)">
+                                                    <span class="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border"
+                                                          :class="getSpjBadgeMeta(trx).badgeClass"
+                                                          :title="getSpjDocForTrx(trx)?.catatan_revisi || ''"
+                                                          x-text="getSpjBadgeMeta(trx).label">
+                                                    </span>
+                                                </template>
+                                            </td>
                                             <td class="py-3 px-3 text-right font-semibold text-amber-600 dark:text-[#FFC000] whitespace-nowrap align-top" x-text="formatRupiah(trx.jumlah)"></td>
                                             <td class="py-3 px-3 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap align-top" x-text="formatRupiah(trx.sisa_akhir)"></td>
                                             <td class="py-3 px-3 text-right whitespace-nowrap align-top">
                                                 <div class="inline-flex items-center gap-1.5">
-                                                    <a :href="getSpjRouteUrl(trx.template_spj || detectSpjTemplateByRka(selectedTrxRka) || 'spj', trx.id, trx.rka_id)"
+                                                    <a :href="getSpjRouteUrl(getSpjDocForTrx(trx)?.template_spj || trx.template_spj || detectSpjTemplateByRka(selectedTrxRka) || 'spj', trx.id, trx.rka_id, getSpjDocForTrx(trx)?.id || null)"
                                                        wire:navigate
-                                                       class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-semibold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:opacity-80">
-                                                        Buat SPJ
+                                                       class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-semibold border transition-opacity hover:opacity-80"
+                                                       :class="hasSavedSpj(trx)
+                                                          ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-600 text-white dark:bg-emerald-500 dark:text-slate-950'
+                                                          : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'"
+                                                       x-text="hasSavedSpj(trx) ? 'Edit / Cetak SPJ' : 'Buat SPJ'">
                                                     </a>
                                                     <button type="button" @click="openEditModal(trx)"
                                                             class="px-2.5 py-1 rounded-md text-xs sm:text-sm font-semibold border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 hover:opacity-80">
@@ -1245,13 +1275,23 @@
         <div x-show="activeTab === 'laporan'" x-cloak class="space-y-6">
             {{-- Filter Laporan --}}
             <div class="no-print p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Tahun Anggaran</label>
+                        <select x-model="lapTahun" @change="lapProgram = ''; lapKegiatan = ''; lapSubKegiatan = ''; lapRkaId = ''"
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="">-- Semua Tahun --</option>
+                            <template x-for="ta in uniqueTahun(rkas)" :key="ta">
+                                <option :value="ta" x-text="'TA ' + ta"></option>
+                            </template>
+                        </select>
+                    </div>
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Program</label>
                         <select x-model="lapProgram" @change="lapKegiatan = ''; lapSubKegiatan = ''; lapRkaId = ''"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Program --</option>
-                            <template x-for="p in uniqueProgram(rkas)" :key="p">
+                            <template x-for="p in uniqueProgram(lapSourceByTahun)" :key="p">
                                 <option :value="p" x-text="p"></option>
                             </template>
                         </select>
@@ -1261,7 +1301,7 @@
                         <select x-model="lapKegiatan" @change="lapSubKegiatan = ''; lapRkaId = ''"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Kegiatan --</option>
-                            <template x-for="k in uniqueKegiatanByProgram(rkas, lapProgram)" :key="k">
+                            <template x-for="k in uniqueKegiatanByProgram(lapSourceByTahun, lapProgram)" :key="k">
                                 <option :value="k" x-text="k"></option>
                             </template>
                         </select>
@@ -1271,7 +1311,7 @@
                         <select x-model="lapSubKegiatan" @change="lapRkaId = ''"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Sub Kegiatan --</option>
-                            <template x-for="sk in uniqueSubKegiatanByFilter(rkas, lapProgram, lapKegiatan)" :key="sk">
+                            <template x-for="sk in uniqueSubKegiatanByFilter(lapSourceByTahun, lapProgram, lapKegiatan)" :key="sk">
                                 <option :value="sk" x-text="sk"></option>
                             </template>
                         </select>
@@ -1281,7 +1321,7 @@
                         <select x-model="lapRkaId"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Rekening --</option>
-                            <template x-for="r in filterRekeningsByHierarchy(rkas, lapProgram, lapKegiatan, lapSubKegiatan)" :key="r.id">
+                            <template x-for="r in filterRekeningsByHierarchy(lapSourceByTahun, lapProgram, lapKegiatan, lapSubKegiatan)" :key="r.id">
                                 <option :value="r.id" x-text="r.kode + ' - ' + r.nama"></option>
                             </template>
                         </select>
@@ -1294,13 +1334,23 @@
                         <span x-text="signerPanelOpen ? 'Tutup Pengaturan Penandatangan' : 'Atur Pejabat Penandatangan'"></span>
                     </button>
 
-                    <button type="button" @click="window.print()" :disabled="!selectedLapRka"
-                            class="px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-40 flex items-center gap-2 transition-opacity">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
-                        </svg>
-                        <span>Cetak A4 Landscape</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <a :href="exportCsvUrl"
+                           class="px-4 py-2.5 rounded-lg text-sm font-semibold border border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2 transition-colors">
+                            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                            </svg>
+                            <span>Export Excel (CSV)</span>
+                        </a>
+
+                        <button type="button" @click="window.print()" :disabled="!selectedLapRka"
+                                class="px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-40 flex items-center gap-2 transition-opacity">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                            </svg>
+                            <span>Cetak A4 Landscape</span>
+                        </button>
+                    </div>
                 </div>
 
                 {{-- Panel Pengaturan Pejabat Penandatangan (Tersimpan di localStorage) --}}
@@ -1773,6 +1823,7 @@
 
             rkas: @json($rkas),
             transaksis: @json($transaksis),
+            spjDocsByTrx: @json($spjDocsByTrx),
 
             toast: { show: false, type: 'success', message: '' },
 
@@ -1844,6 +1895,7 @@
             },
 
             // Tab 4: Laporan & Pejabat Penandatangan
+            lapTahun: '',
             lapProgram: '',
             lapKegiatan: '',
             lapSubKegiatan: '',
@@ -2138,9 +2190,63 @@
                 }
             },
 
+            get lapSourceByTahun() {
+                if (!this.lapTahun) return this.rkas;
+                return this.rkas.filter(r => (r.tahun_anggaran || '2026') === this.lapTahun);
+            },
+
+            get exportCsvUrl() {
+                const base = @json(route('kartukendali.exportCsv'));
+                const params = new URLSearchParams();
+                if (this.lapTahun) params.set('tahun_anggaran', this.lapTahun);
+                if (this.lapProgram) params.set('program', this.lapProgram);
+                if (this.lapKegiatan) params.set('kegiatan', this.lapKegiatan);
+                if (this.lapSubKegiatan) params.set('sub_kegiatan', this.lapSubKegiatan);
+                if (this.lapRkaId) params.set('rka_id', this.lapRkaId);
+                const qs = params.toString();
+                return qs ? `${base}?${qs}` : base;
+            },
+
             get selectedLapRka() {
                 if (!this.lapRkaId) return null;
                 return this.rkas.find(r => Number(r.id) === Number(this.lapRkaId)) || null;
+            },
+
+            getSpjDocForTrx(trx) {
+                if (!trx || !this.spjDocsByTrx) return null;
+                return this.spjDocsByTrx[String(trx.id)] || this.spjDocsByTrx[Number(trx.id)] || null;
+            },
+
+            hasSavedSpj(trx) {
+                if (this.getSpjDocForTrx(trx)) return true;
+                return !!(trx && trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0);
+            },
+
+            getSpjBadgeMeta(trx) {
+                const doc = this.getSpjDocForTrx(trx);
+                const st = doc?.status || 'draft';
+                if (st === 'valid') {
+                    return {
+                        label: 'SPJ Valid',
+                        badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                    };
+                }
+                if (st === 'revisi') {
+                    return {
+                        label: 'SPJ Revisi',
+                        badgeClass: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800',
+                    };
+                }
+                if (st === 'menunggu_periksa') {
+                    return {
+                        label: 'SPJ Menunggu Periksa',
+                        badgeClass: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000] border-amber-200 dark:border-amber-800',
+                    };
+                }
+                return {
+                    label: doc ? 'SPJ Draft' : 'SPJ Tersimpan',
+                    badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                };
             },
 
             uniqueTahun(source) {
@@ -2306,7 +2412,7 @@
                 return '';
             },
 
-            getSpjRouteUrl(templateKey, transaksiId, rkaId) {
+            getSpjRouteUrl(templateKey, transaksiId, rkaId, spjDocId = null) {
                 const routes = {
                     spj: @json(route('template.spj')),
                     spj_narasumber: @json(route('template.spj_narasumber')),
@@ -2321,6 +2427,7 @@
                 };
                 const base = routes[templateKey] || routes.spj;
                 const params = new URLSearchParams();
+                if (spjDocId) params.set('spj_id', spjDocId);
                 if (transaksiId) params.set('transaksi_id', transaksiId);
                 if (rkaId) params.set('rka_id', rkaId);
                 const qs = params.toString();
@@ -2359,6 +2466,7 @@
             },
 
             quickPrintLaporan(rka) {
+                this.lapTahun = rka.tahun_anggaran || '';
                 this.lapProgram = rka.program || '';
                 this.lapKegiatan = rka.kegiatan || '';
                 this.lapSubKegiatan = rka.sub_kegiatan || '';
