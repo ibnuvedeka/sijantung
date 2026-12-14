@@ -13,6 +13,7 @@ use App\Http\Controllers\SpjDocumentController;
 use App\Http\Controllers\SpjTemplateController;
 use App\Http\Controllers\SuratController;
 use App\Http\Controllers\TemplateSuratExportController;
+use App\Http\Controllers\TujuanSuratController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -31,9 +32,16 @@ Route::middleware('auth')->group(function () {
     Route::middleware('permission:kelola surat')->group(function () {
         Route::get('/surat/next-number', [SuratController::class, 'nextNumber'])->name('surat.nextNumber');
         Route::resource('surat', SuratController::class)->except(['store']);
-        Route::view('/template-surat/undangan', 'template_surat.undangan')->name('template.undangan');
-        Route::view('/template-surat/keluar-biasa', 'template_surat.keluar_biasa')->name('template.keluar_biasa');
+        Route::get('/template-surat/undangan', [TujuanSuratController::class, 'viewUndangan'])->name('template.undangan');
+        Route::get('/template-surat/keluar-biasa', [TujuanSuratController::class, 'viewKeluarBiasa'])->name('template.keluar_biasa');
         Route::post('/template-surat/export-word', [TemplateSuratExportController::class, 'exportWord'])->name('template.surat.exportWord');
+
+        // Master CRUD Daftar Tujuan Surat / SKPD
+        Route::get('/tujuan-surat', [TujuanSuratController::class, 'index'])->name('tujuan_surat.index');
+        Route::post('/tujuan-surat', [TujuanSuratController::class, 'store'])->name('tujuan_surat.store');
+        Route::put('/tujuan-surat/{tujuanSurat}', [TujuanSuratController::class, 'update'])->name('tujuan_surat.update');
+        Route::patch('/tujuan-surat/{tujuanSurat}/toggle-plt', [TujuanSuratController::class, 'togglePlt'])->name('tujuan_surat.togglePlt');
+        Route::delete('/tujuan-surat/{tujuanSurat}', [TujuanSuratController::class, 'destroy'])->name('tujuan_surat.destroy');
     });
 
     // Endpoint store surat juga diizinkan bagi pengguna Kartu Kendali saat mencetak arsip SPJ

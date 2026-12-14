@@ -103,7 +103,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-base sm:text-lg font-bold text-[#001F5B] dark:text-[#FFC000]">
-                Template Keuangan &amp; Monitoring Hasil SPJ
+                Template &amp; Monitoring SPJ
             </h2>
             <a href="{{ route('kartukendali.index') }}" wire:navigate
                class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">

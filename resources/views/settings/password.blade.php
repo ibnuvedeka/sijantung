@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-slot name="header">Pengaturan Akun - Kata Sandi</x-slot>
+    <x-slot name="header">Ubah Kata Sandi</x-slot>
 
     <div class="max-w-xl mx-auto bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs">
         @if(session('success'))

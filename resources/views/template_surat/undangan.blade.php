@@ -135,8 +135,6 @@
                             <select id="in_klasifikasi_select" onchange="onKlasifikasiSelectChange()"
                                     class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                 <option value="000.9.2">000.9.2 (Litbang / Inovasi)</option>
-                                <option value="000.1.5">000.1.5 (Undangan / Rapat)</option>
-                                <option value="800.1.11.1">800.1.11.1 (Kepegawaian / ST)</option>
                                 <option value="__manual__">Ketik Manual...</option>
                             </select>
                             <input type="text" id="in_klasifikasi_manual" value="000.9.2" oninput="updatePreview()" placeholder="mis. 000.9.2"
@@ -392,9 +390,24 @@ Wakil Bupati Tapin.</textarea>
                     </div>
 
                     <div id="box_daftar_undangan" class="space-y-3">
+                        <div class="p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Format Tampilan Daftar Lampiran</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <button type="button" id="btn_fmt_jabatan" onclick="setFormatLampiran('dengan_jabatan')"
+                                        class="py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] transition-colors">
+                                    Dengan Jabatan / Kepala &amp; Plt.
+                                </button>
+                                <button type="button" id="btn_fmt_instansi" onclick="setFormatLampiran('instansi_saja')"
+                                        class="py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 transition-colors">
+                                    Nama Dinas / Instansi Saja
+                                </button>
+                            </div>
+                            <input type="hidden" id="in_format_lampiran" value="dengan_jabatan">
+                        </div>
+
                         <div class="flex flex-wrap items-center gap-2">
                             <input type="text" id="in_search_skpd" oninput="filterSkpdList()" placeholder="Cari SKPD / instansi..."
-                                   class="flex-1 min-w-[160px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                   class="flex-1 min-w-[140px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <button type="button" onclick="pilihSemuaSkpd()"
                                     class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90">
                                 Pilih Semua
@@ -403,6 +416,19 @@ Wakil Bupati Tapin.</textarea>
                                     class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
                                 Bersihkan
                             </button>
+                            <button type="button" onclick="bukaModalKelolaSkpd()"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#001F5B] dark:border-[#FFC000] text-[#001F5B] dark:text-[#FFC000] bg-blue-50/70 dark:bg-[#FFC000]/10 hover:opacity-90">
+                                Kelola Daftar SKPD
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-1.5" id="kategori_filter_pills">
+                            @foreach(['Semua', 'Dinas', 'Badan', 'Bagian Setda', 'Kecamatan'] as $kat)
+                                <button type="button" data-kat="{{ $kat }}" onclick="setKategoriFilter('{{ $kat }}')"
+                                        class="kat-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors {{ $kat === 'Semua' ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300' }}">
+                                    {{ $kat }}
+                                </button>
+                            @endforeach
                         </div>
 
                         <div class="flex items-center gap-2">
@@ -495,10 +521,10 @@ Wakil Bupati Tapin.</textarea>
                                         </td>
                                     </tr>
                                     <tr>
-                                        <td colspan="2" class="align-top p-0">di</td>
+                                        <td colspan="2" class="align-top p-0" style="padding-left: 3rem; padding-top: 1rem;">di</td>
                                     </tr>
                                     <tr>
-                                        <td colspan="2" class="align-top p-0 pl-6" style="padding-left: 1.5rem;">
+                                        <td colspan="2" class="align-top p-0" style="padding-left: 5rem; padding-top: 0.15rem;">
                                             <span id="out_tempat_tujuan"></span>
                                         </td>
                                     </tr>
@@ -556,17 +582,125 @@ Wakil Bupati Tapin.</textarea>
         </div>
     </div>
 
+    <!-- MODAL CRUD KELOLA MASTER DAFTAR TUJUAN / SKPD -->
+    <div id="modal_kelola_skpd" class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-6">
+        <div class="w-full max-w-5xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70">
+                <div>
+                    <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Kelola Master Daftar Tujuan / SKPD</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Tambah, ubah, hapus, atau ganti status Plt. &harr; Definitif secara langsung untuk seluruh template surat.</p>
+                </div>
+                <button type="button" onclick="tutupModalKelolaSkpd()"
+                        class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xl leading-none">&times;</button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <!-- FORM TAMBAH / EDIT -->
+                <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 id="crud_form_title" class="text-xs font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Tambah Tujuan / SKPD Baru</h4>
+                        <button type="button" id="btn_crud_batal" onclick="resetFormCrudSkpd()" class="hidden text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline">Batal Edit</button>
+                    </div>
+                    <input type="hidden" id="crud_id" value="">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Kategori</label>
+                            <select id="crud_kategori" onchange="updateCrudPreview()"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                @foreach(\App\Models\TujuanSurat::KATEGORI_LIST as $katOpt)
+                                    <option value="{{ $katOpt }}">{{ $katOpt }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="sm:col-span-4">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Jabatan (Opsional)</label>
+                            <input type="text" id="crud_jabatan" oninput="updateCrudPreview()" placeholder="Kepala / Camat / Direktur / kosongkan"
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Urutan</label>
+                            <input type="number" id="crud_urutan" min="0" placeholder="Auto"
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        </div>
+                        <div class="sm:col-span-2 flex items-end pb-2">
+                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input type="checkbox" id="crud_is_plt" onchange="updateCrudPreview()"
+                                       class="w-4 h-4 rounded text-[#001F5B] border-slate-300 dark:border-slate-600 focus:ring-[#001F5B]">
+                                <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Status Plt.</span>
+                            </label>
+                        </div>
+                        <div class="sm:col-span-9">
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nama Instansi / Dinas (Murni tanpa Kepala / Plt.)</label>
+                            <input type="text" id="crud_nama_instansi" oninput="updateCrudPreview()" placeholder="mis. Dinas Kesehatan Kabupaten Tapin"
+                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        </div>
+                        <div class="sm:col-span-3 flex items-end">
+                            <button type="button" id="btn_crud_simpan" onclick="simpanCrudSkpd()"
+                                    class="w-full py-2 px-4 rounded-lg text-sm font-semibold bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] transition-colors">
+                                Simpan Data
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-xs">
+                        <div class="rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Pratinjau Mode Dengan Jabatan</span>
+                            <span id="crud_preview_jabatan" class="font-semibold text-slate-800 dark:text-slate-100">-</span>
+                        </div>
+                        <div class="rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-3 py-2">
+                            <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">Pratinjau Mode Instansi Saja</span>
+                            <span id="crud_preview_instansi" class="font-semibold text-slate-800 dark:text-slate-100">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PENCARIAN & TABEL MASTER -->
+                <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <input type="text" id="modal_search_skpd" oninput="renderModalSkpdTable()" placeholder="Cari di tabel master SKPD..."
+                               class="w-full sm:w-80 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        <span id="modal_skpd_count" class="text-xs font-semibold text-slate-500 dark:text-slate-400">0 data</span>
+                    </div>
+
+                    <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-300 uppercase tracking-wider text-[11px]">
+                                <tr>
+                                    <th class="px-3 py-2.5 w-14">Urut</th>
+                                    <th class="px-3 py-2.5 w-36">Kategori</th>
+                                    <th class="px-3 py-2.5">Label Lengkap (Jabatan)</th>
+                                    <th class="px-3 py-2.5">Nama Instansi Saja</th>
+                                    <th class="px-3 py-2.5 text-right w-52">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal_skpd_tbody" class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
 
 <script>
 (() => {
-    const STORAGE_KEY = 'sijantung_draft_undangan_v3';
+    const STORAGE_KEY = 'sijantung_draft_undangan_v4';
     const CURRENT_YEAR = '{{ date("Y") }}';
     const TODAY_ISO = '{{ date("Y-m-d") }}';
+    const CSRF_TOKEN = '{{ csrf_token() }}';
+    const TUJUAN_API = {
+        store: "{{ route('tujuan_surat.store') }}",
+        base: "{{ url('/tujuan-surat') }}",
+    };
 
-    const daftarUndangan = ["Bupati Tapin", "Wakil Bupati Tapin", "Sekretaris Daerah Kabupaten Tapin", "Asisten Pemerintahan dan Kesejahteraan Rakyat", "Asisten Ekonomi dan Pembangunan", "Asisten Administrasi Umum", "Staf Ahlli Bidang Pemerintahan, Hukum dan Politik", "Staf Ahli Bidang Ekonomi, Keuangan & Pembangunan", "Staf Ahli Bidang Kemasyarakatan & SDM", "Sekretaris DPRD Kabupaten Tapin", "PLT. Inspektorat/Inspektur Kabupaten Tapin", "Kepala Badan Perencanaan Pembangunan, Penelitian, dan Pengembangan Kabupaten Tapin", "Kepala Badan Keuangan Dan Aset Daerah Kabupaten Tapin", "Kepala Badan Pendapatan Daerah Kabupaten Tapin", "Kepala Badan Kepegawaian dan Pengembangan Sumber Daya Manusia Kabupaten Tapin", "Kepala Badan Penanggulangan Bencana Daerah Kabupaten Tapin", "Kepala Badan Kesatuan Bangsa dan Politik Kabupaten Tapin", "Kepala Dinas Ketahanan Pangan Kabupaten Tapin", "Kepala Dinas Perpustakaan dan Kearsipan Kabupaten Tapin", "Kepala Dinas Perhubungan Kabupaten Tapin", "Kepala Satuan Polisi Pamong Praja dan Kebakaran Kabupaten Tapin", "Plt. Kepala Dinas Pengendalian Penduduk dan Keluarga Berencana Kabupaten Tapin", "Kepala Dinas Kesehatan Kabupaten Tapin", "Kepala Dinas Pemberdayaan Masyarakat dan Desa Kabupaten Tapin", "Kepala Dinas Tenaga Kerja Kabupaten Tapin", "Kepala Dinas Pendidikan Kabupaten Tapin", "Kepala Dinas Pemuda dan Olahraga Kabupaten Tapin", "Kepala Dinas Sosial Kabupaten Tapin", "Kepala Dinas Pertanian Kabupaten Tapin", "Kepala Dinas Komunikasi dan Informatika Kabupaten Tapin", "Kepala Dinas Kebudayaan dan Pariwisata Kabupaten Tapin", "Kepala Dinas Pekerjaan Umum dan Penataan Ruang Kabupaten Tapin", "Kepala Dinas Perumahan, Kawasan Permukiman dan Pertanahan Kabupaten Tapin", "Kepala Dinas Pemberdayaan Perempuan dan Perlindungan Anak Kabupaten Tapin", "Kepala Dinas Perindustrian Kabupaten Tapin", "Kepala Dinas Lingkungan Hidup Kabupaten Tapin", "Kepala Dinas Perdagangan Kabupaten Tapin", "Kepala Dinas Penanaman Modal dan Pelayanan Terpadu Satu Pintu Kabupaten Tapin", "Kepala Dinas Kependudukan dan Pencatatan Sipil Kabupaten Tapin", "Kepala Dinas Perikanan Kabupaten Tapin", "Kepala Bagian Tata Pemerintahan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Kesejahteraan Rakyat Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Protokol dan Komunikasi Pimpinan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Perekonomi dan Administrasi Pembangunan Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Perlengkapan dan Rumah Tangga Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Pengadaan Barang dan Jasa Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Hukum Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Umum Sekretariat Daerah Kabupaten Tapin", "Kepala Bagian Organisasi Sekretariat Daerah Kabupaten Tapin", "Camat Tapin Utara Kabupaten Tapin", "Camat Tapin Selatan Kabupaten Tapin", "Camat Tapin Tengah Kabupaten Tapin", "Camat Bakarangan Kabupaten Tapin", "Camat Bungur Kabupaten Tapin", "Plt. Camat Binuang Kabupaten Tapin", "Camat Candi Laras Selatan Kabupaten Tapin", "Camat Piani Kabupaten Tapin", "Camat Salam Babaris Kabupaten Tapin", "Camat Hatungun Kabupaten Tapin", "Camat Lokpaikat Kabupaten Tapin", "Plt. Camat Candi Laras Utara Kabupaten Tapin", "Direktur BLUD Datu Sanggul Kabupaten Tapin", "Kepala UPTD Puskesmas se Kabupaten Tapin Kabupaten Tapin"];
+    let daftarTujuan = @json($tujuanSurats ?? []);
+    let selectedIds = new Set();
+    let formatLampiran = 'dengan_jabatan';
+    let activeKategoriFilter = 'Semua';
 
     const PEJABAT_PRESETS = {
         sekda: {
@@ -745,14 +879,68 @@ Wakil Bupati Tapin.</textarea>
         updatePreview();
     }
 
+    function formatTujuanLabel(item, mode = formatLampiran) {
+        const instansi = String(item?.nama_instansi ?? '').trim();
+        if (mode === 'instansi_saja') {
+            return instansi;
+        }
+        const prefixPlt = item?.is_plt ? 'Plt. ' : '';
+        const jabatan = String(item?.jabatan ?? '').trim();
+        if (!jabatan) {
+            return (prefixPlt + instansi).trim();
+        }
+        let cleanInstansi = instansi;
+        if (/^camat$/i.test(jabatan) && /^kecamatan\s+/i.test(cleanInstansi)) {
+            cleanInstansi = cleanInstansi.replace(/^kecamatan\s+/i, '');
+        } else if (/^inspektur$/i.test(jabatan) && /^inspektorat\s+/i.test(cleanInstansi)) {
+            cleanInstansi = cleanInstansi.replace(/^inspektorat\s+/i, '');
+        } else if (/^sekretaris$/i.test(jabatan) && /^sekretariat\s+/i.test(cleanInstansi)) {
+            cleanInstansi = cleanInstansi.replace(/^sekretariat\s+/i, '');
+        }
+        return (prefixPlt + jabatan + ' ' + cleanInstansi).trim();
+    }
+
+    function sortDaftarTujuan() {
+        daftarTujuan.sort((a, b) => (Number(a.urutan || 0) - Number(b.urutan || 0)) || (Number(a.id || 0) - Number(b.id || 0)));
+    }
+
+    function updateFormatLampiranButtons() {
+        const btnJab = document.getElementById('btn_fmt_jabatan');
+        const btnInst = document.getElementById('btn_fmt_instansi');
+        const activeCls = 'py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] transition-colors';
+        const inactiveCls = 'py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 transition-colors';
+        if (btnJab) btnJab.className = formatLampiran === 'dengan_jabatan' ? activeCls : inactiveCls;
+        if (btnInst) btnInst.className = formatLampiran === 'instansi_saja' ? activeCls : inactiveCls;
+        setVal('in_format_lampiran', formatLampiran);
+    }
+
+    function setFormatLampiran(mode) {
+        formatLampiran = mode === 'instansi_saja' ? 'instansi_saja' : 'dengan_jabatan';
+        updateFormatLampiranButtons();
+        initCheckboxes();
+        filterSkpdList();
+        renderDaftarUndangan();
+        saveDraftLocal();
+    }
+
+    function updateKategoriButtons() {
+        document.querySelectorAll('#kategori_filter_pills .kat-pill').forEach(btn => {
+            const active = btn.dataset.kat === activeKategoriFilter;
+            btn.className = active
+                ? 'kat-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] transition-colors'
+                : 'kat-pill px-2.5 py-1 rounded-full text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 transition-colors';
+        });
+    }
+
+    function setKategoriFilter(kat) {
+        activeKategoriFilter = kat || 'Semua';
+        updateKategoriButtons();
+        filterSkpdList();
+    }
+
     function saveDraftLocal() {
         if (isRestoring) return;
         try {
-            const checkedIndices = [];
-            daftarUndangan.forEach((_, idx) => {
-                const cb = document.getElementById(`chk_${idx}`);
-                if (cb && cb.checked) checkedIndices.push(idx);
-            });
             const draft = {
                 instansi: getVal('in_instansi'),
                 sifat: getVal('in_sifat'),
@@ -779,7 +967,8 @@ Wakil Bupati Tapin.</textarea>
                 tembusan: getVal('in_tembusan'),
                 tembusanTouched,
                 lampiran: getVal('in_lampiran'),
-                checkedIndices,
+                formatLampiran,
+                checkedIds: Array.from(selectedIds),
                 customUndangan,
             };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
@@ -825,13 +1014,12 @@ Wakil Bupati Tapin.</textarea>
             tembusanTouched = Boolean(d.tembusanTouched);
             setVal('in_lampiran', d.lampiran || 'ya');
 
-            if (Array.isArray(d.checkedIndices)) {
-                const set = new Set(d.checkedIndices.map(Number));
-                daftarUndangan.forEach((_, idx) => {
-                    const cb = document.getElementById(`chk_${idx}`);
-                    if (cb) cb.checked = set.has(idx);
-                });
-            }
+            formatLampiran = d.formatLampiran === 'instansi_saja' ? 'instansi_saja' : 'dengan_jabatan';
+            updateFormatLampiranButtons();
+
+            selectedIds = new Set(Array.isArray(d.checkedIds) ? d.checkedIds.map(Number).filter(n => !isNaN(n)) : []);
+            initCheckboxes();
+
             if (Array.isArray(d.customUndangan)) {
                 customUndangan = d.customUndangan.filter(x => typeof x === 'string' && x.trim() !== '');
             }
@@ -884,10 +1072,12 @@ Wakil Bupati Tapin.</textarea>
             tglAcaraEl.value = '';
         }
 
-        daftarUndangan.forEach((_, idx) => {
-            const cb = document.getElementById(`chk_${idx}`);
-            if (cb) cb.checked = false;
-        });
+        selectedIds.clear();
+        formatLampiran = 'dengan_jabatan';
+        activeKategoriFilter = 'Semua';
+        updateFormatLampiranButtons();
+        updateKategoriButtons();
+        initCheckboxes();
 
         hapusQR();
         renderCustomUndanganPills();
@@ -1059,18 +1249,38 @@ Wakil Bupati Tapin.</textarea>
         saveDraftLocal();
     }
 
+    function toggleTujuanSelection(id, isChecked) {
+        const numId = Number(id);
+        if (isChecked) {
+            selectedIds.add(numId);
+        } else {
+            selectedIds.delete(numId);
+        }
+        renderDaftarUndangan();
+        saveDraftLocal();
+    }
+
     function initCheckboxes() {
         const container = document.getElementById('checkbox_container');
         if (!container) return;
         container.innerHTML = '';
-        daftarUndangan.forEach((nama, index) => {
+        sortDaftarTujuan();
+        daftarTujuan.forEach(item => {
+            const id = Number(item.id);
+            const label = formatTujuanLabel(item, formatLampiran);
+            const checked = selectedIds.has(id) ? 'checked' : '';
+            const pltBadge = (formatLampiran === 'dengan_jabatan' && item.is_plt)
+                ? '<span class="ml-1 inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">Plt.</span>'
+                : '';
             const div = document.createElement('div');
             div.className = 'skpd-item flex items-start gap-2 py-0.5';
-            div.dataset.label = nama.toLowerCase();
+            div.dataset.id = String(id);
+            div.dataset.kategori = String(item.kategori || '');
+            div.dataset.label = (label + ' ' + String(item.nama_instansi || '') + ' ' + String(item.kategori || '')).toLowerCase();
             div.innerHTML = `
-                <input type="checkbox" id="chk_${index}" value="${escapeHtml(nama)}" onchange="renderDaftarUndangan(); saveDraftLocal();"
+                <input type="checkbox" id="chk_${id}" value="${id}" ${checked} onchange="toggleTujuanSelection(${id}, this.checked)"
                        class="mt-0.5 w-4 h-4 text-[#001F5B] border-slate-300 dark:border-slate-600 rounded focus:ring-[#001F5B]">
-                <label for="chk_${index}" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 cursor-pointer leading-snug">${escapeHtml(nama)}</label>
+                <label for="chk_${id}" class="text-xs sm:text-sm text-slate-700 dark:text-slate-200 cursor-pointer leading-snug">${escapeHtml(label)}${pltBadge}</label>
             `;
             container.appendChild(div);
         });
@@ -1080,8 +1290,9 @@ Wakil Bupati Tapin.</textarea>
         const kw = getVal('in_search_skpd').trim().toLowerCase();
         const items = document.querySelectorAll('#checkbox_container .skpd-item');
         items.forEach(item => {
-            const match = !kw || (item.dataset.label || '').includes(kw);
-            item.style.display = match ? 'flex' : 'none';
+            const matchKw = !kw || (item.dataset.label || '').includes(kw);
+            const matchKat = activeKategoriFilter === 'Semua' || (item.dataset.kategori || '') === activeKategoriFilter;
+            item.style.display = (matchKw && matchKat) ? 'flex' : 'none';
         });
     }
 
@@ -1090,7 +1301,10 @@ Wakil Bupati Tapin.</textarea>
         items.forEach(item => {
             if (item.style.display !== 'none') {
                 const cb = item.querySelector('input[type="checkbox"]');
-                if (cb) cb.checked = true;
+                if (cb) {
+                    cb.checked = true;
+                    selectedIds.add(Number(item.dataset.id));
+                }
             }
         });
         renderDaftarUndangan();
@@ -1098,8 +1312,9 @@ Wakil Bupati Tapin.</textarea>
     }
 
     function bersihkanSkpd() {
-        daftarUndangan.forEach((_, idx) => {
-            const cb = document.getElementById(`chk_${idx}`);
+        selectedIds.clear();
+        daftarTujuan.forEach(item => {
+            const cb = document.getElementById(`chk_${item.id}`);
             if (cb) cb.checked = false;
         });
         customUndangan = [];
@@ -1142,19 +1357,24 @@ Wakil Bupati Tapin.</textarea>
         `).join('');
     }
 
+    function getSelectedLampiran() {
+        const selected = [];
+        sortDaftarTujuan();
+        daftarTujuan.forEach(item => {
+            if (selectedIds.has(Number(item.id))) {
+                selected.push(formatTujuanLabel(item, formatLampiran));
+            }
+        });
+        customUndangan.forEach(nama => selected.push(nama));
+        return selected;
+    }
+
     function renderDaftarUndangan() {
         const tabel = document.getElementById('tabel_undangan_lampiran');
         if (!tabel) return;
         tabel.innerHTML = '';
 
-        const selected = [];
-        daftarUndangan.forEach((nama, index) => {
-            const checkbox = document.getElementById(`chk_${index}`);
-            if (checkbox && checkbox.checked) {
-                selected.push(nama);
-            }
-        });
-        customUndangan.forEach(nama => selected.push(nama));
+        const selected = getSelectedLampiran();
 
         const badge = document.getElementById('badge_selected_count');
         if (badge) badge.textContent = `${selected.length} dipilih`;
@@ -1171,6 +1391,242 @@ Wakil Bupati Tapin.</textarea>
             tr.innerHTML = `<td class="w-10 py-1 align-top">${idx + 1}.</td><td class="align-top">${escapeHtml(nama)}</td>`;
             tabel.appendChild(tr);
         });
+    }
+
+    // =========================================================================
+    // MODAL CRUD KELOLA MASTER DAFTAR TUJUAN / SKPD
+    // =========================================================================
+    function bukaModalKelolaSkpd() {
+        const modal = document.getElementById('modal_kelola_skpd');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        resetFormCrudSkpd();
+        renderModalSkpdTable();
+    }
+
+    function tutupModalKelolaSkpd() {
+        const modal = document.getElementById('modal_kelola_skpd');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    function resetFormCrudSkpd() {
+        setVal('crud_id', '');
+        setVal('crud_kategori', 'Dinas');
+        setVal('crud_jabatan', 'Kepala');
+        setVal('crud_urutan', '');
+        setVal('crud_nama_instansi', '');
+        const chkPlt = document.getElementById('crud_is_plt');
+        if (chkPlt) chkPlt.checked = false;
+        const title = document.getElementById('crud_form_title');
+        if (title) title.textContent = 'Tambah Tujuan / SKPD Baru';
+        const btnBatal = document.getElementById('btn_crud_batal');
+        if (btnBatal) btnBatal.classList.add('hidden');
+        const btnSimpan = document.getElementById('btn_crud_simpan');
+        if (btnSimpan) btnSimpan.textContent = 'Simpan Data';
+        updateCrudPreview();
+    }
+
+    function updateCrudPreview() {
+        const draftItem = {
+            is_plt: Boolean(document.getElementById('crud_is_plt')?.checked),
+            jabatan: getVal('crud_jabatan'),
+            nama_instansi: getVal('crud_nama_instansi'),
+        };
+        const pJab = document.getElementById('crud_preview_jabatan');
+        const pInst = document.getElementById('crud_preview_instansi');
+        if (pJab) pJab.textContent = draftItem.nama_instansi.trim() ? formatTujuanLabel(draftItem, 'dengan_jabatan') : '-';
+        if (pInst) pInst.textContent = draftItem.nama_instansi.trim() ? formatTujuanLabel(draftItem, 'instansi_saja') : '-';
+    }
+
+    function refreshAllSkpdViews() {
+        sortDaftarTujuan();
+        initCheckboxes();
+        filterSkpdList();
+        renderDaftarUndangan();
+        renderModalSkpdTable();
+        saveDraftLocal();
+    }
+
+    function renderModalSkpdTable() {
+        const tbody = document.getElementById('modal_skpd_tbody');
+        const countEl = document.getElementById('modal_skpd_count');
+        if (!tbody) return;
+        sortDaftarTujuan();
+        const kw = getVal('modal_search_skpd').trim().toLowerCase();
+        const filtered = daftarTujuan.filter(it => {
+            if (!kw) return true;
+            const hay = `${it.kategori || ''} ${formatTujuanLabel(it, 'dengan_jabatan')} ${it.nama_instansi || ''}`.toLowerCase();
+            return hay.includes(kw);
+        });
+
+        if (countEl) countEl.textContent = `${filtered.length} dari ${daftarTujuan.length} data`;
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400 italic">Tidak ada data SKPD yang sesuai.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(item => {
+            const id = Number(item.id);
+            const labelLengkap = formatTujuanLabel(item, 'dengan_jabatan');
+            const pltBadge = item.is_plt
+                ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">Plt.</span>'
+                : '';
+            const toggleBtnCls = item.is_plt
+                ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                : 'border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-500';
+            const toggleLabel = item.is_plt ? 'Plt. → Definitif' : 'Definitif → Plt.';
+
+            return `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/60">
+                    <td class="px-3 py-2 font-mono text-slate-500">${escapeHtml(item.urutan)}</td>
+                    <td class="px-3 py-2"><span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold">${escapeHtml(item.kategori)}</span></td>
+                    <td class="px-3 py-2 font-medium">${escapeHtml(labelLengkap)}${pltBadge}</td>
+                    <td class="px-3 py-2 text-slate-600 dark:text-slate-300">${escapeHtml(item.nama_instansi)}</td>
+                    <td class="px-3 py-2 text-right whitespace-nowrap space-x-1">
+                        <button type="button" onclick="togglePltTujuan(${id})" class="px-2 py-1 rounded-md text-[11px] font-semibold transition-colors ${toggleBtnCls}">${toggleLabel}</button>
+                        <button type="button" onclick="editTujuanItem(${id})" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-[#001F5B] dark:text-[#FFC000] border border-blue-200 dark:border-blue-900 hover:opacity-85">Edit</button>
+                        <button type="button" onclick="hapusTujuanItem(${id})" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900 hover:opacity-85">Hapus</button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function editTujuanItem(id) {
+        const item = daftarTujuan.find(it => Number(it.id) === Number(id));
+        if (!item) return;
+        setVal('crud_id', String(item.id));
+        setVal('crud_kategori', item.kategori || 'Dinas');
+        setVal('crud_jabatan', item.jabatan || '');
+        setVal('crud_urutan', item.urutan !== undefined && item.urutan !== null ? String(item.urutan) : '');
+        setVal('crud_nama_instansi', item.nama_instansi || '');
+        const chkPlt = document.getElementById('crud_is_plt');
+        if (chkPlt) chkPlt.checked = Boolean(item.is_plt);
+        const title = document.getElementById('crud_form_title');
+        if (title) title.textContent = `Edit Tujuan / SKPD (#${item.id})`;
+        const btnBatal = document.getElementById('btn_crud_batal');
+        if (btnBatal) btnBatal.classList.remove('hidden');
+        const btnSimpan = document.getElementById('btn_crud_simpan');
+        if (btnSimpan) btnSimpan.textContent = 'Simpan Perubahan';
+        updateCrudPreview();
+        document.getElementById('crud_nama_instansi')?.focus();
+    }
+
+    async function simpanCrudSkpd() {
+        const id = getVal('crud_id').trim();
+        const namaInstansi = getVal('crud_nama_instansi').trim();
+        if (!namaInstansi) {
+            alert('Nama Instansi / Dinas wajib diisi.');
+            return;
+        }
+
+        const btn = document.getElementById('btn_crud_simpan');
+        const prevText = btn ? btn.textContent : 'Simpan Data';
+        if (btn) {
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+        }
+
+        const urutanRaw = getVal('crud_urutan').trim();
+        const payload = {
+            kategori: getVal('crud_kategori', 'Dinas'),
+            is_plt: Boolean(document.getElementById('crud_is_plt')?.checked),
+            jabatan: getVal('crud_jabatan').trim() || null,
+            nama_instansi: namaInstansi,
+            urutan: urutanRaw !== '' ? Number(urutanRaw) : null,
+        };
+
+        try {
+            const url = id ? `${TUJUAN_API.base}/${id}` : TUJUAN_API.store;
+            const method = id ? 'PUT' : 'POST';
+            const res = await fetch(url, {
+                method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                },
+                body: JSON.stringify(payload),
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.data) {
+                alert(json.message || 'Gagal menyimpan data SKPD.');
+                return;
+            }
+            if (id) {
+                const idx = daftarTujuan.findIndex(it => Number(it.id) === Number(id));
+                if (idx >= 0) daftarTujuan[idx] = json.data;
+            } else {
+                daftarTujuan.push(json.data);
+            }
+            resetFormCrudSkpd();
+            refreshAllSkpdViews();
+        } catch (e) {
+            alert('Terjadi kesalahan jaringan saat menyimpan data SKPD.');
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = prevText;
+            }
+        }
+    }
+
+    async function togglePltTujuan(id) {
+        try {
+            const res = await fetch(`${TUJUAN_API.base}/${id}/toggle-plt`, {
+                method: 'PATCH',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                },
+            });
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.data) {
+                alert(json.message || 'Gagal mengubah status Plt.');
+                return;
+            }
+            const idx = daftarTujuan.findIndex(it => Number(it.id) === Number(id));
+            if (idx >= 0) daftarTujuan[idx] = json.data;
+            if (getVal('crud_id') === String(id)) {
+                const chkPlt = document.getElementById('crud_is_plt');
+                if (chkPlt) chkPlt.checked = Boolean(json.data.is_plt);
+                updateCrudPreview();
+            }
+            refreshAllSkpdViews();
+        } catch (e) {
+            alert('Terjadi kesalahan jaringan saat mengubah status Plt.');
+        }
+    }
+
+    async function hapusTujuanItem(id) {
+        const item = daftarTujuan.find(it => Number(it.id) === Number(id));
+        const label = item ? formatTujuanLabel(item, 'dengan_jabatan') : `#${id}`;
+        if (!confirm(`Hapus "${label}" dari daftar master tujuan surat?`)) return;
+
+        try {
+            const res = await fetch(`${TUJUAN_API.base}/${id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                },
+            });
+            if (!res.ok) {
+                const json = await res.json().catch(() => ({}));
+                alert(json.message || 'Gagal menghapus data SKPD.');
+                return;
+            }
+            daftarTujuan = daftarTujuan.filter(it => Number(it.id) !== Number(id));
+            selectedIds.delete(Number(id));
+            if (getVal('crud_id') === String(id)) resetFormCrudSkpd();
+            refreshAllSkpdViews();
+        } catch (e) {
+            alert('Terjadi kesalahan jaringan saat menghapus data SKPD.');
+        }
     }
 
     function dragElement(elmnt) {
@@ -1300,16 +1756,6 @@ Wakil Bupati Tapin.</textarea>
                 btn.textContent = 'Nomor Otomatis';
             }
         }
-    }
-
-    function getSelectedLampiran() {
-        const selected = [];
-        daftarUndangan.forEach((nama, index) => {
-            const checkbox = document.getElementById(`chk_${index}`);
-            if (checkbox && checkbox.checked) selected.push(nama);
-        });
-        customUndangan.forEach(nama => selected.push(nama));
-        return selected;
     }
 
     async function exportKeWord() {
@@ -1488,12 +1934,15 @@ Wakil Bupati Tapin.</textarea>
         container.dataset.initialized = 'true';
 
         window.backupTglAcara = null;
+        updateFormatLampiranButtons();
+        updateKategoriButtons();
         initCheckboxes();
         const restored = restoreDraftLocal();
         if (!restored) {
             setVal('in_ttd_mode', getVal('in_instansi', 'setda') === 'bappelitbang' ? 'tte' : 'kosong');
             updateTtdModeButtons(getVal('in_ttd_mode', 'kosong'));
         }
+        filterSkpdList();
         updatePreview();
         dragElement(document.getElementById('box_qr_draggable'));
         initFlatpickr();
@@ -1515,6 +1964,18 @@ Wakil Bupati Tapin.</textarea>
     window.filterSkpdList = filterSkpdList;
     window.pilihSemuaSkpd = pilihSemuaSkpd;
     window.bersihkanSkpd = bersihkanSkpd;
+    window.toggleTujuanSelection = toggleTujuanSelection;
+    window.setFormatLampiran = setFormatLampiran;
+    window.setKategoriFilter = setKategoriFilter;
+    window.bukaModalKelolaSkpd = bukaModalKelolaSkpd;
+    window.tutupModalKelolaSkpd = tutupModalKelolaSkpd;
+    window.resetFormCrudSkpd = resetFormCrudSkpd;
+    window.updateCrudPreview = updateCrudPreview;
+    window.renderModalSkpdTable = renderModalSkpdTable;
+    window.simpanCrudSkpd = simpanCrudSkpd;
+    window.editTujuanItem = editTujuanItem;
+    window.togglePltTujuan = togglePltTujuan;
+    window.hapusTujuanItem = hapusTujuanItem;
     window.tambahUndanganKustom = tambahUndanganKustom;
     window.hapusUndanganKustom = hapusUndanganKustom;
     window.resetPosisiQR = resetPosisiQR;

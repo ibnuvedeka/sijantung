@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-slot name="header">Pengaturan Akun - Desainer Tema</x-slot>
+    <x-slot name="header">Tema Aplikasi</x-slot>
 
     <div class="max-w-2xl mx-auto bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs">
         <div class="flex items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800 mb-5">

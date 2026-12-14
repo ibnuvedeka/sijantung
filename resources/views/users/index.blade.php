@@ -1,5 +1,5 @@
 <x-app-layout>
-    <x-slot name="header">Manajemen Pengguna</x-slot>
+    <x-slot name="header">Pengguna</x-slot>
 
     @if(session('success'))
         <div class="px-4 py-3 text-sm text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl shadow-xs">

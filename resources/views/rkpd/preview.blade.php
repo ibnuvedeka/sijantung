@@ -1,7 +1,7 @@
 <x-app-layout>
     <x-slot name="header">
         <span class="text-base sm:text-lg font-bold text-[#001F5B] dark:text-[#FFC000]">
-            {{ __('Smart Preview RKPD') }}
+            {{ __('Dokumen RKPD') }}
         </span>
     </x-slot>
 

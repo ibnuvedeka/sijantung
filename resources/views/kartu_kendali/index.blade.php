@@ -13,7 +13,7 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3 no-print">
             <h2 class="text-base sm:text-lg font-bold text-[#001F5B] dark:text-[#FFC000]">
-                Kartu Kendali Anggaran & Realisasi
+                Kartu Kendali Anggaran
             </h2>
             <span class="text-xs sm:text-sm font-medium px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a] text-slate-600 dark:text-slate-300">
                 SIPD RKA & Pengendalian Belanja SKPD
