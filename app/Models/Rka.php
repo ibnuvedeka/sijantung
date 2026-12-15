@@ -17,6 +17,8 @@ class Rka extends Model
         'sumber_dana',
         'rincian_items',
         'pagu',
+        'pagu_murni',
+        'pagu_history',
         'sisa',
     ];
 
@@ -25,6 +27,8 @@ class Rka extends Model
         return [
             'rincian_items' => 'array',
             'pagu' => 'decimal:2',
+            'pagu_murni' => 'decimal:2',
+            'pagu_history' => 'array',
             'sisa' => 'decimal:2',
         ];
     }

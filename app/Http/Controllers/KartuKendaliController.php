@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PejabatSpj;
 use App\Models\Rka;
+use App\Models\SpjDocument;
 use App\Models\TransaksiKartuKendali;
 use App\Services\SipdRkaPdfParser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class KartuKendaliController extends Controller
 {
@@ -24,7 +27,28 @@ class KartuKendaliController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        return view('kartu_kendali.index', compact('rkas', 'transaksis'));
+        $spjDocsByTrx = Schema::hasTable('spj_documents')
+            ? SpjDocument::whereNotNull('transaksi_id')
+                ->orderBy('id', 'asc')
+                ->get(['id', 'transaksi_id', 'template_spj', 'status', 'total_bruto', 'nomor_spj', 'catatan_revisi'])
+                ->keyBy('transaksi_id')
+            : collect();
+
+        $transaksis->each(function (TransaksiKartuKendali $trx) use ($spjDocsByTrx) {
+            $doc = $spjDocsByTrx->get($trx->id);
+            $trx->setAttribute('spj_document', $doc ? [
+                'id' => $doc->id,
+                'status' => $doc->status,
+                'total_bruto' => (float) $doc->total_bruto,
+                'nomor_spj' => $doc->nomor_spj,
+                'template_spj' => $doc->template_spj,
+                'catatan_revisi' => $doc->catatan_revisi,
+            ] : null);
+        });
+
+        $pejabatPresets = $this->loadDefaultPejabatPresets();
+
+        return view('kartu_kendali.index', compact('rkas', 'transaksis', 'spjDocsByTrx', 'pejabatPresets'));
     }
 
     public function store(Request $request)
@@ -35,6 +59,14 @@ class KartuKendaliController extends Controller
             'kode' => 'nullable|string|max:50',
             'tanggal' => 'required|date',
             'uraian' => 'required|string|max:1000',
+            'ssh_usage' => 'nullable|array',
+            'ssh_usage.*.item_index' => 'nullable|integer|min:0',
+            'ssh_usage.*.uraian' => 'required_with:ssh_usage|string|max:500',
+            'ssh_usage.*.spesifikasi' => 'nullable|string|max:500',
+            'ssh_usage.*.satuan' => 'nullable|string|max:100',
+            'ssh_usage.*.volume' => 'required_with:ssh_usage|numeric|min:0',
+            'ssh_usage.*.harga_satuan' => 'nullable|numeric|min:0',
+            'ssh_usage.*.subtotal' => 'nullable|numeric|min:0',
             'template_spj' => 'nullable|string|max:50|in:' . self::VALID_SPJ_TEMPLATES,
             'jumlah' => 'required|numeric|min:1',
         ], [
@@ -52,8 +84,9 @@ class KartuKendaliController extends Controller
         ]);
 
         $rkaId = $validated['rka_id'] ?? $validated['id'];
+        $sshUsage = $this->normalizeSshUsage($validated['ssh_usage'] ?? null);
 
-        $result = DB::transaction(function () use ($rkaId, $validated) {
+        $result = DB::transaction(function () use ($rkaId, $validated, $sshUsage) {
             $rka = Rka::lockForUpdate()->findOrFail($rkaId);
             $totalTerpakai = (float) $rka->transaksis()->lockForUpdate()->sum('jumlah');
             $availableSisa = max(0.0, (float) $rka->pagu - $totalTerpakai);
@@ -65,8 +98,9 @@ class KartuKendaliController extends Controller
             $transaksi = TransaksiKartuKendali::create([
                 'rka_id' => $rka->id,
                 'tanggal' => $validated['tanggal'],
-                'kode' => $validated['kode'] ?: $rka->kode,
+                'kode' => ! empty($validated['kode']) ? $validated['kode'] : $rka->kode,
                 'uraian' => trim($validated['uraian']),
+                'ssh_usage' => $sshUsage,
                 'template_spj' => $validated['template_spj'] ?? null,
                 'jumlah' => round((float) $validated['jumlah'], 2),
                 'sisa_akhir' => $availableSisa - round((float) $validated['jumlah'], 2),
@@ -98,8 +132,17 @@ class KartuKendaliController extends Controller
         $validated = $request->validate([
             'tanggal' => 'required|date',
             'uraian' => 'required|string|max:1000',
+            'ssh_usage' => 'nullable|array',
+            'ssh_usage.*.item_index' => 'nullable|integer|min:0',
+            'ssh_usage.*.uraian' => 'required_with:ssh_usage|string|max:500',
+            'ssh_usage.*.spesifikasi' => 'nullable|string|max:500',
+            'ssh_usage.*.satuan' => 'nullable|string|max:100',
+            'ssh_usage.*.volume' => 'required_with:ssh_usage|numeric|min:0',
+            'ssh_usage.*.harga_satuan' => 'nullable|numeric|min:0',
+            'ssh_usage.*.subtotal' => 'nullable|numeric|min:0',
             'template_spj' => 'nullable|string|max:50|in:' . self::VALID_SPJ_TEMPLATES,
             'jumlah' => 'required|numeric|min:1',
+            'confirm_revisi_spj' => 'nullable|boolean',
         ], [
             'tanggal.required' => 'Tanggal transaksi wajib diisi.',
             'tanggal.date' => 'Format tanggal transaksi tidak valid.',
@@ -110,7 +153,11 @@ class KartuKendaliController extends Controller
             'jumlah.min' => 'Nominal transaksi minimal Rp 1.',
         ]);
 
-        $result = DB::transaction(function () use ($id, $validated) {
+        $confirmRevisiSpj = $request->boolean('confirm_revisi_spj');
+        $hasSshUsageParam = $request->has('ssh_usage');
+        $sshUsage = $hasSshUsageParam ? $this->normalizeSshUsage($validated['ssh_usage'] ?? null) : null;
+
+        $result = DB::transaction(function () use ($id, $validated, $confirmRevisiSpj, $hasSshUsageParam, $sshUsage) {
             $transaksi = TransaksiKartuKendali::lockForUpdate()->findOrFail($id);
             $rka = Rka::lockForUpdate()->findOrFail($transaksi->rka_id);
 
@@ -120,26 +167,90 @@ class KartuKendaliController extends Controller
                 ->sum('jumlah');
 
             $availableBalance = max(0.0, (float) $rka->pagu - $otherTerpakai);
+            $oldJumlah = round((float) $transaksi->jumlah, 2);
+            $newJumlah = round((float) $validated['jumlah'], 2);
 
-            if ((float) $validated['jumlah'] > $availableBalance) {
+            if ($newJumlah > $availableBalance) {
                 return ['error' => 'Saldo tidak mencukupi untuk perubahan ini! Maksimal: Rp ' . number_format($availableBalance, 0, ',', '.')];
             }
 
-            $transaksi->update([
+            $spjDocs = Schema::hasTable('spj_documents')
+                ? SpjDocument::where('transaksi_id', $transaksi->id)->orderBy('id', 'asc')->lockForUpdate()->get()
+                : collect();
+
+            $latestSpj = $spjDocs->last();
+            $nominalChanged = abs($oldJumlah - $newJumlah) >= 0.01;
+            $hasValidSpj = $spjDocs->contains(fn (SpjDocument $doc) => $doc->status === 'valid');
+
+            if ($nominalChanged && $hasValidSpj && ! $confirmRevisiSpj) {
+                return [
+                    'requires_confirmation' => true,
+                    'message' => 'Transaksi ini sudah memiliki SPJ berstatus VALID. Mengubah nominal akan otomatis mengubah status SPJ menjadi Perlu Revisi. Lanjutkan?',
+                ];
+            }
+
+            $updateAttrs = [
                 'tanggal' => $validated['tanggal'],
                 'uraian' => trim($validated['uraian']),
                 'template_spj' => array_key_exists('template_spj', $validated) ? $validated['template_spj'] : $transaksi->template_spj,
-                'jumlah' => round((float) $validated['jumlah'], 2),
-            ]);
+                'jumlah' => $newJumlah,
+            ];
+            if ($hasSshUsageParam) {
+                $updateAttrs['ssh_usage'] = $sshUsage;
+            }
+            $transaksi->update($updateAttrs);
 
             $this->recalculateRkaLedger($rka);
+
+            $spjAutoRevisi = false;
+            if ($nominalChanged && $spjDocs->isNotEmpty()) {
+                $autoNote = sprintf(
+                    '[Otomatis] Nominal transaksi Kartu Kendali diubah dari Rp %s menjadi Rp %s pada %s. Mohon sesuaikan rincian SPJ.',
+                    number_format($oldJumlah, 0, ',', '.'),
+                    number_format($newJumlah, 0, ',', '.'),
+                    now()->format('d/m/Y')
+                );
+
+                foreach ($spjDocs as $doc) {
+                    $shouldRevisi = $doc->status === 'valid'
+                        || abs((float) $doc->total_bruto - $newJumlah) >= 0.01;
+
+                    if ($shouldRevisi) {
+                        $existingNote = trim((string) ($doc->catatan_revisi ?? ''));
+                        $doc->update([
+                            'status' => 'revisi',
+                            'catatan_revisi' => $existingNote !== '' ? ($existingNote . "\n" . $autoNote) : $autoNote,
+                        ]);
+                        $spjAutoRevisi = true;
+                    }
+                }
+
+                $latestSpj = $latestSpj?->fresh();
+            }
 
             return [
                 'transaksi' => $transaksi->fresh(),
                 'rka' => $rka->fresh(),
                 'rka_transaksis' => $rka->transaksis()->orderBy('tanggal', 'asc')->orderBy('id', 'asc')->get(),
+                'spj_auto_revisi' => $spjAutoRevisi,
+                'spj_document' => $latestSpj ? [
+                    'id' => $latestSpj->id,
+                    'transaksi_id' => $latestSpj->transaksi_id,
+                    'template_spj' => $latestSpj->template_spj,
+                    'status' => $latestSpj->status,
+                    'total_bruto' => (float) $latestSpj->total_bruto,
+                    'nomor_spj' => $latestSpj->nomor_spj,
+                    'catatan_revisi' => $latestSpj->catatan_revisi,
+                ] : null,
             ];
         });
+
+        if (! empty($result['requires_confirmation'])) {
+            return response()->json([
+                'requires_confirmation' => true,
+                'message' => $result['message'],
+            ], 409);
+        }
 
         if (isset($result['error'])) {
             return response()->json(['message' => $result['error']], 422);
@@ -150,14 +261,49 @@ class KartuKendaliController extends Controller
             'data' => $result['transaksi'],
             'rka' => $result['rka'],
             'rka_transaksis' => $result['rka_transaksis'],
+            'spj_auto_revisi' => $result['spj_auto_revisi'],
+            'spj_document' => $result['spj_document'],
         ]);
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $rka = DB::transaction(function () use ($id) {
+        $confirmDeleteValidSpj = $request->boolean('confirm_delete_valid_spj');
+
+        $result = DB::transaction(function () use ($id, $confirmDeleteValidSpj) {
             $transaksi = TransaksiKartuKendali::lockForUpdate()->findOrFail($id);
             $rka = Rka::lockForUpdate()->findOrFail($transaksi->rka_id);
+
+            $spjDocs = Schema::hasTable('spj_documents')
+                ? SpjDocument::where('transaksi_id', $transaksi->id)->lockForUpdate()->get()
+                : collect();
+
+            $hasValidSpj = $spjDocs->contains(fn (SpjDocument $doc) => $doc->status === 'valid');
+
+            if ($hasValidSpj && ! $confirmDeleteValidSpj) {
+                return [
+                    'requires_confirmation' => true,
+                    'message' => 'Transaksi ini memiliki SPJ berstatus VALID. Menghapus transaksi akan melepas relasi dan menandai SPJ menjadi Perlu Revisi. Yakin hapus?',
+                ];
+            }
+
+            $spjAutoRevisi = false;
+            if ($spjDocs->isNotEmpty()) {
+                $autoNote = sprintf(
+                    '[Otomatis] Transaksi Kartu Kendali asal telah dihapus pada %s.',
+                    now()->format('d/m/Y')
+                );
+
+                foreach ($spjDocs as $doc) {
+                    $existingNote = trim((string) ($doc->catatan_revisi ?? ''));
+                    $doc->update([
+                        'status' => 'revisi',
+                        'transaksi_id' => null,
+                        'catatan_revisi' => $existingNote !== '' ? ($existingNote . "\n" . $autoNote) : $autoNote,
+                    ]);
+                    $spjAutoRevisi = true;
+                }
+            }
 
             $transaksi->delete();
             $this->recalculateRkaLedger($rka);
@@ -165,14 +311,25 @@ class KartuKendaliController extends Controller
             return [
                 'rka' => $rka->fresh(),
                 'rka_transaksis' => $rka->transaksis()->orderBy('tanggal', 'asc')->orderBy('id', 'asc')->get(),
+                'spj_auto_revisi' => $spjAutoRevisi,
             ];
         });
 
+        if (! empty($result['requires_confirmation'])) {
+            return response()->json([
+                'requires_confirmation' => true,
+                'message' => $result['message'],
+            ], 409);
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Transaksi berhasil dihapus.',
-            'rka' => $rka['rka'],
-            'rka_transaksis' => $rka['rka_transaksis'],
+            'message' => $result['spj_auto_revisi']
+                ? 'Transaksi dihapus dan dokumen SPJ terkait otomatis ditandai Perlu Revisi.'
+                : 'Transaksi berhasil dihapus.',
+            'rka' => $result['rka'],
+            'rka_transaksis' => $result['rka_transaksis'],
+            'spj_auto_revisi' => $result['spj_auto_revisi'],
         ]);
     }
 
@@ -218,7 +375,43 @@ class KartuKendaliController extends Controller
 
     public function exportCsv(Request $request)
     {
-        $query = Rka::query()->withSum('transaksis', 'jumlah');
+        $periodeTipe = strtolower(trim((string) $request->input('periode_tipe', 'semua')));
+        $triwulan = is_numeric($request->input('triwulan')) ? (int) $request->input('triwulan') : null;
+        $bulan = is_numeric($request->input('bulan')) ? (int) $request->input('bulan') : null;
+
+        if (! in_array($periodeTipe, ['semua', 'triwulan', 'bulan'], true)) {
+            $periodeTipe = 'semua';
+        }
+
+        $periodMonths = null;
+        $periodeSuffix = '';
+        $periodeLabel = 'Semua Periode';
+        $monthNames = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        if ($periodeTipe === 'bulan' && $bulan && $bulan >= 1 && $bulan <= 12) {
+            $periodMonths = [$bulan];
+            $periodeSuffix = 'Bulan_' . str_pad((string) $bulan, 2, '0', STR_PAD_LEFT) . '-';
+            $periodeLabel = 'Bulan ' . ($monthNames[$bulan] ?? (string) $bulan);
+        } elseif ($periodeTipe === 'triwulan' && $triwulan && $triwulan >= 1 && $triwulan <= 4) {
+            $startM = (($triwulan - 1) * 3) + 1;
+            $periodMonths = [$startM, $startM + 1, $startM + 2];
+            $periodeSuffix = 'TW' . $triwulan . '-';
+            $periodeLabel = 'Triwulan ' . ['', 'I', 'II', 'III', 'IV'][$triwulan];
+        }
+
+        $query = Rka::query()->withSum(['transaksis' => function ($q) use ($periodMonths) {
+            if (is_array($periodMonths) && ! empty($periodMonths)) {
+                $q->where(function ($mq) use ($periodMonths) {
+                    foreach ($periodMonths as $m) {
+                        $mq->orWhereMonth('tanggal', $m);
+                    }
+                });
+            }
+        }], 'jumlah');
 
         $tahun = trim((string) ($request->input('tahun_anggaran') ?? $request->input('tahun') ?? ''));
         $program = trim((string) $request->input('program', ''));
@@ -250,9 +443,10 @@ class KartuKendaliController extends Controller
             ->orderBy('kode')
             ->get();
 
-        $fileName = 'rekap-kartu-kendali-' . ($tahun !== '' ? $tahun . '-' : '') . now()->format('Ymd-His') . '.csv';
+        $fileName = 'rekap-kartu-kendali-' . ($tahun !== '' ? $tahun . '-' : '') . $periodeSuffix . now()->format('Ymd-His') . '.csv';
+        $isPeriodFiltered = is_array($periodMonths) && ! empty($periodMonths);
 
-        return response()->streamDownload(function () use ($rkas) {
+        return response()->streamDownload(function () use ($rkas, $isPeriodFiltered, $periodeLabel) {
             $handle = fopen('php://output', 'w');
             if ($handle === false) {
                 return;
@@ -264,29 +458,38 @@ class KartuKendaliController extends Controller
             fputcsv($handle, [
                 'No',
                 'Tahun Anggaran',
+                'Periode',
                 'Program',
                 'Kegiatan',
                 'Sub Kegiatan',
                 'Kode Rekening',
                 'Nama Rekening',
+                'Pagu Murni (Rp)',
                 'Pagu (Rp)',
                 'Total Realisasi (Rp)',
                 'Sisa Saldo (Rp)',
                 'Serapan (%)',
             ]);
 
+            $grandPaguMurni = 0.0;
             $grandPagu = 0.0;
             $grandRealisasi = 0.0;
             $grandSisa = 0.0;
 
             foreach ($rkas as $index => $rka) {
                 $pagu = (float) $rka->pagu;
-                $realisasi = $rka->transaksis_sum_jumlah !== null
-                    ? (float) $rka->transaksis_sum_jumlah
-                    : max(0.0, $pagu - (float) $rka->sisa);
+                $paguMurni = $rka->pagu_murni !== null ? (float) $rka->pagu_murni : $pagu;
+                if ($isPeriodFiltered) {
+                    $realisasi = (float) ($rka->transaksis_sum_jumlah ?? 0.0);
+                } else {
+                    $realisasi = $rka->transaksis_sum_jumlah !== null
+                        ? (float) $rka->transaksis_sum_jumlah
+                        : max(0.0, $pagu - (float) $rka->sisa);
+                }
                 $sisa = max(0.0, $pagu - $realisasi);
                 $serapan = $pagu > 0 ? round(min(100.0, ($realisasi / $pagu) * 100), 2) : 0.0;
 
+                $grandPaguMurni += $paguMurni;
                 $grandPagu += $pagu;
                 $grandRealisasi += $realisasi;
                 $grandSisa += $sisa;
@@ -294,11 +497,13 @@ class KartuKendaliController extends Controller
                 fputcsv($handle, [
                     $index + 1,
                     $rka->tahun_anggaran ?: date('Y'),
+                    $periodeLabel,
                     $rka->program ?: '-',
                     $rka->kegiatan ?: '-',
                     $rka->sub_kegiatan ?: '-',
                     $rka->kode,
                     $rka->nama,
+                    number_format($paguMurni, 2, '.', ''),
                     number_format($pagu, 2, '.', ''),
                     number_format($realisasi, 2, '.', ''),
                     number_format($sisa, 2, '.', ''),
@@ -317,7 +522,9 @@ class KartuKendaliController extends Controller
                 '',
                 '',
                 '',
+                '',
                 'TOTAL',
+                number_format($grandPaguMurni, 2, '.', ''),
                 number_format($grandPagu, 2, '.', ''),
                 number_format($grandRealisasi, 2, '.', ''),
                 number_format($grandSisa, 2, '.', ''),
@@ -488,6 +695,15 @@ class KartuKendaliController extends Controller
                 'nama' => $parser->cleanAccountName($validated['nama']),
                 'rincian_items' => [],
                 'pagu' => $pagu,
+                'pagu_murni' => $pagu,
+                'pagu_history' => [[
+                    'tanggal' => now()->toDateTimeString(),
+                    'sumber' => 'Input Manual RKA',
+                    'pagu_sebelum' => 0.0,
+                    'pagu_sesudah' => $pagu,
+                    'selisih' => $pagu,
+                    'keterangan' => 'Pagu Awal Input Manual',
+                ]],
                 'sisa' => $pagu,
             ]);
 
@@ -533,6 +749,24 @@ class KartuKendaliController extends Controller
                 ];
             }
 
+            $oldPagu = round((float) $lockedRka->pagu, 2);
+            $paguMurni = $lockedRka->pagu_murni !== null
+                ? round((float) $lockedRka->pagu_murni, 2)
+                : $oldPagu;
+            $history = is_array($lockedRka->pagu_history) ? $lockedRka->pagu_history : [];
+
+            if (abs($oldPagu - $newPagu) >= 0.01) {
+                $selisih = round($newPagu - $oldPagu, 2);
+                $history[] = [
+                    'tanggal' => now()->toDateTimeString(),
+                    'sumber' => 'Edit Manual Master RKA',
+                    'pagu_sebelum' => $oldPagu,
+                    'pagu_sesudah' => $newPagu,
+                    'selisih' => $selisih,
+                    'keterangan' => $newPagu > $oldPagu ? 'Penambahan Pagu' : 'Pengurangan / Efisiensi Pagu',
+                ];
+            }
+
             $lockedRka->update([
                 'tahun_anggaran' => trim((string) ($validated['tahun_anggaran'] ?? '2026')) ?: '2026',
                 'program' => $this->cleanHierarchyLabel($validated['program'], 'program'),
@@ -542,6 +776,8 @@ class KartuKendaliController extends Controller
                 'kode' => $kode,
                 'nama' => $parser->cleanAccountName($validated['nama']),
                 'pagu' => $newPagu,
+                'pagu_murni' => $paguMurni,
+                'pagu_history' => $history,
             ]);
 
             $this->recalculateRkaLedger($lockedRka);
@@ -819,5 +1055,86 @@ class KartuKendaliController extends Controller
 
         $rka->sisa = max(0.0, $runningBalance);
         $rka->save();
+    }
+
+    private function normalizeSshUsage(?array $items): ?array
+    {
+        if (! is_array($items) || empty($items)) {
+            return null;
+        }
+
+        $clean = [];
+        foreach ($items as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $uraian = trim((string) ($item['uraian'] ?? ''));
+            $volume = round(max(0.0, (float) ($item['volume'] ?? 0)), 4);
+            if ($uraian === '' || $volume <= 0) {
+                continue;
+            }
+            $hargaSatuan = round(max(0.0, (float) ($item['harga_satuan'] ?? 0)), 2);
+            $subtotal = isset($item['subtotal']) && is_numeric($item['subtotal'])
+                ? round(max(0.0, (float) $item['subtotal']), 2)
+                : round($volume * $hargaSatuan, 2);
+
+            $clean[] = [
+                'item_index' => isset($item['item_index']) && is_numeric($item['item_index']) ? (int) $item['item_index'] : null,
+                'uraian' => mb_substr($uraian, 0, 500),
+                'spesifikasi' => isset($item['spesifikasi']) ? mb_substr(trim((string) $item['spesifikasi']), 0, 500) : '',
+                'satuan' => isset($item['satuan']) ? mb_substr(trim((string) $item['satuan']), 0, 100) : '',
+                'volume' => $volume,
+                'harga_satuan' => $hargaSatuan,
+                'subtotal' => $subtotal,
+            ];
+        }
+
+        return empty($clean) ? null : $clean;
+    }
+
+    private function loadDefaultPejabatPresets(): array
+    {
+        $fallback = [
+            'pa' => [
+                'nama' => 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.',
+                'pangkat' => 'Pembina Tingkat I / IV/b',
+                'nip' => '198405222008031001',
+            ],
+            'pptk' => [
+                'nama' => 'SITI NUR AZIZAH, S.Kom.',
+                'pangkat' => '',
+                'nip' => '198501122009042004',
+            ],
+            'bendahara' => [
+                'nama' => 'MUHAMMAD SYAHDANI, S.Ak.',
+                'pangkat' => '',
+                'nip' => '197509012009011006',
+            ],
+        ];
+
+        if (! Schema::hasTable('pejabat_spjs')) {
+            return $fallback;
+        }
+
+        $pejabats = PejabatSpj::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('nama')
+            ->get();
+
+        $presets = [];
+        foreach (['pa', 'pptk', 'bendahara'] as $peran) {
+            $chosen = $pejabats->first(fn ($p) => $p->peran === $peran && (bool) $p->is_default)
+                ?? $pejabats->first(fn ($p) => $p->peran === $peran);
+
+            $presets[$peran] = $chosen
+                ? [
+                    'nama' => (string) $chosen->nama,
+                    'pangkat' => (string) ($chosen->pangkat_golongan ?? ''),
+                    'nip' => (string) ($chosen->nip ?? ''),
+                ]
+                : $fallback[$peran];
+        }
+
+        return $presets;
     }
 }

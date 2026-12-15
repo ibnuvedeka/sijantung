@@ -5,8 +5,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeveloperController;
 use App\Http\Controllers\KartuKendaliController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\PejabatSpjController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\RekananSpjController;
 use App\Http\Controllers\RkpdController;
 use App\Http\Controllers\RoleController;
 use App\Http\Controllers\SpjDocumentController;
@@ -93,10 +95,27 @@ Route::middleware('auth')->group(function () {
             ->name('kartukendali.destroy');
 
         // Modul Data & Monitoring Hasil SPJ
+        Route::get('/spj-documents/rekap-pajak/export-csv', [SpjDocumentController::class, 'exportRekapPajakCsv'])->name('spj_documents.exportRekapPajakCsv');
         Route::post('/spj-documents/save', [SpjDocumentController::class, 'save'])->name('spj_documents.save');
         Route::patch('/spj-documents/{spjDocument}/status', [SpjDocumentController::class, 'updateStatus'])->name('spj_documents.updateStatus');
+        Route::patch('/spj-documents/{spjDocument}/toggle-lock', [SpjDocumentController::class, 'toggleLock'])->name('spj_documents.toggleLock');
+        Route::post('/spj-documents/{spjDocument}/upload-final', [SpjDocumentController::class, 'uploadFinalPdf'])->name('spj_documents.uploadFinal');
+        Route::delete('/spj-documents/{spjDocument}/upload-final', [SpjDocumentController::class, 'deleteFinalPdf'])->name('spj_documents.deleteFinal');
+        Route::patch('/spj-documents/{spjDocument}/setoran-pajak', [SpjDocumentController::class, 'updateSetoranPajak'])->name('spj_documents.updateSetoranPajak');
         Route::post('/spj-documents/{spjDocument}/duplicate', [SpjDocumentController::class, 'duplicate'])->name('spj_documents.duplicate');
         Route::delete('/spj-documents/{spjDocument}', [SpjDocumentController::class, 'destroy'])->name('spj_documents.destroy');
+
+        // Master Rekanan & Pejabat Penandatangan SPJ
+        Route::get('/master-spj/rekanan', [RekananSpjController::class, 'index'])->name('master_spj.rekanan.index');
+        Route::post('/master-spj/rekanan', [RekananSpjController::class, 'store'])->name('master_spj.rekanan.store');
+        Route::put('/master-spj/rekanan/{rekananSpj}', [RekananSpjController::class, 'update'])->name('master_spj.rekanan.update');
+        Route::delete('/master-spj/rekanan/{rekananSpj}', [RekananSpjController::class, 'destroy'])->name('master_spj.rekanan.destroy');
+
+        Route::get('/master-spj/pejabat', [PejabatSpjController::class, 'index'])->name('master_spj.pejabat.index');
+        Route::post('/master-spj/pejabat', [PejabatSpjController::class, 'store'])->name('master_spj.pejabat.store');
+        Route::put('/master-spj/pejabat/{pejabatSpj}', [PejabatSpjController::class, 'update'])->name('master_spj.pejabat.update');
+        Route::patch('/master-spj/pejabat/{pejabatSpj}/set-default', [PejabatSpjController::class, 'setDefault'])->name('master_spj.pejabat.setDefault');
+        Route::delete('/master-spj/pejabat/{pejabatSpj}', [PejabatSpjController::class, 'destroy'])->name('master_spj.pejabat.destroy');
     });
 
     // Rute RBAC & Manajemen Menu (role:Admin)

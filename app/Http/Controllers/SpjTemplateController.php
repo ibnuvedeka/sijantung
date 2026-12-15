@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PejabatSpj;
+use App\Models\RekananSpj;
 use App\Models\Rka;
 use App\Models\SpjDocument;
 use App\Models\TransaksiKartuKendali;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
 class SpjTemplateController extends Controller
@@ -23,17 +27,27 @@ class SpjTemplateController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $initialTab = $request->query('tab') === 'riwayat' ? 'riwayat' : 'templates';
+        $requestedTab = (string) $request->query('tab', 'templates');
+        $initialTab = in_array($requestedTab, ['templates', 'riwayat', 'pajak'], true) ? $requestedTab : 'templates';
         $templateLabels = SpjDocument::TEMPLATE_LABELS;
+        $checklistTemplates = SpjDocument::checklistTemplates();
         $templateRoutes = collect(SpjDocument::TEMPLATE_ROUTES)
             ->map(fn (string $routeName) => route($routeName))
             ->all();
+
+        $rekananSpjs = $this->loadRekananSpjs();
+        $pejabatSpjs = $this->loadPejabatSpjs();
+        $pejabatPresets = $this->buildPejabatPresets($pejabatSpjs);
 
         return view('template_keuangan.index', compact(
             'spjDocuments',
             'initialTab',
             'templateLabels',
-            'templateRoutes'
+            'checklistTemplates',
+            'templateRoutes',
+            'rekananSpjs',
+            'pejabatSpjs',
+            'pejabatPresets'
         ));
     }
 
@@ -123,23 +137,9 @@ class SpjTemplateController extends Controller
 
         $users = User::orderBy('name')->get(['id', 'name', 'username', 'role']);
 
-        $pejabatPresets = [
-            'pa' => [
-                'nama' => 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.',
-                'pangkat' => 'Pembina Tingkat I / IV/b',
-                'nip' => '198405222008031001',
-            ],
-            'pptk' => [
-                'nama' => 'SITI NUR AZIZAH, S.Kom.',
-                'pangkat' => '',
-                'nip' => '198501122009042004',
-            ],
-            'bendahara' => [
-                'nama' => 'MUHAMMAD SYAHDANI, S.Ak.',
-                'pangkat' => '',
-                'nip' => '197509012009011006',
-            ],
-        ];
+        $rekananSpjs = $this->loadRekananSpjs();
+        $pejabatSpjs = $this->loadPejabatSpjs();
+        $pejabatPresets = $this->buildPejabatPresets($pejabatSpjs);
 
         return compact(
             'rkas',
@@ -148,7 +148,76 @@ class SpjTemplateController extends Controller
             'selectedRka',
             'selectedSpjDocument',
             'users',
+            'rekananSpjs',
+            'pejabatSpjs',
             'pejabatPresets'
         );
+    }
+
+    private function loadRekananSpjs(): Collection
+    {
+        if (! Schema::hasTable('rekanan_spjs')) {
+            return collect();
+        }
+
+        return RekananSpj::where('is_active', true)
+            ->orderBy('kategori')
+            ->orderBy('nama_rekanan')
+            ->get();
+    }
+
+    private function loadPejabatSpjs(): Collection
+    {
+        if (! Schema::hasTable('pejabat_spjs')) {
+            return collect();
+        }
+
+        return PejabatSpj::where('is_active', true)
+            ->orderByDesc('is_default')
+            ->orderBy('nama')
+            ->get();
+    }
+
+    private function buildPejabatPresets(Collection $pejabatSpjs): array
+    {
+        $fallback = [
+            'pa' => [
+                'id' => null,
+                'nama' => 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.',
+                'pangkat' => 'Pembina Tingkat I / IV/b',
+                'nip' => '198405222008031001',
+            ],
+            'pptk' => [
+                'id' => null,
+                'nama' => 'SITI NUR AZIZAH, S.Kom.',
+                'pangkat' => '',
+                'nip' => '198501122009042004',
+            ],
+            'bendahara' => [
+                'id' => null,
+                'nama' => 'MUHAMMAD SYAHDANI, S.Ak.',
+                'pangkat' => '',
+                'nip' => '197509012009011006',
+            ],
+        ];
+
+        $presets = [];
+        foreach (['pa', 'pptk', 'bendahara'] as $peran) {
+            $chosen = $pejabatSpjs->first(fn ($p) => $p->peran === $peran && (bool) $p->is_default)
+                ?? $pejabatSpjs->first(fn ($p) => $p->peran === $peran);
+
+            if ($chosen) {
+                $presets[$peran] = [
+                    'id' => $chosen->id,
+                    'nama' => $chosen->nama,
+                    'pangkat' => (string) ($chosen->pangkat_golongan ?? ''),
+                    'nip' => (string) ($chosen->nip ?? ''),
+                ];
+            } else {
+                $presets[$peran] = $fallback[$peran];
+            }
+        }
+
+        return $presets;
     }
 }

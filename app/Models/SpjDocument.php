@@ -40,11 +40,18 @@ class SpjDocument extends Model
         'valid',
     ];
 
+    public const VALID_TAX_STATUSES = [
+        'belum_disetor',
+        'sudah_disetor',
+        'bebas_pajak',
+    ];
+
     protected $fillable = [
         'transaksi_id',
         'rka_id',
         'template_spj',
         'nomor_spj',
+        'nomor_bku',
         'tanggal_spj',
         'kode_rekening',
         'sub_kegiatan',
@@ -52,9 +59,16 @@ class SpjDocument extends Model
         'nama_penerima',
         'total_bruto',
         'total_pajak',
+        'rincian_pajak',
+        'status_setor_pajak',
+        'ntpn_billing',
+        'tanggal_setor_pajak',
         'total_bersih',
         'status',
+        'is_locked',
         'catatan_revisi',
+        'checklist_berkas',
+        'file_spj_final',
         'payload',
         'created_by',
         'verified_by',
@@ -65,12 +79,96 @@ class SpjDocument extends Model
     {
         return [
             'tanggal_spj' => 'date:Y-m-d',
+            'tanggal_setor_pajak' => 'date:Y-m-d',
             'total_bruto' => 'decimal:2',
             'total_pajak' => 'decimal:2',
             'total_bersih' => 'decimal:2',
+            'rincian_pajak' => 'array',
+            'checklist_berkas' => 'array',
+            'is_locked' => 'boolean',
             'payload' => 'array',
             'verified_at' => 'datetime',
         ];
+    }
+
+    public static function checklistTemplates(): array
+    {
+        return [
+            'spj' => [
+                'Undangan Rapat / Kegiatan',
+                'Daftar Hadir Peserta',
+                'Nota / Kuitansi Asli Penyedia',
+                'Foto Dokumentasi Konsumsi',
+                'Bukti Potong / Setor Pajak (jika ada)',
+            ],
+            'spj_narasumber' => [
+                'SK / Surat Tugas Narasumber',
+                'Daftar Hadir & Materi Paparan',
+                'Daftar Nominatif Tanda Terima Honor',
+                'Fotokopi KTP / NPWP / Rekening',
+                'Bukti Potong PPh Pasal 21',
+            ],
+            'spj_moderator' => [
+                'Surat Tugas / Penunjukan Moderator/MC',
+                'Daftar Hadir Kegiatan',
+                'Daftar Tanda Terima Honorarium',
+                'Fotokopi KTP / NPWP / Rekening',
+                'Bukti Potong PPh Pasal 21',
+            ],
+            'spj_hki' => [
+                'Bukti Permohonan / Kode Billing DJKI',
+                'Bukti Pembayaran PNBP / Resi Bank',
+                'Dokumen Karya / Deskripsi HKI',
+                'Sertifikat / Surat Pencatatan (jika terbit)',
+            ],
+            'spj_barang' => [
+                'Surat Pesanan / SPK / Kontrak',
+                'Nota / Faktur Asli Penyedia',
+                'Berita Acara Serah Terima Barang (BAST)',
+                'Foto Dokumentasi Barang',
+                'Faktur Pajak PPN & Bukti PPh 22',
+            ],
+            'spj_tenaga_ahli' => [
+                'Kontrak / SPK Tenaga Ahli / Lab',
+                'Laporan Hasil Pekerjaan / Hasil Uji Lab',
+                'BAST Hasil Pekerjaan',
+                'Kuitansi & Bukti Potong Pajak',
+            ],
+            'spj_tenaga_pendukung' => [
+                'SK Pengangkatan / Surat Perjanjian Kerja',
+                'Daftar Hadir / Rekap Kehadiran Bulanan',
+                'Daftar Nominatif Tanda Terima Upah',
+                'Bukti Transfer / Tanda Tangan Penerima',
+            ],
+            'spj_event_publikasi' => [
+                'SPK / Surat Pesanan EO atau Media',
+                'Invoice / Nota Asli Penyedia',
+                'Bukti Tayang / Kliping / Dokumentasi Acara',
+                'BAST & Bukti Potong PPN / PPh 23',
+            ],
+            'spj_honor_pbj' => [
+                'SK Penetapan Pejabat Pengadaan / Pokja',
+                'Dokumen Hasil Pengadaan / BAST Paket',
+                'Daftar Nominatif Honorarium PBJ',
+                'Bukti Potong PPh Pasal 21',
+            ],
+            'spj_hadiah_lomba' => [
+                'SK Penetapan Pemenang Lomba',
+                'Berita Acara Penjurian',
+                'Daftar Nominatif Penerima Hadiah',
+                'Fotokopi KTP / NPWP / Rekening Pemenang',
+                'Bukti Potong PPh 21 / 23',
+            ],
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (self $doc): void {
+            if ($doc->isDirty('status') && $doc->status !== 'valid') {
+                $doc->is_locked = false;
+            }
+        });
     }
 
     public function transaksi(): BelongsTo

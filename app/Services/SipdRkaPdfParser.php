@@ -219,6 +219,23 @@ class SipdRkaPdfParser
                 if ($existing) {
                     $totalRealisasi = (float) $existing->transaksis()->lockForUpdate()->sum('jumlah');
                     $newSisa = max(0.0, $pagu - $totalRealisasi);
+                    $oldPagu = round((float) $existing->pagu, 2);
+                    $paguMurni = $existing->pagu_murni !== null
+                        ? round((float) $existing->pagu_murni, 2)
+                        : $oldPagu;
+                    $history = is_array($existing->pagu_history) ? $existing->pagu_history : [];
+
+                    if (abs($oldPagu - $pagu) >= 0.01) {
+                        $selisih = round($pagu - $oldPagu, 2);
+                        $history[] = [
+                            'tanggal' => now()->toDateTimeString(),
+                            'sumber' => 'Import PDF RKA Perubahan',
+                            'pagu_sebelum' => $oldPagu,
+                            'pagu_sesudah' => $pagu,
+                            'selisih' => $selisih,
+                            'keterangan' => $pagu > $oldPagu ? 'Penambahan Pagu' : 'Pengurangan / Efisiensi Pagu',
+                        ];
+                    }
 
                     $existing->update([
                         'tahun_anggaran' => trim((string) ($rec['tahun_anggaran'] ?? $existing->tahun_anggaran ?: '2026')),
@@ -231,11 +248,22 @@ class SipdRkaPdfParser
                         'nama' => $cleanNama !== '' ? $cleanNama : $existing->nama,
                         'rincian_items' => ! empty($rincianItems) ? $rincianItems : ($existing->rincian_items ?? []),
                         'pagu' => $pagu,
+                        'pagu_murni' => $paguMurni,
+                        'pagu_history' => $history,
                         'sisa' => $newSisa,
                     ]);
 
                     $updated++;
                 } else {
+                    $initialHistory = [[
+                        'tanggal' => now()->toDateTimeString(),
+                        'sumber' => 'Import PDF SIPD (Awal)',
+                        'pagu_sebelum' => 0.0,
+                        'pagu_sesudah' => $pagu,
+                        'selisih' => $pagu,
+                        'keterangan' => 'Pagu Awal Import PDF SIPD',
+                    ]];
+
                     Rka::create([
                         'tahun_anggaran' => trim((string) ($rec['tahun_anggaran'] ?? '2026')) ?: '2026',
                         'program' => preg_replace('/\s+/', ' ', trim((string) ($rec['program'] ?? ''))),
@@ -248,6 +276,8 @@ class SipdRkaPdfParser
                         'nama' => $cleanNama !== '' ? $cleanNama : ('Belanja Rekening ' . $kode),
                         'rincian_items' => $rincianItems,
                         'pagu' => $pagu,
+                        'pagu_murni' => $pagu,
+                        'pagu_history' => $initialHistory,
                         'sisa' => $pagu,
                     ]);
 

@@ -79,10 +79,13 @@
                    class="px-3.5 py-2 rounded-lg text-sm font-semibold border border-blue-200 dark:border-slate-700 bg-blue-50/70 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
                     Lihat Data Hasil SPJ
                 </a>
-                <button type="button" id="btn-simpan-draft" onclick="window.__activeSpjSaveDraft && window.__activeSpjSaveDraft()"
-                        class="px-3.5 py-2 rounded-lg text-sm font-semibold border border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-2 transition-colors">
+                @php $isSpjLocked = (bool) ($selectedSpjDocument?->is_locked ?? false); @endphp
+                <button type="button" id="btn-simpan-draft"
+                        @if($isSpjLocked) disabled @endif
+                        onclick="window.__activeSpjSaveDraft && window.__activeSpjSaveDraft()"
+                        class="px-3.5 py-2 rounded-lg text-sm font-semibold border shadow-xs flex items-center gap-2 transition-colors {{ $isSpjLocked ? 'border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75' : 'border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white' }}">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                    <span id="btn-simpan-draft-label">Simpan Draft SPJ</span>
+                    <span id="btn-simpan-draft-label">{{ $isSpjLocked ? 'Terkunci (Valid)' : 'Simpan Draft SPJ' }}</span>
                 </button>
                 <button type="button" id="btn-cetak" onclick="window.__activeSpjCetak && window.__activeSpjCetak()"
                         class="bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] px-4 py-2 rounded-lg shadow-xs text-sm font-semibold flex items-center gap-2 transition-colors">
@@ -105,6 +108,9 @@
             const initialRkaId = @json($selectedRka?->id);
             const initialSpjDoc = @json($selectedSpjDocument ?? null);
             const saveSpjDocUrl = @json(route('spj_documents.save'));
+            const masterRekananStoreUrl = @json(route('master_spj.rekanan.store'));
+            const rawRekananSpjs = @json($rekananSpjs ?? []);
+            const rawPejabatSpjs = @json($pejabatSpjs ?? []);
 
             const allRkas = rawRkas.length > 0 ? rawRkas : [fallbackPreset];
 
@@ -129,6 +135,11 @@
                 transaksis: rawTransaksis,
                 users: rawUsers,
                 presets,
+                rekananSpjs: rawRekananSpjs,
+                pejabatSpjs: rawPejabatSpjs,
+                selectedMasterRekananId: '',
+                masterRekananInfo: '',
+                savingMasterRekanan: false,
 
                 onlyRelevantTrx: false,
                 selectedTransaksiId: initialTrxId ? String(initialTrxId) : '',
@@ -186,10 +197,13 @@
                 spjDocStatus: initialSpjDoc?.status || '',
                 spjDocCatatanRevisi: initialSpjDoc?.catatan_revisi || '',
                 spjDocVerifier: initialSpjDoc?.verifier?.name || '',
+                isLocked: Boolean(initialSpjDoc?.is_locked),
+                nomorBku: initialSpjDoc?.nomor_bku || initialSpjDoc?.payload?.nomorBku || '',
 
                 init() {
                     window.__activeSpjSaveDraft = () => this.simpanDraftSpj(false);
                     window.__activeSpjCetak = () => this.simpanDanCetak();
+                    this.syncLockButtonUi();
 
                     if (initialSpjDoc) {
                         if (initialSpjDoc.transaksi_id) {
@@ -203,6 +217,9 @@
                         }
                         if (initialSpjDoc.payload && typeof initialSpjDoc.payload === 'object') {
                             this.hydrateDraftPayload(initialSpjDoc.payload);
+                        }
+                        if (initialSpjDoc.nomor_bku) {
+                            this.nomorBku = initialSpjDoc.nomor_bku;
                         }
                         this.draftStatus = `Dokumen SPJ #${initialSpjDoc.id} dimuat.`;
                         this.draftStatusType = 'success';
@@ -344,6 +361,7 @@
                         judulHki: this.judulHki,
                         noBillingDjki: this.noBillingDjki,
                         tglKuitansi: this.tglKuitansi,
+                        nomorBku: this.nomorBku,
                         keperluan: this.keperluan,
                         namaPenerima: this.namaPenerima,
                         jabatanPenerima: this.jabatanPenerima,
@@ -368,7 +386,7 @@
                     const fields = [
                         'program', 'selectedKegiatan', 'selectedSubKegiatan', 'selectedRkaId',
                         'rekBelanja', 'kodeRekening', 'jenisHki', 'namaPemohon', 'judulHki',
-                        'noBillingDjki', 'tglKuitansi', 'keperluan', 'namaPenerima',
+                        'noBillingDjki', 'tglKuitansi', 'nomorBku', 'keperluan', 'namaPenerima',
                         'jabatanPenerima', 'namaBank', 'nomorRek', 'taxMode',
                         'tarifPpn', 'tarifPph23', 'imageGridCols',
                     ];
@@ -390,7 +408,39 @@
                     }
                 },
 
+                syncLockButtonUi() {
+                    const btn = document.getElementById('btn-simpan-draft');
+                    const lbl = document.getElementById('btn-simpan-draft-label');
+                    if (!btn || !lbl) return;
+                    if (this.isLocked) {
+                        btn.disabled = true;
+                        btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75 shadow-xs flex items-center gap-2 transition-colors';
+                        lbl.textContent = 'Terkunci (Valid)';
+                    } else {
+                        btn.disabled = false;
+                        btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-2 transition-colors';
+                        lbl.textContent = 'Simpan Draft SPJ';
+                    }
+                },
+
+                buildRincianPajak() {
+                    return {
+                        pph21: 0,
+                        pph22: 0,
+                        pph23: Math.round(Number(this.nilaiPph23) || 0),
+                        ppn: Math.round(Number(this.nilaiPpn) || 0),
+                        pb1: 0,
+                    };
+                },
+
                 async simpanDraftSpj(silent = false) {
+                    if (this.isLocked) {
+                        const lockMsg = 'Dokumen SPJ ini berstatus VALID dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk mengubahnya.';
+                        this.draftStatus = lockMsg;
+                        this.draftStatusType = 'error';
+                        if (!silent) alert(lockMsg);
+                        return false;
+                    }
                     const btnLabel = document.getElementById('btn-simpan-draft-label');
                     this.savingDraft = true;
                     if (!silent && btnLabel) btnLabel.textContent = 'Menyimpan...';
@@ -410,6 +460,7 @@
                                 rka_id: rkaIdNumeric,
                                 template_spj: 'spj_hki',
                                 nomor_spj: this.noBillingDjki || null,
+                                nomor_bku: this.nomorBku || null,
                                 tanggal_spj: this.tglKuitansi || null,
                                 kode_rekening: this.kodeRekening || null,
                                 sub_kegiatan: this.selectedSubKegiatan || null,
@@ -417,17 +468,30 @@
                                 nama_penerima: this.namaPenerima || this.namaPemohon || null,
                                 total_bruto: Math.round(Number(this.totalBruto) || 0),
                                 total_pajak: Math.round(Number(this.totalPajak) || 0),
+                                rincian_pajak: this.buildRincianPajak(),
                                 total_bersih: Math.round(Number(this.totalBersih) || 0),
                                 payload: this.buildDraftPayload(),
                             }),
                         });
                         const json = await res.json().catch(() => ({}));
 
+                        if (res.status === 423 || json.locked) {
+                            this.isLocked = true;
+                            this.syncLockButtonUi();
+                            const lockMsg = json.message || 'Dokumen SPJ ini berstatus VALID dan terkunci.';
+                            this.draftStatus = lockMsg;
+                            this.draftStatusType = 'error';
+                            if (!silent) alert(lockMsg);
+                            return false;
+                        }
+
                         if (res.ok && json.success && json.data) {
                             this.spjDocId = json.data.id;
                             this.spjDocStatus = json.data.status || 'draft';
                             this.spjDocCatatanRevisi = json.data.catatan_revisi || '';
                             this.spjDocVerifier = json.data.verifier?.name || '';
+                            this.isLocked = Boolean(json.data.is_locked);
+                            this.syncLockButtonUi();
 
                             try {
                                 const url = new URL(window.location.href);
@@ -569,6 +633,62 @@
                     return parts.length >= 2 ? parts.slice(-2).join('.') : (parts[0] || '02.0002');
                 },
 
+                pejabatByRole(role) {
+                    return (this.pejabatSpjs || []).filter(p => p.peran === role);
+                },
+
+                applyMasterRekanan() {
+                    const r = (this.rekananSpjs || []).find(x => String(x.id) === String(this.selectedMasterRekananId));
+                    if (!r) { this.masterRekananInfo = ''; return; }
+                    this.namaPenerima = r.nama_rekanan || this.namaPenerima;
+                    this.jabatanPenerima = r.jabatan_instansi || r.nama_pimpinan || 'Penerima / Penyedia Jasa';
+                    this.namaBank = r.nama_bank || 'Bank Kalsel';
+                    this.nomorRek = r.nomor_rekening || '';
+                    if (Number(this.tarifPph23) > 0) {
+                        this.tarifPph23 = r.has_npwp ? 2 : 4;
+                    }
+                    this.masterRekananInfo = r.has_npwp
+                        ? `Ber-NPWP (${r.npwp || '-'}) — tarif PPh 23 otomatis 2% bila aktif.`
+                        : 'Non-NPWP — tarif PPh 23 otomatis 4% bila aktif.';
+                },
+
+                async simpanKeMasterRekanan() {
+                    const nama = String(this.namaPenerima || '').trim();
+                    if (!nama) { alert('Isi Nama Penerima terlebih dahulu.'); return; }
+                    this.savingMasterRekanan = true;
+                    try {
+                        const res = await fetch(masterRekananStoreUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            },
+                            body: JSON.stringify({
+                                kategori: 'Tenaga Pendukung / Lainnya',
+                                nama_rekanan: nama,
+                                jabatan_instansi: this.jabatanPenerima || null,
+                                golongan: 'Non-ASN',
+                                has_npwp: Number(this.tarifPph23) !== 4,
+                                nama_bank: this.namaBank || 'Bank Kalsel',
+                                nomor_rekening: this.nomorRek || null,
+                            }),
+                        });
+                        const json = await res.json().catch(() => ({}));
+                        if (res.ok && json.success && json.data) {
+                            this.rekananSpjs.push(json.data);
+                            this.selectedMasterRekananId = String(json.data.id);
+                            this.masterRekananInfo = `"${json.data.nama_rekanan}" berhasil disimpan ke Master Rekanan.`;
+                        } else {
+                            alert(json.message || 'Gagal menyimpan ke Master Rekanan.');
+                        }
+                    } catch (e) {
+                        alert('Terjadi kesalahan jaringan.');
+                    } finally {
+                        this.savingMasterRekanan = false;
+                    }
+                },
+
                 onSignerPresetChange(role) {
                     const key = this.signers[role + 'Preset'];
                     if (key === '__manual__') return;
@@ -577,6 +697,16 @@
                         this.signers[role + 'Nama'] = p.nama || '';
                         this.signers[role + 'Nip'] = p.nip || '';
                         if (role === 'pa') this.signers.paPangkat = p.pangkat || '';
+                        return;
+                    }
+                    if (key.startsWith('pejabat:')) {
+                        const pid = Number(key.replace('pejabat:', ''));
+                        const pj = (this.pejabatSpjs || []).find(x => Number(x.id) === pid);
+                        if (pj) {
+                            this.signers[role + 'Nama'] = pj.nama || '';
+                            this.signers[role + 'Nip'] = pj.nip || '';
+                            if (role === 'pa') this.signers.paPangkat = pj.pangkat_golongan || '';
+                        }
                         return;
                     }
                     if (key.startsWith('user:')) {
@@ -615,6 +745,13 @@
                 },
 
                 async simpanDanCetak() {
+                    if (this.isLocked) {
+                        const printArea = document.getElementById('print-area');
+                        if (printArea) printArea.scrollLeft = 0;
+                        window.scrollTo(0, 0);
+                        setTimeout(() => window.print(), 100);
+                        return;
+                    }
                     if (!this.noBillingDjki || !this.tglKuitansi) {
                         alert('Mohon isi Nomor Permohonan / Billing DJKI dan Tanggal Kuitansi sebelum mencetak!');
                         return;
@@ -667,6 +804,26 @@
 
         <!-- PANEL KIRI: FORM INPUT TERSTRUKTUR -->
         <div class="w-full lg:w-[40%] xl:w-[38%] bg-white dark:bg-[#0f172a] rounded-xl shadow-xs p-5 overflow-y-auto no-print border border-slate-200 dark:border-slate-800 space-y-5" style="max-height: 85vh;">
+
+            <!-- Banner Dokumen Valid Terkunci -->
+            <template x-if="isLocked">
+                <div class="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 text-xs space-y-2">
+                    <div class="flex items-start gap-2">
+                        <svg class="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-[#FFC000]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                        </svg>
+                        <p class="leading-relaxed">
+                            <strong>Dokumen SPJ ini berstatus VALID dan terkunci</strong> agar tidak berubah tidak sengaja. Gunakan tombol <strong>'Buka Kunci'</strong> di Monitoring SPJ jika perlu revisi.
+                        </p>
+                    </div>
+                    <div>
+                        <a href="{{ route('template_keuangan.index', ['tab' => 'riwayat']) }}" wire:navigate
+                           class="inline-flex items-center gap-1 font-bold text-[#001F5B] dark:text-[#FFC000] hover:underline">
+                            Buka Monitoring SPJ &rarr;
+                        </a>
+                    </div>
+                </div>
+            </template>
 
             <!-- Status & Catatan Revisi Dokumen SPJ -->
             <template x-if="spjDocId">
@@ -796,6 +953,11 @@
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tanggal Kuitansi</label>
                         <input type="date" x-model="tglKuitansi" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3">
                     </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nomor BKU (Opsional)</label>
+                        <input type="text" x-model="nomorBku" placeholder="Kosongkan jika ingin tulis tangan pada hasil cetak"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                    </div>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Keperluan Pembayaran (Kuitansi)</label>
@@ -807,7 +969,24 @@
 
             <!-- 4. Penerima / Bank & Rekening -->
             <div class="space-y-3">
-                <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Penerima / Rekening Pembayaran</h4>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Penerima / Rekening Pembayaran</h4>
+                    <button type="button" @click="simpanKeMasterRekanan()" :disabled="savingMasterRekanan"
+                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 hover:opacity-85 disabled:opacity-50">
+                        <span x-text="savingMasterRekanan ? 'Menyimpan...' : '+ Simpan ke Master Rekanan'"></span>
+                    </button>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Ambil dari Master Rekanan / Penerima</label>
+                    <select x-model="selectedMasterRekananId" @change="applyMasterRekanan()"
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
+                        <option value="">-- Pilih Penerima / Pihak Ketiga dari Master (Opsional) --</option>
+                        <template x-for="r in rekananSpjs" :key="'rek-' + r.id">
+                            <option :value="String(r.id)" x-text="r.nama_rekanan + ' [' + r.kategori + ' · ' + (r.has_npwp ? 'Ber-NPWP' : 'Non-NPWP') + ']'"></option>
+                        </template>
+                    </select>
+                    <p x-show="masterRekananInfo" x-text="masterRekananInfo" class="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400"></p>
+                </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nama Penerima / Penyedia Jasa</label>
@@ -966,7 +1145,10 @@
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">PPTK</label>
                     <select x-model="signers.pptkPreset" @change="onSignerPresetChange('pptk')"
                             class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
-                        <option value="preset">Preset: {{ $presets['pptk']['nama'] }}</option>
+                        <option value="preset">Default: {{ $presets['pptk']['nama'] }}</option>
+                        <template x-for="pj in pejabatByRole('pptk')" :key="'pj-hki-pptk-' + pj.id">
+                            <option :value="'pejabat:' + pj.id" x-text="pj.nama + (pj.is_default ? ' (Default)' : '')"></option>
+                        </template>
                         <template x-for="u in users" :key="'hki-pptk-' + u.id">
                             <option :value="'user:' + u.id" x-text="u.name + ' (' + (u.role || 'User') + ')'"></option>
                         </template>
@@ -984,7 +1166,10 @@
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Pengguna Anggaran</label>
                     <select x-model="signers.paPreset" @change="onSignerPresetChange('pa')"
                             class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
-                        <option value="preset">Preset: {{ $presets['pa']['nama'] }}</option>
+                        <option value="preset">Default: {{ $presets['pa']['nama'] }}</option>
+                        <template x-for="pj in pejabatByRole('pa')" :key="'pj-hki-pa-' + pj.id">
+                            <option :value="'pejabat:' + pj.id" x-text="pj.nama + (pj.is_default ? ' (Default)' : '')"></option>
+                        </template>
                         <template x-for="u in users" :key="'hki-pa-' + u.id">
                             <option :value="'user:' + u.id" x-text="u.name + ' (' + (u.role || 'User') + ')'"></option>
                         </template>
@@ -1004,7 +1189,10 @@
                     <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Bendahara Pengeluaran</label>
                     <select x-model="signers.bendaharaPreset" @change="onSignerPresetChange('bendahara')"
                             class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
-                        <option value="preset">Preset: {{ $presets['bendahara']['nama'] }}</option>
+                        <option value="preset">Default: {{ $presets['bendahara']['nama'] }}</option>
+                        <template x-for="pj in pejabatByRole('bendahara')" :key="'pj-hki-bend-' + pj.id">
+                            <option :value="'pejabat:' + pj.id" x-text="pj.nama + (pj.is_default ? ' (Default)' : '')"></option>
+                        </template>
                         <template x-for="u in users" :key="'hki-bend-' + u.id">
                             <option :value="'user:' + u.id" x-text="u.name + ' (' + (u.role || 'User') + ')'"></option>
                         </template>
@@ -1108,7 +1296,7 @@
                     <tr>
                         <td class="align-top">No. BKU</td>
                         <td class="align-top">:</td>
-                        <td><span class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
+                        <td><span x-show="nomorBku && String(nomorBku).trim() !== ''" x-text="nomorBku" class="font-semibold px-1 border-b border-black inline-block min-w-[3.5rem] text-center"></span><span x-show="!nomorBku || String(nomorBku).trim() === ''" class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
                     </tr>
                 </table>
 

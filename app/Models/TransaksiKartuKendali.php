@@ -12,6 +12,7 @@ class TransaksiKartuKendali extends Model
         'tanggal',
         'kode',
         'uraian',
+        'ssh_usage',
         'template_spj',
         'spj_payload',
         'jumlah',
@@ -21,6 +22,7 @@ class TransaksiKartuKendali extends Model
     protected function casts(): array
     {
         return [
+            'ssh_usage' => 'array',
             'spj_payload' => 'array',
             'jumlah' => 'decimal:2',
             'sisa_akhir' => 'decimal:2',

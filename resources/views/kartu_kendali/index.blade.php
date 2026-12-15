@@ -2,12 +2,17 @@
     @php
         $canInputTransaksi = auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'input transaksi kartu kendali']);
         $canManageRka = auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'import rka sipd']);
-        $spjDocsByTrx = \Illuminate\Support\Facades\Schema::hasTable('spj_documents')
+        $spjDocsByTrx = $spjDocsByTrx ?? (\Illuminate\Support\Facades\Schema::hasTable('spj_documents')
             ? \App\Models\SpjDocument::whereNotNull('transaksi_id')
                 ->orderBy('id', 'asc')
-                ->get(['id', 'transaksi_id', 'template_spj', 'status', 'nomor_spj', 'catatan_revisi'])
+                ->get(['id', 'transaksi_id', 'template_spj', 'status', 'total_bruto', 'nomor_spj', 'catatan_revisi'])
                 ->keyBy('transaksi_id')
-            : collect();
+            : collect());
+        $pejabatPresets = $pejabatPresets ?? [
+            'pa' => ['nama' => 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.', 'pangkat' => 'Pembina Tingkat I / IV/b', 'nip' => '198405222008031001'],
+            'pptk' => ['nama' => 'SITI NUR AZIZAH, S.Kom.', 'pangkat' => '', 'nip' => '198501122009042004'],
+            'bendahara' => ['nama' => 'MUHAMMAD SYAHDANI, S.Ak.', 'pangkat' => '', 'nip' => '197509012009011006'],
+        ];
     @endphp
 
     <x-slot name="header">
@@ -127,7 +132,8 @@
 
                 <div class="p-5 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Terserap</p>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                           x-text="dashFilterPeriode ? ('Terserap (' + getPeriodeLabel(dashFilterPeriode) + ')') : 'Total Terserap'"></p>
                         <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000]"
                               x-text="kpiSummary.persenTerserap.toFixed(1) + '%'"></span>
                     </div>
@@ -139,9 +145,9 @@
                 </div>
 
                 <div class="p-5 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sisa Saldo</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sisa Saldo Kumulatif</p>
                     <p class="text-2xl xl:text-3xl font-bold text-emerald-600 dark:text-emerald-400 my-1.5 break-words" x-text="formatRupiah(kpiSummary.totalSisa)"></p>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Saldo tersedia siap realisasi</p>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Saldo aktual tersedia siap realisasi</p>
                 </div>
 
                 <div class="p-5 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
@@ -153,7 +159,8 @@
                         <span class="text-2xl xl:text-3xl font-bold text-[#001F5B] dark:text-[#FFC000]" x-text="kpiSummary.countRekening"></span>
                         <span class="text-sm text-slate-500 dark:text-slate-400">Rekening</span>
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400" x-text="transaksis.length + ' total transaksi tercatat'"></p>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400"
+                       x-text="kpiSummary.countTransaksi + ' transaksi' + (dashFilterPeriode ? (' · ' + getPeriodeLabel(dashFilterPeriode)) : ' tercatat')"></p>
                 </div>
             </div>
 
@@ -182,20 +189,45 @@
                                 class="px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
                             <span x-text="isAllDashExpanded ? 'Tutup Semua Rincian' : 'Buka Semua Rincian'"></span>
                         </button>
-                        <button type="button" @click="resetDashFilters()" x-show="dashFilterTahun || dashFilterProgram || dashFilterKegiatan || dashFilterSubKegiatan || dashFilterRekening || dashSearch"
+                        <button type="button" @click="resetDashFilters()" x-show="dashFilterTahun || dashFilterPeriode || dashFilterProgram || dashFilterKegiatan || dashFilterSubKegiatan || dashFilterRekening || dashSearch"
                                 class="text-sm font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline">
                             Reset Filter
                         </button>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     <select x-model="dashFilterTahun" @change="dashFilterProgram = ''; dashFilterKegiatan = ''; dashFilterSubKegiatan = ''; dashFilterRekening = ''"
                             class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                         <option value="">-- Semua Tahun Anggaran --</option>
                         <template x-for="ta in uniqueTahun(dashSourceRkas)" :key="ta">
                             <option :value="ta" x-text="'TA ' + ta"></option>
                         </template>
+                    </select>
+
+                    <select x-model="dashFilterPeriode"
+                            class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                        <option value="">-- Semua Periode Realisasi --</option>
+                        <optgroup label="Per Triwulan">
+                            <option value="tw:1">Triwulan I (Jan - Mar)</option>
+                            <option value="tw:2">Triwulan II (Apr - Jun)</option>
+                            <option value="tw:3">Triwulan III (Jul - Sep)</option>
+                            <option value="tw:4">Triwulan IV (Okt - Des)</option>
+                        </optgroup>
+                        <optgroup label="Per Bulan">
+                            <option value="m:1">Januari</option>
+                            <option value="m:2">Februari</option>
+                            <option value="m:3">Maret</option>
+                            <option value="m:4">April</option>
+                            <option value="m:5">Mei</option>
+                            <option value="m:6">Juni</option>
+                            <option value="m:7">Juli</option>
+                            <option value="m:8">Agustus</option>
+                            <option value="m:9">September</option>
+                            <option value="m:10">Oktober</option>
+                            <option value="m:11">November</option>
+                            <option value="m:12">Desember</option>
+                        </optgroup>
                     </select>
 
                     <select x-model="dashFilterProgram" @change="dashFilterKegiatan = ''; dashFilterSubKegiatan = ''; dashFilterRekening = ''"
@@ -231,7 +263,7 @@
                     </select>
 
                     <input type="text" x-model="dashSearch" placeholder="Cari program, sub kegiatan, kode, uraian..."
-                           class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                           class="sm:col-span-2 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                 </div>
             </div>
 
@@ -319,30 +351,65 @@
                                                                           :class="getRkaStatus(rka).badgeClass"
                                                                           x-text="getRkaStatus(rka).label"></span>
                                                                 </div>
-                                                                <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                                                <div class="flex flex-wrap items-center gap-1.5 mt-1 text-xs text-slate-500 dark:text-slate-400">
                                                                     <span x-text="(rka.rincian_items ? rka.rincian_items.length : 0) + ' komponen SSH/SBU'"></span>
                                                                     <span>&bull;</span>
-                                                                    <span x-text="getTransaksisForRka(rka.id).length + ' transaksi'"></span>
+                                                                    <span x-text="getTransaksisForRkaByPeriode(rka.id, dashFilterPeriode).length + ' transaksi' + (dashFilterPeriode ? ' (' + getPeriodeLabel(dashFilterPeriode) + ')' : '')"></span>
+                                                                    <template x-if="getRkaSpjCompliance(rka, dashFilterPeriode).total > 0">
+                                                                        <span class="inline-flex flex-wrap items-center gap-1 ml-1">
+                                                                            <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold border"
+                                                                                  :class="getRkaSpjCompliance(rka, dashFilterPeriode).valid === getRkaSpjCompliance(rka, dashFilterPeriode).total
+                                                                                    ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                                                                    : 'bg-blue-50 dark:bg-blue-950/50 text-[#001F5B] dark:text-blue-300 border-blue-200 dark:border-blue-800'"
+                                                                                  x-text="getRkaSpjCompliance(rka, dashFilterPeriode).valid + '/' + getRkaSpjCompliance(rka, dashFilterPeriode).total + ' SPJ Valid'"></span>
+                                                                            <template x-if="getRkaSpjCompliance(rka, dashFilterPeriode).revisi > 0">
+                                                                                <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+                                                                                      x-text="getRkaSpjCompliance(rka, dashFilterPeriode).revisi + ' Revisi'"></span>
+                                                                            </template>
+                                                                            <template x-if="getRkaSpjCompliance(rka, dashFilterPeriode).belum > 0">
+                                                                                <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-[#FFC000] border border-amber-200 dark:border-amber-800"
+                                                                                      x-text="getRkaSpjCompliance(rka, dashFilterPeriode).belum + ' Belum SPJ'"></span>
+                                                                            </template>
+                                                                        </span>
+                                                                    </template>
                                                                 </div>
                                                             </div>
                                                         </div>
 
-                                                        <div class="col-span-4 lg:col-span-2 text-right font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap"
-                                                             x-text="formatRupiah(rka.pagu)"></div>
+                                                        <div class="col-span-4 lg:col-span-2 text-right font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                                            <div x-text="formatRupiah(rka.pagu)"></div>
+                                                            <template x-if="hasPaguShift(rka)">
+                                                                <div class="mt-0.5">
+                                                                    <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold border"
+                                                                          :class="getPaguDiff(rka) > 0
+                                                                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                                                            : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'"
+                                                                          x-text="formatSignedRupiah(getPaguDiff(rka))"></span>
+                                                                </div>
+                                                            </template>
+                                                            <template x-if="hasPaguShift(rka) || (Array.isArray(rka.pagu_history) && rka.pagu_history.length > 0)">
+                                                                <button type="button" @click.stop="openPaguHistoryModal(rka)"
+                                                                        class="mt-1 text-[11px] font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline">
+                                                                    Riwayat Pagu
+                                                                </button>
+                                                            </template>
+                                                        </div>
 
                                                         <div class="col-span-4 lg:col-span-2 text-right whitespace-nowrap">
-                                                            <div class="font-medium text-amber-600 dark:text-[#FFC000]" x-text="formatRupiah(Number(rka.pagu) - Number(rka.sisa))"></div>
+                                                            <div class="font-medium text-amber-600 dark:text-[#FFC000]" x-text="formatRupiah(getRealisasiByPeriode(rka, dashFilterPeriode))"></div>
                                                             <div class="flex items-center justify-end gap-2 mt-1">
                                                                 <div class="w-20 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                                                                    <div class="h-full bg-[#001F5B] dark:bg-[#FFC000]" :style="'width:' + getPersenSerapan(rka) + '%'"></div>
+                                                                    <div class="h-full bg-[#001F5B] dark:bg-[#FFC000]" :style="'width:' + getPersenSerapanByPeriode(rka, dashFilterPeriode) + '%'"></div>
                                                                 </div>
-                                                                <span class="text-xs font-medium text-slate-500 dark:text-slate-400" x-text="getPersenSerapan(rka).toFixed(0) + '%'"></span>
+                                                                <span class="text-xs font-medium text-slate-500 dark:text-slate-400" x-text="getPersenSerapanByPeriode(rka, dashFilterPeriode).toFixed(0) + '%'"></span>
                                                             </div>
                                                         </div>
 
                                                         <div class="col-span-4 lg:col-span-2 text-right font-semibold whitespace-nowrap"
-                                                             :class="Number(rka.sisa) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'"
-                                                             x-text="formatRupiah(rka.sisa)"></div>
+                                                             :class="Number(rka.sisa) > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
+                                                            <div x-text="formatRupiah(rka.sisa)"></div>
+                                                            <div x-show="dashFilterPeriode" class="text-[10px] font-normal text-slate-400">Kumulatif</div>
+                                                        </div>
                                                     </div>
 
                                                     {{-- Expanded Detail Drawer: Progress + SSH/SBU Items + Transaksis --}}
@@ -383,7 +450,8 @@
                                                                             <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                                                                 <th class="py-3 px-4">Uraian Komponen</th>
                                                                                 <th class="py-3 px-4">Spesifikasi</th>
-                                                                                <th class="py-3 px-4 text-center">Koefisien</th>
+                                                                                <th class="py-3 px-4 text-center">Pagu Vol</th>
+                                                                                <th class="py-3 px-4 text-center">Terpakai / Sisa</th>
                                                                                 <th class="py-3 px-4">Satuan</th>
                                                                                 <th class="py-3 px-4 text-right">Harga Satuan</th>
                                                                                 <th class="py-3 px-4 text-right">Jumlah</th>
@@ -395,6 +463,13 @@
                                                                                     <td class="py-3 px-4 font-medium text-slate-700 dark:text-slate-200" x-text="comp.uraian"></td>
                                                                                     <td class="py-3 px-4 text-slate-500 dark:text-slate-400" x-text="comp.spesifikasi || '-'"></td>
                                                                                     <td class="py-3 px-4 text-center text-slate-700 dark:text-slate-200" x-text="comp.koefisien"></td>
+                                                                                    <td class="py-3 px-4 text-center whitespace-nowrap text-xs">
+                                                                                        <span class="font-semibold text-amber-600 dark:text-[#FFC000]" x-text="formatVol(getSshVolumeStats(rka, idx, false).volumeTerpakai)"></span>
+                                                                                        <span class="text-slate-400"> / </span>
+                                                                                        <span class="font-bold"
+                                                                                              :class="getSshVolumeStats(rka, idx, false).sisaVolume < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'"
+                                                                                              x-text="formatVol(getSshVolumeStats(rka, idx, false).sisaVolume)"></span>
+                                                                                    </td>
                                                                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-300" x-text="comp.satuan"></td>
                                                                                     <td class="py-3 px-4 text-right text-slate-600 dark:text-slate-300" x-text="formatRupiah(comp.harga_satuan)"></td>
                                                                                     <td class="py-3 px-4 text-right font-semibold text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(comp.jumlah)"></td>
@@ -409,12 +484,12 @@
                                                         {{-- Chronological Transaksis --}}
                                                         <div>
                                                             <h4 class="text-xs font-semibold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000] mb-2">
-                                                                Riwayat Realisasi Kartu Kendali (<span x-text="getTransaksisForRka(rka.id).length"></span>)
+                                                                Riwayat Realisasi Kartu Kendali (<span x-text="getTransaksisForRkaByPeriode(rka.id, dashFilterPeriode).length"></span>)<span x-show="dashFilterPeriode" x-text="' — ' + getPeriodeLabel(dashFilterPeriode)"></span>
                                                             </h4>
-                                                            <template x-if="getTransaksisForRka(rka.id).length === 0">
-                                                                <p class="text-sm text-slate-400 dark:text-slate-500 italic">Belum ada transaksi realisasi pada rekening ini.</p>
+                                                            <template x-if="getTransaksisForRkaByPeriode(rka.id, dashFilterPeriode).length === 0">
+                                                                <p class="text-sm text-slate-400 dark:text-slate-500 italic" x-text="dashFilterPeriode ? 'Belum ada transaksi realisasi pada periode ini.' : 'Belum ada transaksi realisasi pada rekening ini.'"></p>
                                                             </template>
-                                                            <template x-if="getTransaksisForRka(rka.id).length > 0">
+                                                            <template x-if="getTransaksisForRkaByPeriode(rka.id, dashFilterPeriode).length > 0">
                                                                 <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0f172a]">
                                                                     <table class="w-full text-left border-collapse text-sm">
                                                                         <thead>
@@ -427,7 +502,7 @@
                                                                             </tr>
                                                                         </thead>
                                                                         <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                                                                            <template x-for="trx in getTransaksisForRka(rka.id)" :key="trx.id">
+                                                                            <template x-for="trx in getTransaksisForRkaByPeriode(rka.id, dashFilterPeriode)" :key="trx.id">
                                                                                 <tr>
                                                                                     <td class="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap" x-text="trx.tanggal"></td>
                                                                                     <td class="py-3 px-4 text-slate-800 dark:text-slate-100">
@@ -627,7 +702,12 @@
                                     'spj_honor_pbj' => 'SPJ Honorarium Pengadaan Barang/Jasa (PBJ)',
                                     'spj_hadiah_lomba' => 'SPJ Hadiah Perlombaan Inovasi',
                                 ];
-                            @endphp
+                                $pejabatPresets = $pejabatPresets ?? [
+            'pa' => ['nama' => 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.', 'pangkat' => 'Pembina Tingkat I / IV/b', 'nip' => '198405222008031001'],
+            'pptk' => ['nama' => 'SITI NUR AZIZAH, S.Kom.', 'pangkat' => '', 'nip' => '198501122009042004'],
+            'bendahara' => ['nama' => 'MUHAMMAD SYAHDANI, S.Ak.', 'pangkat' => '', 'nip' => '197509012009011006'],
+        ];
+    @endphp
                             <select x-model="trxTemplateSpj"
                                     class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                 @foreach ($spjTemplateOptions as $tplKey => $tplLabel)
@@ -650,12 +730,12 @@
                                           x-text="selectedTrxRka.rincian_items.length + ' komponen'"></span>
                                 </div>
 
-                                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5">
+                                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
                                     <select x-model="trxSelectedItemIdx"
                                             class="flex-1 min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 text-sm">
                                         <option value="">-- Pilih Komponen SSH/SBU --</option>
                                         <template x-for="(comp, idx) in selectedTrxRka.rincian_items" :key="idx">
-                                            <option :value="idx" x-text="(comp.spesifikasi || comp.uraian) + ' @ ' + formatRupiah(comp.harga_satuan) + '/' + (comp.satuan || 'unit')"></option>
+                                            <option :value="idx" x-text="(comp.spesifikasi || comp.uraian) + ' @ ' + formatRupiah(comp.harga_satuan) + '/' + (comp.satuan || 'unit') + ' [Sisa: ' + formatVol(getSshVolumeStats(selectedTrxRka, idx).sisaVolume) + '/' + formatVol(getSshVolumeStats(selectedTrxRka, idx).koefisienPagu) + ']'"></option>
                                         </template>
                                     </select>
                                     <input type="number" min="0.01" step="0.01" x-model="trxItemVolume"
@@ -663,20 +743,58 @@
                                            title="Koefisien / Volume"
                                            class="w-20 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 px-3 text-sm text-center">
                                     <button type="button"
+                                            @click="applyRkaItemHelper()"
+                                            :disabled="!selectedTrxSshItem"
+                                            class="shrink-0 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold border border-[#001F5B] dark:border-[#FFC000] text-[#001F5B] dark:text-[#FFC000] bg-white dark:bg-slate-950 hover:bg-[#001F5B]/5 disabled:opacity-40 transition-colors whitespace-nowrap">
+                                        Terapkan
+                                    </button>
+                                    <button type="button"
                                             @click="appendRkaItemHelper()"
                                             :disabled="!selectedTrxSshItem"
-                                            class="shrink-0 px-3.5 py-2.5 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap">
-                                        + Tambah ke Uraian
+                                            class="shrink-0 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap">
+                                        + Tambahkan
                                     </button>
                                 </div>
 
                                 <template x-if="selectedTrxSshItem">
-                                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 pt-1">
-                                        <span>
-                                            Hitung: <strong class="text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(calculatedSshSubtotal)"></strong>
-                                            (<span x-text="Math.max(0.01, Number(trxItemVolume || 1)) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></span>)
-                                        </span>
-                                        <span x-text="'Anggaran RKA: ' + formatRupiah(selectedTrxSshItem.jumlah)"></span>
+                                    <div class="space-y-2 pt-1">
+                                        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                                            <span>
+                                                Hitung: <strong class="text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(calculatedSshSubtotal)"></strong>
+                                                (<span x-text="Math.max(0.01, Number(trxItemVolume || 1)) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></span>)
+                                            </span>
+                                            <span x-text="'Anggaran RKA: ' + formatRupiah(selectedTrxSshItem.jumlah)"></span>
+                                        </div>
+                                        <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white/80 dark:bg-slate-950/70 border border-blue-200/70 dark:border-slate-700 text-xs">
+                                            <div class="flex flex-wrap items-center gap-3">
+                                                <span>Pagu Vol: <strong class="text-slate-800 dark:text-slate-100" x-text="formatVol(selectedSshVolStats.koefisienPagu) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></strong></span>
+                                                <span>Terpakai: <strong class="text-amber-600 dark:text-[#FFC000]" x-text="formatVol(selectedSshVolStats.volumeTerpakai)"></strong></span>
+                                                <span>Sisa Volume: <strong :class="selectedSshVolStats.sisaVolume <= 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'" x-text="formatVol(selectedSshVolStats.sisaVolume) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></strong></span>
+                                            </div>
+                                            <template x-if="selectedSshVolStats.koefisienPagu > 0 && Number(trxItemVolume || 0) > selectedSshVolStats.sisaVolume">
+                                                <span class="px-2 py-0.5 rounded-md font-bold bg-amber-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
+                                                    Melebihi sisa koefisien RKA!
+                                                </span>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <template x-if="trxSshUsages.length > 0">
+                                    <div class="pt-2 border-t border-blue-200/70 dark:border-slate-700 space-y-1.5">
+                                        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                            <span>Komponen SSH/SBU Tercatat di Transaksi Ini (<span x-text="trxSshUsages.length"></span>):</span>
+                                            <button type="button" @click="trxSshUsages = []" class="text-rose-600 dark:text-rose-400 hover:underline">Bersihkan</button>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            <template x-for="(u, uIdx) in trxSshUsages" :key="'ssh-u-' + uIdx">
+                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs bg-white dark:bg-slate-950 border border-blue-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                                                    <span x-text="(u.spesifikasi || u.uraian) + ' (' + formatVol(u.volume) + ' ' + (u.satuan || 'unit') + ' = ' + formatRupiah(u.subtotal) + ')'"></span>
+                                                    <button type="button" @click="removeSshUsage(uIdx)"
+                                                            class="text-rose-500 hover:text-rose-700 font-bold leading-none ml-0.5" title="Hapus komponen">&times;</button>
+                                                </span>
+                                            </template>
+                                        </div>
                                     </div>
                                 </template>
                             </div>
@@ -1235,7 +1353,25 @@
                                             <code class="text-xs font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000]" x-text="rka.kode"></code>
                                             <div class="text-slate-700 dark:text-slate-200 mt-1" x-text="rka.nama"></div>
                                         </td>
-                                        <td class="py-3.5 px-4 text-right font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap align-top" x-text="formatRupiah(rka.pagu)"></td>
+                                        <td class="py-3.5 px-4 text-right font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap align-top">
+                                            <div x-text="formatRupiah(rka.pagu)"></div>
+                                            <template x-if="hasPaguShift(rka)">
+                                                <div class="mt-1 space-y-0.5">
+                                                    <span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold border"
+                                                          :class="getPaguDiff(rka) > 0
+                                                            ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                                                            : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'"
+                                                          x-text="formatSignedRupiah(getPaguDiff(rka))"></span>
+                                                    <div class="text-[11px] font-normal text-slate-400" x-text="'Murni: ' + formatRupiah(rka.pagu_murni)"></div>
+                                                </div>
+                                            </template>
+                                            <template x-if="hasPaguShift(rka) || (Array.isArray(rka.pagu_history) && rka.pagu_history.length > 0)">
+                                                <button type="button" @click="openPaguHistoryModal(rka)"
+                                                        class="mt-1 text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline">
+                                                    Riwayat Pagu
+                                                </button>
+                                            </template>
+                                        </td>
                                         <td class="py-3.5 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap align-top" x-text="formatRupiah(rka.sisa)"></td>
                                         <td class="py-3.5 px-4 text-center whitespace-nowrap align-top">
                                             <button type="button" @click="sshModalRka = rka"
@@ -1273,9 +1409,40 @@
         {{-- TAB 4: CETAK LAPORAN                                                  --}}
         {{-- ===================================================================== --}}
         <div x-show="activeTab === 'laporan'" x-cloak class="space-y-6">
-            {{-- Filter Laporan --}}
+            {{-- Filter Laporan & Pilihan Mode --}}
             <div class="no-print p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                {{-- Segmented Mode Laporan --}}
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Jenis Laporan Cetak A4 Landscape</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Pilih tampilan rinci per rekening, rekap 1 sub kegiatan, atau rekap seluruh rekening SKPD.</p>
+                    </div>
+                    <div class="inline-flex flex-wrap p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 gap-1">
+                        <button type="button" @click="lapMode = 'rekening'"
+                                class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                                :class="lapMode === 'rekening'
+                                    ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'">
+                            Kartu Kendali Per Rekening
+                        </button>
+                        <button type="button" @click="lapMode = 'sub_kegiatan'"
+                                class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                                :class="lapMode === 'sub_kegiatan'
+                                    ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'">
+                            Rekap Per Sub Kegiatan
+                        </button>
+                        <button type="button" @click="lapMode = 'semua'"
+                                class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                                :class="lapMode === 'semua'
+                                    ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
+                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'">
+                            Rekap Seluruh Rekening / SKPD
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Tahun Anggaran</label>
                         <select x-model="lapTahun" @change="lapProgram = ''; lapKegiatan = ''; lapSubKegiatan = ''; lapRkaId = ''"
@@ -1284,6 +1451,33 @@
                             <template x-for="ta in uniqueTahun(rkas)" :key="ta">
                                 <option :value="ta" x-text="'TA ' + ta"></option>
                             </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Periode Realisasi</label>
+                        <select x-model="lapPeriode"
+                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                            <option value="">Semua Periode</option>
+                            <optgroup label="Per Triwulan">
+                                <option value="tw:1">Triwulan I (Jan - Mar)</option>
+                                <option value="tw:2">Triwulan II (Apr - Jun)</option>
+                                <option value="tw:3">Triwulan III (Jul - Sep)</option>
+                                <option value="tw:4">Triwulan IV (Okt - Des)</option>
+                            </optgroup>
+                            <optgroup label="Per Bulan">
+                                <option value="m:1">Januari</option>
+                                <option value="m:2">Februari</option>
+                                <option value="m:3">Maret</option>
+                                <option value="m:4">April</option>
+                                <option value="m:5">Mei</option>
+                                <option value="m:6">Juni</option>
+                                <option value="m:7">Juli</option>
+                                <option value="m:8">Agustus</option>
+                                <option value="m:9">September</option>
+                                <option value="m:10">Oktober</option>
+                                <option value="m:11">November</option>
+                                <option value="m:12">Desember</option>
+                            </optgroup>
                         </select>
                     </div>
                     <div>
@@ -1300,14 +1494,16 @@
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Kegiatan</label>
                         <select x-model="lapKegiatan" @change="lapSubKegiatan = ''; lapRkaId = ''"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                            <option value="">-- Pilih Kegiatan --</option>
+                            <option value="">-- Semua Kegiatan --</option>
                             <template x-for="k in uniqueKegiatanByProgram(lapSourceByTahun, lapProgram)" :key="k">
                                 <option :value="k" x-text="k"></option>
                             </template>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Sub Kegiatan</label>
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                            Sub Kegiatan <span x-show="lapMode === 'sub_kegiatan'" class="text-rose-500">*</span>
+                        </label>
                         <select x-model="lapSubKegiatan" @change="lapRkaId = ''"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Sub Kegiatan --</option>
@@ -1316,8 +1512,10 @@
                             </template>
                         </select>
                     </div>
-                    <div>
-                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Rekening RKA</label>
+                    <div x-show="lapMode === 'rekening'">
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                            Rekening RKA <span class="text-rose-500">*</span>
+                        </label>
                         <select x-model="lapRkaId"
                                 class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Pilih Rekening --</option>
@@ -1343,7 +1541,7 @@
                             <span>Export Excel (CSV)</span>
                         </a>
 
-                        <button type="button" @click="window.print()" :disabled="!selectedLapRka"
+                        <button type="button" @click="window.print()" :disabled="!canPrintLaporan"
                                 class="px-4 py-2.5 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-40 flex items-center gap-2 transition-opacity">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
@@ -1359,11 +1557,11 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h4 class="text-sm font-bold text-[#001F5B] dark:text-[#FFC000]">Pejabat Penandatangan Dokumen</h4>
-                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Perubahan otomatis tersimpan di browser untuk cetakan berikutnya.</p>
+                            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Otomatis mengambil default dari Master Pejabat SPJ. Perubahan manual tersimpan di browser.</p>
                         </div>
                         <button type="button" @click="resetSigners()"
                                 class="text-sm font-semibold text-rose-600 dark:text-rose-400 hover:underline">
-                            Reset ke Default
+                            Sinkronkan dari Master Pejabat
                         </button>
                     </div>
 
@@ -1420,15 +1618,16 @@
 
             {{-- Printable A4 Landscape Document --}}
             <div id="print-area" class="rounded-xl bg-white text-black border border-slate-200 dark:border-slate-800 shadow-xs p-6 sm:p-8">
-                <template x-if="!selectedLapRka">
+
+                {{-- ================= MODE 1: KARTU KENDALI PER REKENING ================= --}}
+                <template x-if="lapMode === 'rekening' && !selectedLapRka">
                     <div class="no-print py-16 text-center text-sm text-slate-400 italic">
-                        Pilih Kegiatan, Sub Kegiatan, dan Rekening RKA di atas untuk menampilkan preview Laporan Kartu Kendali.
+                        Pilih Kegiatan, Sub Kegiatan, dan Rekening RKA di atas untuk menampilkan preview Laporan Kartu Kendali Per Rekening.
                     </div>
                 </template>
 
-                <template x-if="selectedLapRka">
+                <template x-if="lapMode === 'rekening' && selectedLapRka">
                     <div class="space-y-4 text-[10.5pt] leading-snug">
-                        {{-- Kop Surat Resmi Bappelitbang Kabupaten Tapin --}}
                         <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
                             <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" class="w-16 h-auto">
                             <div class="text-center flex-1">
@@ -1442,10 +1641,10 @@
 
                         <div class="text-center mb-3">
                             <h3 class="text-sm font-bold uppercase tracking-wider underline underline-offset-4">KARTU KENDALI KEGIATAN / SUB KEGIATAN</h3>
-                            <p class="text-[9.5pt] mt-0.5" x-text="'Tahun Anggaran ' + (selectedLapRka.tahun_anggaran || '2026')"></p>
+                            <p class="text-[9.5pt] mt-0.5"
+                               x-text="'Tahun Anggaran ' + (selectedLapRka.tahun_anggaran || '2026') + (lapPeriode ? (' — Periode: ' + getPeriodeLabel(lapPeriode)) : '')"></p>
                         </div>
 
-                        {{-- Header RKA Metadata --}}
                         <table class="w-full text-[9.5pt] mb-3">
                             <tr>
                                 <td class="w-36 font-semibold align-top py-0.5">Program</td>
@@ -1469,33 +1668,38 @@
                                 <td class="align-top py-0.5" x-text="selectedLapRka.sub_kegiatan || '-'"></td>
                                 <td class="font-semibold align-top py-0.5">Pagu Anggaran</td>
                                 <td class="align-top py-0.5">:</td>
-                                <td class="font-bold align-top py-0.5" x-text="formatRupiah(selectedLapRka.pagu)"></td>
+                                <td class="font-bold align-top py-0.5">
+                                    <span x-text="formatRupiah(selectedLapRka.pagu)"></span>
+                                    <span x-show="hasPaguShift(selectedLapRka)" class="font-normal text-[8.5pt]"
+                                          x-text="' (Murni: ' + formatRupiah(selectedLapRka.pagu_murni) + ')'"></span>
+                                </td>
                             </tr>
                         </table>
 
-                        {{-- Chronological Ledger Table --}}
                         <table class="w-full border-collapse border border-black text-[9.5pt] print-table">
                             <thead>
                                 <tr class="bg-gray-100">
                                     <th class="border border-black py-1.5 px-2 w-10 text-center">No</th>
-                                    <th class="border border-black py-1.5 px-2 w-28 text-center">Tanggal</th>
+                                    <th class="border border-black py-1.5 px-2 w-24 text-center">Tanggal</th>
                                     <th class="border border-black py-1.5 px-2 text-left">Uraian Belanja / Keterangan</th>
-                                    <th class="border border-black py-1.5 px-2 w-36 text-right">Realisasi (Rp)</th>
-                                    <th class="border border-black py-1.5 px-2 w-36 text-right">Sisa Saldo (Rp)</th>
+                                    <th class="border border-black py-1.5 px-2 w-28 text-center">Status SPJ</th>
+                                    <th class="border border-black py-1.5 px-2 w-32 text-right">Realisasi (Rp)</th>
+                                    <th class="border border-black py-1.5 px-2 w-32 text-right">Sisa Saldo (Rp)</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr class="bg-gray-50 font-semibold">
-                                    <td colspan="3" class="border border-black py-1.5 px-2 text-center">PAGU ANGGARAN AWAL</td>
+                                    <td colspan="4" class="border border-black py-1.5 px-2 text-center">PAGU ANGGARAN AKTIF</td>
                                     <td class="border border-black py-1.5 px-2 text-center">-</td>
                                     <td class="border border-black py-1.5 px-2 text-right" x-text="formatRupiah(selectedLapRka.pagu)"></td>
                                 </tr>
 
-                                <template x-for="(trx, i) in getTransaksisForRka(selectedLapRka.id)" :key="trx.id">
+                                <template x-for="(trx, i) in getTransaksisForRkaByPeriode(selectedLapRka.id, lapPeriode)" :key="trx.id">
                                     <tr>
                                         <td class="border border-black py-1.5 px-2 text-center" x-text="i + 1"></td>
                                         <td class="border border-black py-1.5 px-2 text-center whitespace-nowrap" x-text="trx.tanggal"></td>
                                         <td class="border border-black py-1.5 px-2" x-text="trx.uraian"></td>
+                                        <td class="border border-black py-1.5 px-2 text-center text-[8.5pt]" x-text="getSpjPrintStatusLabel(trx)"></td>
                                         <td class="border border-black py-1.5 px-2 text-right whitespace-nowrap" x-text="formatRupiah(trx.jumlah)"></td>
                                         <td class="border border-black py-1.5 px-2 text-right font-semibold whitespace-nowrap" x-text="formatRupiah(trx.sisa_akhir)"></td>
                                     </tr>
@@ -1503,14 +1707,243 @@
                             </tbody>
                             <tfoot>
                                 <tr class="bg-gray-100 font-bold">
-                                    <td colspan="3" class="border border-black py-1.5 px-2 text-right uppercase">Total Realisasi &amp; Sisa Akhir</td>
-                                    <td class="border border-black py-1.5 px-2 text-right whitespace-nowrap" x-text="formatRupiah(Number(selectedLapRka.pagu) - Number(selectedLapRka.sisa))"></td>
+                                    <td colspan="4" class="border border-black py-1.5 px-2 text-right uppercase"
+                                        x-text="lapPeriode ? ('Total Realisasi (' + getPeriodeLabel(lapPeriode) + ') & Sisa Kumulatif') : 'Total Realisasi & Sisa Akhir'"></td>
+                                    <td class="border border-black py-1.5 px-2 text-right whitespace-nowrap" x-text="formatRupiah(getRealisasiByPeriode(selectedLapRka, lapPeriode))"></td>
                                     <td class="border border-black py-1.5 px-2 text-right whitespace-nowrap" x-text="formatRupiah(selectedLapRka.sisa)"></td>
                                 </tr>
                             </tfoot>
                         </table>
 
-                        {{-- Signature Block --}}
+                        <div class="grid grid-cols-3 gap-6 pt-6 text-center text-[9.5pt]">
+                            <div>
+                                <p>Mengetahui,</p>
+                                <p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
+                                <p class="font-bold underline underline-offset-2" x-text="signers.pptkNama"></p>
+                                <p x-text="signers.pptkNip"></p>
+                            </div>
+                            <div>
+                                <p>&nbsp;</p>
+                                <p class="mb-14">Bendahara Pengeluaran,</p>
+                                <p class="font-bold underline underline-offset-2" x-text="signers.bendaharaNama"></p>
+                                <p x-text="signers.bendaharaNip"></p>
+                            </div>
+                            <div>
+                                <p x-text="(signers.tempat || 'Rantau') + ', ' + todayFormatted()"></p>
+                                <p class="mb-14">Kepala Badan / Pengguna Anggaran,</p>
+                                <p class="font-bold underline underline-offset-2" x-text="signers.paNama"></p>
+                                <p x-text="signers.paNip"></p>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                {{-- ================= MODE 2: REKAP PER SUB KEGIATAN ================= --}}
+                <template x-if="lapMode === 'sub_kegiatan' && (!lapSubKegiatan || lapSubKegiatanRkas.length === 0)">
+                    <div class="no-print py-16 text-center text-sm text-slate-400 italic">
+                        Pilih Sub Kegiatan pada filter di atas untuk menampilkan Rekap Kartu Kendali seluruh rekening dalam 1 Sub Kegiatan.
+                    </div>
+                </template>
+
+                <template x-if="lapMode === 'sub_kegiatan' && lapSubKegiatan && lapSubKegiatanRkas.length > 0">
+                    <div class="space-y-4 text-[10pt] leading-snug">
+                        <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
+                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" class="w-16 h-auto">
+                            <div class="text-center flex-1">
+                                <h1 class="text-sm font-bold tracking-wide uppercase">PEMERINTAH KABUPATEN TAPIN</h1>
+                                <h2 class="text-base font-bold uppercase">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
+                                <p class="text-[9pt]">Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114</p>
+                            </div>
+                            <div class="w-16"></div>
+                        </div>
+                        <div class="border-b border-black -mt-3 mb-3"></div>
+
+                        <div class="text-center mb-3">
+                            <h3 class="text-sm font-bold uppercase tracking-wider underline underline-offset-4">REKAPITULASI KARTU KENDALI PER SUB KEGIATAN</h3>
+                            <p class="text-[9.5pt] mt-0.5"
+                               x-text="'Tahun Anggaran ' + (lapSubKegiatanRkas[0]?.tahun_anggaran || lapTahun || '2026') + ' — Periode: ' + (lapPeriode ? getPeriodeLabel(lapPeriode) : 'Semua Periode')"></p>
+                        </div>
+
+                        <table class="w-full text-[9pt] mb-2">
+                            <tr>
+                                <td class="w-32 font-semibold align-top py-0.5">Program</td>
+                                <td class="w-3 align-top py-0.5">:</td>
+                                <td class="align-top py-0.5" x-text="lapSubKegiatanRkas[0]?.program || '-'"></td>
+                            </tr>
+                            <tr>
+                                <td class="font-semibold align-top py-0.5">Kegiatan</td>
+                                <td class="align-top py-0.5">:</td>
+                                <td class="align-top py-0.5" x-text="lapSubKegiatanRkas[0]?.kegiatan || '-'"></td>
+                            </tr>
+                            <tr>
+                                <td class="font-semibold align-top py-0.5">Sub Kegiatan</td>
+                                <td class="align-top py-0.5">:</td>
+                                <td class="font-bold align-top py-0.5" x-text="lapSubKegiatan"></td>
+                            </tr>
+                        </table>
+
+                        <table class="w-full border-collapse border border-black text-[8.5pt] print-table">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="border border-black py-1.5 px-1.5 w-8 text-center">No</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-32 text-left">Kode Rekening</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-left">Uraian Rekening</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Pagu Murni</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Pagu Aktif</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="lapPeriode ? ('Real. ' + getPeriodeLabel(lapPeriode)) : 'Real. Periode'"></th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Real. Kumulatif</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Sisa Pagu</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-14 text-right">% Serap</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-20 text-center">SPJ Valid</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(rka, idx) in lapSubKegiatanRkas" :key="'lsk-' + rka.id">
+                                    <tr>
+                                        <td class="border border-black py-1.5 px-1.5 text-center" x-text="idx + 1"></td>
+                                        <td class="border border-black py-1.5 px-1.5 font-mono whitespace-nowrap" x-text="rka.kode"></td>
+                                        <td class="border border-black py-1.5 px-1.5" x-text="rka.nama"></td>
+                                        <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(rka.pagu_murni ?? rka.pagu)"></td>
+                                        <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap font-semibold" x-text="formatRupiah(rka.pagu)"></td>
+                                        <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(getRealisasiByPeriode(rka, lapPeriode))"></td>
+                                        <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(Math.max(0, Number(rka.pagu || 0) - Number(rka.sisa || 0)))"></td>
+                                        <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap font-semibold" x-text="formatRupiah(rka.sisa)"></td>
+                                        <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="getPersenSerapan(rka).toFixed(1) + '%'"></td>
+                                        <td class="border border-black py-1.5 px-1.5 text-center whitespace-nowrap"
+                                            x-text="getRkaSpjCompliance(rka, lapPeriode).total > 0 ? (getRkaSpjCompliance(rka, lapPeriode).valid + '/' + getRkaSpjCompliance(rka, lapPeriode).total) : '-'"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-gray-100 font-bold">
+                                    <td colspan="3" class="border border-black py-1.5 px-2 text-right uppercase">JUMLAH SUB KEGIATAN</td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapSubKegiatanTotals.paguMurni)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapSubKegiatanTotals.paguAktif)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapSubKegiatanTotals.realPeriode)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapSubKegiatanTotals.realKumulatif)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapSubKegiatanTotals.sisa)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="lapSubKegiatanTotals.persen.toFixed(1) + '%'"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-center whitespace-nowrap"
+                                        x-text="lapSubKegiatanTotals.spjTotal > 0 ? (lapSubKegiatanTotals.spjValid + '/' + lapSubKegiatanTotals.spjTotal) : '-'"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+
+                        <div class="grid grid-cols-3 gap-6 pt-6 text-center text-[9.5pt]">
+                            <div>
+                                <p>Mengetahui,</p>
+                                <p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
+                                <p class="font-bold underline underline-offset-2" x-text="signers.pptkNama"></p>
+                                <p x-text="signers.pptkNip"></p>
+                            </div>
+                            <div>
+                                <p>&nbsp;</p>
+                                <p class="mb-14">Bendahara Pengeluaran,</p>
+                                <p class="font-bold underline underline-offset-2" x-text="signers.bendaharaNama"></p>
+                                <p x-text="signers.bendaharaNip"></p>
+                            </div>
+                            <div>
+                                <p x-text="(signers.tempat || 'Rantau') + ', ' + todayFormatted()"></p>
+                                <p class="mb-14">Kepala Badan / Pengguna Anggaran,</p>
+                                <p class="font-bold underline underline-offset-2" x-text="signers.paNama"></p>
+                                <p x-text="signers.paNip"></p>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                {{-- ================= MODE 3: REKAP SELURUH REKENING / SKPD ================= --}}
+                <template x-if="lapMode === 'semua' && lapFilteredRkas.length === 0">
+                    <div class="no-print py-16 text-center text-sm text-slate-400 italic">
+                        Tidak ada rekening RKA yang sesuai dengan filter Tahun / Program / Kegiatan di atas.
+                    </div>
+                </template>
+
+                <template x-if="lapMode === 'semua' && lapFilteredRkas.length > 0">
+                    <div class="space-y-4 text-[10pt] leading-snug">
+                        <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
+                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" class="w-16 h-auto">
+                            <div class="text-center flex-1">
+                                <h1 class="text-sm font-bold tracking-wide uppercase">PEMERINTAH KABUPATEN TAPIN</h1>
+                                <h2 class="text-base font-bold uppercase">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
+                                <p class="text-[9pt]">Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114</p>
+                            </div>
+                            <div class="w-16"></div>
+                        </div>
+                        <div class="border-b border-black -mt-3 mb-3"></div>
+
+                        <div class="text-center mb-3">
+                            <h3 class="text-sm font-bold uppercase tracking-wider underline underline-offset-4">REKAPITULASI KARTU KENDALI SELURUH REKENING BELANJA SKPD</h3>
+                            <p class="text-[9.5pt] mt-0.5"
+                               x-text="'Tahun Anggaran ' + (lapTahun || 'Semua TA') + ' — Periode: ' + (lapPeriode ? getPeriodeLabel(lapPeriode) : 'Semua Periode') + (lapProgram ? (' — ' + lapProgram) : '')"></p>
+                        </div>
+
+                        <table class="w-full border-collapse border border-black text-[8.5pt] print-table">
+                            <thead>
+                                <tr class="bg-gray-100">
+                                    <th class="border border-black py-1.5 px-1.5 w-8 text-center">No</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-32 text-left">Kode Rekening</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-left">Uraian Rekening</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Pagu Murni</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Pagu Aktif</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="lapPeriode ? ('Real. ' + getPeriodeLabel(lapPeriode)) : 'Real. Periode'"></th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Real. Kumulatif</th>
+                                    <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Sisa Pagu</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-14 text-right">% Serap</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-20 text-center">SPJ Valid</th>
+                                </tr>
+                            </thead>
+                            <template x-for="(grp, gIdx) in lapGroupedRkas" :key="'lgrp-' + grp.key">
+                                <tbody>
+                                    <tr class="bg-gray-200 font-bold">
+                                        <td colspan="10" class="border border-black py-1.5 px-2 text-left">
+                                            <span x-text="(gIdx + 1) + '. ' + grp.sub_kegiatan"></span>
+                                            <span class="font-normal text-[8pt]" x-text="' (' + grp.kegiatan + ')'"></span>
+                                        </td>
+                                    </tr>
+                                    <template x-for="(rka, rIdx) in grp.items" :key="'lrka-' + rka.id">
+                                        <tr>
+                                            <td class="border border-black py-1 px-1.5 text-center" x-text="rIdx + 1"></td>
+                                            <td class="border border-black py-1 px-1.5 font-mono whitespace-nowrap" x-text="rka.kode"></td>
+                                            <td class="border border-black py-1 px-1.5" x-text="rka.nama"></td>
+                                            <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(rka.pagu_murni ?? rka.pagu)"></td>
+                                            <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(rka.pagu)"></td>
+                                            <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(getRealisasiByPeriode(rka, lapPeriode))"></td>
+                                            <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(Math.max(0, Number(rka.pagu || 0) - Number(rka.sisa || 0)))"></td>
+                                            <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(rka.sisa)"></td>
+                                            <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="getPersenSerapan(rka).toFixed(1) + '%'"></td>
+                                            <td class="border border-black py-1 px-1.5 text-center whitespace-nowrap"
+                                                x-text="getRkaSpjCompliance(rka, lapPeriode).total > 0 ? (getRkaSpjCompliance(rka, lapPeriode).valid + '/' + getRkaSpjCompliance(rka, lapPeriode).total) : '-'"></td>
+                                        </tr>
+                                    </template>
+                                    <tr class="bg-gray-50 font-bold">
+                                        <td colspan="3" class="border border-black py-1 px-2 text-right">Subtotal Sub Kegiatan</td>
+                                        <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(grp.totals.paguMurni)"></td>
+                                        <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(grp.totals.paguAktif)"></td>
+                                        <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(grp.totals.realPeriode)"></td>
+                                        <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(grp.totals.realKumulatif)"></td>
+                                        <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(grp.totals.sisa)"></td>
+                                        <td class="border border-black py-1 px-1.5 text-right whitespace-nowrap" x-text="grp.totals.persen.toFixed(1) + '%'"></td>
+                                        <td class="border border-black py-1 px-1.5 text-center whitespace-nowrap"
+                                            x-text="grp.totals.spjTotal > 0 ? (grp.totals.spjValid + '/' + grp.totals.spjTotal) : '-'"></td>
+                                    </tr>
+                                </tbody>
+                            </template>
+                            <tfoot>
+                                <tr class="bg-gray-200 font-bold">
+                                    <td colspan="3" class="border border-black py-1.5 px-2 text-right uppercase">GRAND TOTAL</td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapGrandTotals.paguMurni)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapGrandTotals.paguAktif)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapGrandTotals.realPeriode)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapGrandTotals.realKumulatif)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="formatRupiah(lapGrandTotals.sisa)"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap" x-text="lapGrandTotals.persen.toFixed(1) + '%'"></td>
+                                    <td class="border border-black py-1.5 px-1.5 text-center whitespace-nowrap"
+                                        x-text="lapGrandTotals.spjTotal > 0 ? (lapGrandTotals.spjValid + '/' + lapGrandTotals.spjTotal) : '-'"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+
                         <div class="grid grid-cols-3 gap-6 pt-6 text-center text-[9.5pt]">
                             <div>
                                 <p>Mengetahui,</p>
@@ -1550,6 +1983,21 @@
                     <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Edit Transaksi Kartu Kendali</h3>
                     <button type="button" @click="editModalOpen = false" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
                 </div>
+                <template x-if="getSpjDocForTrx(editForm)">
+                    <div class="p-3.5 rounded-xl border text-xs space-y-1"
+                         :class="getSpjDocForTrx(editForm).status === 'valid'
+                            ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                            : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200'">
+                        <div class="font-bold flex items-center gap-1.5">
+                            <span x-text="getSpjDocForTrx(editForm).status === 'valid' ? 'Peringatan Guardrail: SPJ Berstatus VALID!' : 'Perhatian: Transaksi Terhubung ke Dokumen SPJ'"></span>
+                        </div>
+                        <p>
+                            Dokumen SPJ <strong x-text="getSpjDocForTrx(editForm).nomor_spj || ('#' + getSpjDocForTrx(editForm).id)"></strong>
+                            saat ini berstatus <strong class="uppercase" x-text="getSpjDocForTrx(editForm).status"></strong>.
+                            Mengubah nominal transaksi akan otomatis mengubah status SPJ menjadi <strong>Perlu Revisi</strong> beserta catatan penyesuaian.
+                        </p>
+                    </div>
+                </template>
                 <form @submit.prevent="submitEditTransaksi()" class="space-y-4">
                     <div>
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Tanggal</label>
@@ -1642,6 +2090,89 @@
                 <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800 flex justify-end">
                     <button type="button" @click="sshModalRka = null"
                             class="px-4 py-2.5 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        {{-- Modal Riwayat Pergeseran Pagu (Murni vs Perubahan) --}}
+        <div x-show="paguHistoryModalRka !== null" x-cloak
+             @keydown.escape.window="paguHistoryModalRka = null"
+             class="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div @click.away="paguHistoryModalRka = null"
+                 class="w-full max-w-3xl max-h-[85vh] flex flex-col rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
+                <div class="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3.5">
+                    <div>
+                        <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Riwayat Pergeseran Pagu Anggaran</h3>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5"
+                           x-text="paguHistoryModalRka ? (paguHistoryModalRka.kode + ' - ' + paguHistoryModalRka.nama) : ''"></p>
+                    </div>
+                    <button type="button" @click="paguHistoryModalRka = null" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
+                </div>
+
+                <template x-if="paguHistoryModalRka">
+                    <div class="space-y-4 overflow-y-auto flex-1">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Pagu Murni (Awal)</p>
+                                <p class="text-base font-bold text-slate-800 dark:text-slate-100 mt-1"
+                                   x-text="formatRupiah(paguHistoryModalRka.pagu_murni ?? paguHistoryModalRka.pagu)"></p>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Pagu Saat Ini (Aktif)</p>
+                                <p class="text-base font-bold text-[#001F5B] dark:text-[#FFC000] mt-1"
+                                   x-text="formatRupiah(paguHistoryModalRka.pagu)"></p>
+                            </div>
+                            <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Selisih Pergeseran</p>
+                                <p class="text-base font-bold mt-1"
+                                   :class="getPaguDiff(paguHistoryModalRka) > 0
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : (getPaguDiff(paguHistoryModalRka) < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600 dark:text-slate-300')"
+                                   x-text="getPaguDiff(paguHistoryModalRka) === 0 ? 'Rp 0 (Tetap)' : formatSignedRupiah(getPaguDiff(paguHistoryModalRka))"></p>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                                <thead>
+                                    <tr class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                        <th class="py-3 px-3">Tanggal</th>
+                                        <th class="py-3 px-3">Sumber</th>
+                                        <th class="py-3 px-3 text-right">Pagu Sebelum</th>
+                                        <th class="py-3 px-3 text-right">Pagu Sesudah</th>
+                                        <th class="py-3 px-3 text-right">Selisih</th>
+                                        <th class="py-3 px-3">Keterangan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                    <template x-if="!Array.isArray(paguHistoryModalRka.pagu_history) || paguHistoryModalRka.pagu_history.length === 0">
+                                        <tr>
+                                            <td colspan="6" class="py-8 text-center text-slate-400 italic">Belum ada catatan riwayat perubahan pagu.</td>
+                                        </tr>
+                                    </template>
+                                    <template x-for="(h, hIdx) in (paguHistoryModalRka.pagu_history || [])" :key="'ph-' + hIdx">
+                                        <tr>
+                                            <td class="py-2.5 px-3 whitespace-nowrap text-slate-600 dark:text-slate-300" x-text="h.tanggal || '-'"></td>
+                                            <td class="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-100" x-text="h.sumber || '-'"></td>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap text-slate-600 dark:text-slate-300" x-text="formatRupiah(h.pagu_sebelum)"></td>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-semibold text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(h.pagu_sesudah)"></td>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-bold"
+                                                :class="Number(h.selisih) > 0 ? 'text-emerald-600 dark:text-emerald-400' : (Number(h.selisih) < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500')"
+                                                x-text="formatSignedRupiah(h.selisih)"></td>
+                                            <td class="py-2.5 px-3 text-slate-600 dark:text-slate-300" x-text="h.keterangan || '-'"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+                    <button type="button" @click="paguHistoryModalRka = null"
+                            class="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
                         Tutup
                     </button>
                 </div>
@@ -1805,13 +2336,21 @@
 <script>
     window.kartuKendaliApp = function () {
         const SIGNERS_STORAGE_KEY = 'kartu_kendali_signers_v1';
+        const masterPejabatPresets = @json($pejabatPresets);
+        const formatMasterNip = (nip, pangkat = '') => {
+            const cleanNip = String(nip || '').trim();
+            const cleanPangkat = String(pangkat || '').trim();
+            const nipText = cleanNip ? (cleanNip.toUpperCase().startsWith('NIP') ? cleanNip : ('NIP ' + cleanNip)) : '';
+            if (cleanPangkat && nipText) return `${cleanPangkat} \u2022 ${nipText}`;
+            return cleanPangkat || nipText;
+        };
         const DEFAULT_SIGNERS = {
-            pptkNama: 'SITI NUR AZIZAH, S.Kom.',
-            pptkNip: 'NIP 198501122009042004',
-            bendaharaNama: 'MUHAMMAD SYAHDANI, S.Ak.',
-            bendaharaNip: 'NIP 197509012009011006',
-            paNama: 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.',
-            paNip: 'Pembina Tingkat I / IV/b \u2022 NIP 198405222008031001',
+            pptkNama: masterPejabatPresets?.pptk?.nama || 'SITI NUR AZIZAH, S.Kom.',
+            pptkNip: formatMasterNip(masterPejabatPresets?.pptk?.nip || '198501122009042004'),
+            bendaharaNama: masterPejabatPresets?.bendahara?.nama || 'MUHAMMAD SYAHDANI, S.Ak.',
+            bendaharaNip: formatMasterNip(masterPejabatPresets?.bendahara?.nip || '197509012009011006'),
+            paNama: masterPejabatPresets?.pa?.nama || 'Dr. H. MEIDY HARRIS PRAYOGA, S.E., M.E., CGRE.',
+            paNip: formatMasterNip(masterPejabatPresets?.pa?.nip || '198405222008031001', masterPejabatPresets?.pa?.pangkat || 'Pembina Tingkat I / IV/b'),
             tempat: 'Rantau',
         };
 
@@ -1830,6 +2369,7 @@
             // Tab 1: Dashboard & Monitoring
             dashViewMode: 'all',
             dashFilterTahun: '',
+            dashFilterPeriode: '',
             dashFilterProgram: '',
             dashFilterKegiatan: '',
             dashFilterSubKegiatan: '',
@@ -1845,6 +2385,7 @@
             trxRkaId: '',
             trxSelectedItemIdx: '',
             trxItemVolume: 1,
+            trxSshUsages: [],
             trxTanggal: new Date().toISOString().split('T')[0],
             trxUraian: '',
             trxTemplateSpj: '',
@@ -1867,6 +2408,7 @@
             deletingSelectedRka: false,
             deletingAllRka: false,
             sshModalRka: null,
+            paguHistoryModalRka: null,
             manualRkaModalOpen: false,
             manualRkaSaving: false,
             manualRkaForm: {
@@ -1895,6 +2437,8 @@
             },
 
             // Tab 4: Laporan & Pejabat Penandatangan
+            lapMode: 'rekening',
+            lapPeriode: '',
             lapTahun: '',
             lapProgram: '',
             lapKegiatan: '',
@@ -1930,8 +2474,8 @@
 
             resetSigners() {
                 this.signers = { ...DEFAULT_SIGNERS };
-                this.saveSigners();
-                this.notify('Pejabat penandatangan dikembalikan ke pengaturan default.');
+                try { localStorage.removeItem(SIGNERS_STORAGE_KEY); } catch (e) {}
+                this.notify('Pejabat penandatangan disinkronkan dari Master Pejabat default.');
             },
 
             notify(message, type = 'success') {
@@ -1946,6 +2490,160 @@
                     minimumFractionDigits: 0,
                     maximumFractionDigits: 0,
                 }).format(Number(n) || 0);
+            },
+
+            formatSignedRupiah(n) {
+                const num = Number(n) || 0;
+                const prefix = num > 0 ? '+' : (num < 0 ? '-' : '');
+                return prefix + this.formatRupiah(Math.abs(num));
+            },
+
+            formatVol(v) {
+                const num = Number(v) || 0;
+                return new Intl.NumberFormat('id-ID', {
+                    minimumFractionDigits: 0,
+                    maximumFractionDigits: 2,
+                }).format(num);
+            },
+
+            getPeriodeLabel(periodeKey) {
+                if (!periodeKey) return 'Semua Periode';
+                if (periodeKey === 'tw:1') return 'Triwulan I';
+                if (periodeKey === 'tw:2') return 'Triwulan II';
+                if (periodeKey === 'tw:3') return 'Triwulan III';
+                if (periodeKey === 'tw:4') return 'Triwulan IV';
+                if (periodeKey.startsWith('m:')) {
+                    const m = Number(periodeKey.slice(2));
+                    const months = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                    return months[m] || periodeKey;
+                }
+                return periodeKey;
+            },
+
+            filterTransaksisByPeriode(list, periodeKey) {
+                if (!Array.isArray(list)) return [];
+                if (!periodeKey) return list;
+                return list.filter(trx => {
+                    const match = String(trx?.tanggal || '').match(/^\d{4}-(\d{2})/);
+                    if (!match) return false;
+                    const month = Number(match[1]);
+                    if (periodeKey.startsWith('tw:')) {
+                        const tw = Number(periodeKey.slice(3));
+                        const minM = ((tw - 1) * 3) + 1;
+                        const maxM = tw * 3;
+                        return month >= minM && month <= maxM;
+                    }
+                    if (periodeKey.startsWith('m:')) {
+                        return month === Number(periodeKey.slice(2));
+                    }
+                    return true;
+                });
+            },
+
+            getTransaksisForRkaByPeriode(rkaId, periodeKey) {
+                const all = this.getTransaksisForRka(rkaId);
+                return this.filterTransaksisByPeriode(all, periodeKey);
+            },
+
+            getRealisasiByPeriode(rka, periodeKey) {
+                if (!rka) return 0;
+                if (!periodeKey) {
+                    return Math.max(0, Number(rka.pagu || 0) - Number(rka.sisa || 0));
+                }
+                return this.getTransaksisForRkaByPeriode(rka.id, periodeKey)
+                    .reduce((sum, t) => sum + (Number(t.jumlah) || 0), 0);
+            },
+
+            getPersenSerapanByPeriode(rka, periodeKey) {
+                const pagu = Number(rka?.pagu || 0);
+                if (pagu <= 0) return 0;
+                const real = this.getRealisasiByPeriode(rka, periodeKey);
+                return Math.min(100, (real / pagu) * 100);
+            },
+
+            hasPaguShift(rka) {
+                if (!rka || rka.pagu_murni === null || rka.pagu_murni === undefined) return false;
+                return Number(rka.pagu_murni) > 0 && Math.abs(Number(rka.pagu || 0) - Number(rka.pagu_murni || 0)) >= 0.01;
+            },
+
+            getPaguDiff(rka) {
+                if (!rka) return 0;
+                const murni = rka.pagu_murni !== null && rka.pagu_murni !== undefined ? Number(rka.pagu_murni) : Number(rka.pagu || 0);
+                return Math.round((Number(rka.pagu || 0) - murni) * 100) / 100;
+            },
+
+            openPaguHistoryModal(rka) {
+                this.paguHistoryModalRka = rka;
+            },
+
+            getRkaSpjCompliance(rka, periodeKey = '') {
+                const list = this.getTransaksisForRkaByPeriode(rka?.id, periodeKey);
+                let valid = 0;
+                let revisi = 0;
+                let menunggu = 0;
+                let draft = 0;
+                let belum = 0;
+                list.forEach(trx => {
+                    const doc = this.getSpjDocForTrx(trx);
+                    if (doc) {
+                        if (doc.status === 'valid') valid++;
+                        else if (doc.status === 'revisi') revisi++;
+                        else if (doc.status === 'menunggu_periksa') menunggu++;
+                        else draft++;
+                    } else if (this.hasSavedSpj(trx)) {
+                        draft++;
+                    } else {
+                        belum++;
+                    }
+                });
+                return { total: list.length, valid, revisi, menunggu, draft, belum };
+            },
+
+            getSpjPrintStatusLabel(trx) {
+                const doc = this.getSpjDocForTrx(trx);
+                if (doc) {
+                    if (doc.status === 'valid') return 'SPJ Valid';
+                    if (doc.status === 'revisi') return 'Revisi';
+                    if (doc.status === 'menunggu_periksa') return 'Menunggu';
+                    return 'Draft SPJ';
+                }
+                return this.hasSavedSpj(trx) ? 'Draft SPJ' : 'Belum SPJ';
+            },
+
+            getSshVolumeStats(rka, itemIndex, includeCurrentDraft = true) {
+                const idx = Number(itemIndex);
+                const item = (rka && Array.isArray(rka.rincian_items)) ? rka.rincian_items[idx] : null;
+                if (!item) {
+                    return { koefisienPagu: 0, volumeTerpakai: 0, sisaVolume: 0 };
+                }
+                const koefisienPagu = Number(item.koefisien || 0);
+                const itemUraian = String(item.uraian || '').trim().toLowerCase();
+                let volumeTerpakai = 0;
+
+                this.getTransaksisForRka(rka.id).forEach(trx => {
+                    if (!Array.isArray(trx.ssh_usage)) return;
+                    trx.ssh_usage.forEach(u => {
+                        const matchByIdx = u.item_index !== null && u.item_index !== undefined && Number(u.item_index) === idx;
+                        const matchByName = (u.item_index === null || u.item_index === undefined) && String(u.uraian || '').trim().toLowerCase() === itemUraian;
+                        if (matchByIdx || matchByName) {
+                            volumeTerpakai += Number(u.volume) || 0;
+                        }
+                    });
+                });
+
+                if (includeCurrentDraft && this.selectedTrxRka && Number(this.selectedTrxRka.id) === Number(rka.id)) {
+                    (this.trxSshUsages || []).forEach(u => {
+                        const matchByIdx = u.item_index !== null && u.item_index !== undefined && Number(u.item_index) === idx;
+                        const matchByName = (u.item_index === null || u.item_index === undefined) && String(u.uraian || '').trim().toLowerCase() === itemUraian;
+                        if (matchByIdx || matchByName) {
+                            volumeTerpakai += Number(u.volume) || 0;
+                        }
+                    });
+                }
+
+                volumeTerpakai = Math.round(volumeTerpakai * 10000) / 10000;
+                const sisaVolume = Math.round((koefisienPagu - volumeTerpakai) * 10000) / 10000;
+                return { koefisienPagu, volumeTerpakai, sisaVolume };
             },
 
             formatInputRupiah(val) {
@@ -1977,7 +2675,7 @@
 
             get dashSourceRkas() {
                 if (this.dashViewMode === 'realized') {
-                    return this.rkas.filter(r => (Number(r.pagu) - Number(r.sisa)) > 0);
+                    return this.rkas.filter(r => this.getRealisasiByPeriode(r, this.dashFilterPeriode) > 0);
                 }
                 return this.rkas;
             },
@@ -2066,7 +2764,7 @@
                     const sisa = Number(rka.sisa || 0);
                     grp.totalPagu += pagu;
                     grp.totalSisa += sisa;
-                    grp.totalTerserap += Math.max(0, pagu - sisa);
+                    grp.totalTerserap += this.getRealisasiByPeriode(rka, this.dashFilterPeriode);
                 }
                 return Array.from(map.values());
             },
@@ -2075,9 +2773,10 @@
                 const list = this.dashFilteredRkas;
                 const totalPagu = list.reduce((sum, r) => sum + Number(r.pagu || 0), 0);
                 const totalSisa = list.reduce((sum, r) => sum + Number(r.sisa || 0), 0);
-                const totalTerserap = Math.max(0, totalPagu - totalSisa);
+                const totalTerserap = list.reduce((sum, r) => sum + this.getRealisasiByPeriode(r, this.dashFilterPeriode), 0);
                 const persenTerserap = totalPagu > 0 ? Math.min(100, (totalTerserap / totalPagu) * 100) : 0;
                 const countSubKegiatan = new Set(list.map(r => r.sub_kegiatan).filter(Boolean)).size;
+                const countTransaksi = list.reduce((sum, r) => sum + this.getTransaksisForRkaByPeriode(r.id, this.dashFilterPeriode).length, 0);
                 return {
                     totalPagu,
                     totalTerserap,
@@ -2085,6 +2784,7 @@
                     totalSisa,
                     countSubKegiatan,
                     countRekening: list.length,
+                    countTransaksi,
                 };
             },
 
@@ -2114,6 +2814,13 @@
                 const vol = Math.max(0.01, Number(this.trxItemVolume || 1));
                 const harga = Number(comp.harga_satuan || 0);
                 return Math.round(harga * vol * 100) / 100;
+            },
+
+            get selectedSshVolStats() {
+                if (!this.selectedTrxRka || this.trxSelectedItemIdx === '') {
+                    return { koefisienPagu: 0, volumeTerpakai: 0, sisaVolume: 0 };
+                }
+                return this.getSshVolumeStats(this.selectedTrxRka, Number(this.trxSelectedItemIdx), true);
             },
 
             get trxSimulasi() {
@@ -2202,7 +2909,16 @@
                 if (this.lapProgram) params.set('program', this.lapProgram);
                 if (this.lapKegiatan) params.set('kegiatan', this.lapKegiatan);
                 if (this.lapSubKegiatan) params.set('sub_kegiatan', this.lapSubKegiatan);
-                if (this.lapRkaId) params.set('rka_id', this.lapRkaId);
+                if (this.lapMode === 'rekening' && this.lapRkaId) params.set('rka_id', this.lapRkaId);
+                if (this.lapPeriode && this.lapPeriode.startsWith('tw:')) {
+                    params.set('periode_tipe', 'triwulan');
+                    params.set('triwulan', this.lapPeriode.slice(3));
+                } else if (this.lapPeriode && this.lapPeriode.startsWith('m:')) {
+                    params.set('periode_tipe', 'bulan');
+                    params.set('bulan', this.lapPeriode.slice(2));
+                } else {
+                    params.set('periode_tipe', 'semua');
+                }
                 const qs = params.toString();
                 return qs ? `${base}?${qs}` : base;
             },
@@ -2210,6 +2926,91 @@
             get selectedLapRka() {
                 if (!this.lapRkaId) return null;
                 return this.rkas.find(r => Number(r.id) === Number(this.lapRkaId)) || null;
+            },
+
+            get lapFilteredRkas() {
+                return this.filterRekeningsByHierarchy(
+                    this.lapSourceByTahun,
+                    this.lapProgram,
+                    this.lapKegiatan,
+                    this.lapSubKegiatan
+                );
+            },
+
+            get lapSubKegiatanRkas() {
+                if (!this.lapSubKegiatan) return [];
+                return this.filterRekeningsByHierarchy(
+                    this.lapSourceByTahun,
+                    this.lapProgram,
+                    this.lapKegiatan,
+                    this.lapSubKegiatan
+                );
+            },
+
+            calcReportTotals(rkaList) {
+                const acc = {
+                    paguMurni: 0,
+                    paguAktif: 0,
+                    realPeriode: 0,
+                    realKumulatif: 0,
+                    sisa: 0,
+                    persen: 0,
+                    spjValid: 0,
+                    spjTotal: 0,
+                };
+                (rkaList || []).forEach(rka => {
+                    const pagu = Number(rka.pagu || 0);
+                    const murni = rka.pagu_murni !== null && rka.pagu_murni !== undefined ? Number(rka.pagu_murni) : pagu;
+                    const sisa = Number(rka.sisa || 0);
+                    const comp = this.getRkaSpjCompliance(rka, this.lapPeriode);
+                    acc.paguMurni += murni;
+                    acc.paguAktif += pagu;
+                    acc.realPeriode += this.getRealisasiByPeriode(rka, this.lapPeriode);
+                    acc.realKumulatif += Math.max(0, pagu - sisa);
+                    acc.sisa += sisa;
+                    acc.spjValid += comp.valid;
+                    acc.spjTotal += comp.total;
+                });
+                acc.persen = acc.paguAktif > 0 ? Math.min(100, (acc.realKumulatif / acc.paguAktif) * 100) : 0;
+                return acc;
+            },
+
+            get lapSubKegiatanTotals() {
+                return this.calcReportTotals(this.lapSubKegiatanRkas);
+            },
+
+            get lapGroupedRkas() {
+                const map = new Map();
+                this.lapFilteredRkas.forEach(rka => {
+                    const key = `${rka.program || ''}|||${rka.kegiatan || ''}|||${rka.sub_kegiatan || ''}`;
+                    if (!map.has(key)) {
+                        map.set(key, {
+                            key,
+                            program: rka.program || '-',
+                            kegiatan: rka.kegiatan || '-',
+                            sub_kegiatan: rka.sub_kegiatan || '-',
+                            items: [],
+                            totals: null,
+                        });
+                    }
+                    map.get(key).items.push(rka);
+                });
+                const groups = Array.from(map.values());
+                groups.forEach(g => {
+                    g.totals = this.calcReportTotals(g.items);
+                });
+                return groups;
+            },
+
+            get lapGrandTotals() {
+                return this.calcReportTotals(this.lapFilteredRkas);
+            },
+
+            get canPrintLaporan() {
+                if (this.lapMode === 'rekening') return Boolean(this.selectedLapRka);
+                if (this.lapMode === 'sub_kegiatan') return Boolean(this.lapSubKegiatan && this.lapSubKegiatanRkas.length > 0);
+                if (this.lapMode === 'semua') return this.lapFilteredRkas.length > 0;
+                return false;
             },
 
             getSpjDocForTrx(trx) {
@@ -2321,6 +3122,7 @@
 
             resetDashFilters() {
                 this.dashFilterTahun = '';
+                this.dashFilterPeriode = '';
                 this.dashFilterProgram = '';
                 this.dashFilterKegiatan = '';
                 this.dashFilterSubKegiatan = '';
@@ -2336,6 +3138,7 @@
                 this.trxRkaId = '';
                 this.trxSelectedItemIdx = '';
                 this.trxItemVolume = 1;
+                this.trxSshUsages = [];
                 this.trxTemplateSpj = '';
             },
 
@@ -2437,6 +3240,7 @@
             onTrxRkaChanged() {
                 this.trxSelectedItemIdx = '';
                 this.trxItemVolume = 1;
+                this.trxSshUsages = [];
                 this.trxTemplateSpj = this.detectSpjTemplateByRka(this.selectedTrxRka);
             },
 
@@ -2445,6 +3249,7 @@
                 this.trxJumlah = '';
                 this.trxSelectedItemIdx = '';
                 this.trxItemVolume = 1;
+                this.trxSshUsages = [];
             },
 
             resetMasterFilters() {
@@ -2466,6 +3271,8 @@
             },
 
             quickPrintLaporan(rka) {
+                this.lapMode = 'rekening';
+                this.lapPeriode = this.dashFilterPeriode || '';
                 this.lapTahun = rka.tahun_anggaran || '';
                 this.lapProgram = rka.program || '';
                 this.lapKegiatan = rka.kegiatan || '';
@@ -2479,25 +3286,55 @@
                 return `${comp.uraian}${labelSpec} - ${vol} ${comp.satuan || 'unit'} @ ${this.formatRupiah(harga)}`;
             },
 
+            buildSshUsageEntry(comp, idx, vol) {
+                const harga = Number(comp.harga_satuan || 0);
+                const subtotal = Math.round(harga * vol * 100) / 100;
+                return {
+                    item_index: Number(idx),
+                    uraian: comp.uraian || '',
+                    spesifikasi: comp.spesifikasi || '',
+                    satuan: comp.satuan || 'unit',
+                    volume: vol,
+                    harga_satuan: harga,
+                    subtotal,
+                };
+            },
+
             applyRkaItemHelper() {
                 const comp = this.selectedTrxSshItem;
                 if (!comp) return;
                 const vol = Math.max(0.01, Number(this.trxItemVolume || 1));
-                const harga = Number(comp.harga_satuan || 0);
-                this.trxUraian = this.formatSshLine(comp, vol, harga);
-                this.trxJumlah = this.calculatedSshSubtotal;
+                const entry = this.buildSshUsageEntry(comp, this.trxSelectedItemIdx, vol);
+                this.trxSshUsages = [entry];
+                this.trxUraian = this.formatSshLine(comp, vol, entry.harga_satuan);
+                this.trxJumlah = entry.subtotal;
             },
 
             appendRkaItemHelper() {
                 const comp = this.selectedTrxSshItem;
                 if (!comp) return;
                 const vol = Math.max(0.01, Number(this.trxItemVolume || 1));
-                const harga = Number(comp.harga_satuan || 0);
-                const line = this.formatSshLine(comp, vol, harga);
+                const entry = this.buildSshUsageEntry(comp, this.trxSelectedItemIdx, vol);
+                this.trxSshUsages = [...this.trxSshUsages, entry];
+                const line = this.formatSshLine(comp, vol, entry.harga_satuan);
                 const existingText = (this.trxUraian || '').trim();
                 this.trxUraian = existingText ? `${existingText}\n${line}` : line;
                 const currentAmount = Number(this.trxJumlah) || 0;
-                this.trxJumlah = Math.round((currentAmount + this.calculatedSshSubtotal) * 100) / 100;
+                this.trxJumlah = Math.round((currentAmount + entry.subtotal) * 100) / 100;
+            },
+
+            removeSshUsage(uIdx) {
+                const removed = this.trxSshUsages[uIdx];
+                if (!removed) return;
+                this.trxSshUsages.splice(uIdx, 1);
+                const currentAmount = Number(this.trxJumlah) || 0;
+                const nextAmount = Math.max(0, Math.round((currentAmount - Number(removed.subtotal || 0)) * 100) / 100);
+                this.trxJumlah = nextAmount > 0 ? nextAmount : '';
+                if (this.trxSshUsages.length > 0) {
+                    this.trxUraian = this.trxSshUsages
+                        .map(u => this.formatSshLine(u, u.volume, u.harga_satuan))
+                        .join('\n');
+                }
             },
 
             useFullRemainingBalance() {
@@ -2546,6 +3383,7 @@
                             kode: rka ? rka.kode : '',
                             tanggal: this.trxTanggal,
                             uraian: this.trxUraian,
+                            ssh_usage: this.trxSshUsages.length > 0 ? this.trxSshUsages : null,
                             template_spj: chosenTemplate || null,
                             jumlah: Number(this.trxJumlah),
                         }),
@@ -2558,6 +3396,7 @@
                         this.trxJumlah = '';
                         this.trxSelectedItemIdx = '';
                         this.trxItemVolume = 1;
+                        this.trxSshUsages = [];
                         if (json.rka && !this.expandedRkaIds.includes(json.rka.id)) {
                             this.expandedRkaIds.push(json.rka.id);
                         }
@@ -2594,7 +3433,7 @@
                 this.editModalOpen = true;
             },
 
-            async submitEditTransaksi() {
+            async submitEditTransaksi(confirmRevisiSpj = false) {
                 this.editSaving = true;
                 try {
                     const res = await fetch(`/kartu-kendali/${this.editForm.id}`, {
@@ -2609,13 +3448,31 @@
                             uraian: this.editForm.uraian,
                             template_spj: this.editForm.template_spj || null,
                             jumlah: Number(this.editForm.jumlah),
+                            confirm_revisi_spj: Boolean(confirmRevisiSpj),
                         }),
                     });
-                    const json = await res.json();
+                    const json = await res.json().catch(() => ({}));
+                    if (res.status === 409 && json.requires_confirmation) {
+                        this.editSaving = false;
+                        if (confirm(json.message || 'Transaksi memiliki SPJ VALID. Ubah nominal dan set SPJ menjadi Perlu Revisi?')) {
+                            return await this.submitEditTransaksi(true);
+                        }
+                        return;
+                    }
                     if (res.ok) {
                         this.syncRkaUpdate(json.rka, json.rka_transaksis);
+                        if (json.spj_document) {
+                            this.spjDocsByTrx = {
+                                ...this.spjDocsByTrx,
+                                [String(this.editForm.id)]: json.spj_document,
+                            };
+                        }
                         this.editModalOpen = false;
-                        this.notify('Transaksi berhasil diperbarui.');
+                        this.notify(
+                            json.spj_auto_revisi
+                                ? 'Transaksi diperbarui & status SPJ terkait otomatis berubah menjadi Perlu Revisi.'
+                                : 'Transaksi berhasil diperbarui.'
+                        );
                     } else {
                         this.notify(json.message || 'Gagal memperbarui transaksi.', 'error');
                     }
@@ -2626,18 +3483,35 @@
                 }
             },
 
-            async deleteTransaksi(trx) {
-                if (!confirm('Hapus transaksi ini? Sisa saldo RKA akan otomatis dihitung ulang.')) return;
+            async deleteTransaksi(trx, confirmDeleteValidSpj = false) {
+                if (!confirmDeleteValidSpj && !confirm('Hapus transaksi ini? Sisa saldo RKA akan otomatis dihitung ulang.')) return;
                 try {
-                    const res = await fetch(`/kartu-kendali/${trx.id}`, {
+                    const delUrl = confirmDeleteValidSpj
+                        ? `/kartu-kendali/${trx.id}?confirm_delete_valid_spj=1`
+                        : `/kartu-kendali/${trx.id}`;
+                    const res = await fetch(delUrl, {
                         method: 'DELETE',
                         headers: {
+                            'Content-Type': 'application/json',
                             'Accept': 'application/json',
                             'X-CSRF-TOKEN': this.csrfToken,
                         },
+                        body: JSON.stringify({
+                            confirm_delete_valid_spj: Boolean(confirmDeleteValidSpj),
+                        }),
                     });
-                    const json = await res.json();
+                    const json = await res.json().catch(() => ({}));
+                    if (res.status === 409 && json.requires_confirmation) {
+                        if (confirm(json.message || 'Transaksi memiliki SPJ VALID. Yakin hapus?')) {
+                            return await this.deleteTransaksi(trx, true);
+                        }
+                        return;
+                    }
                     if (res.ok) {
+                        const updatedDocs = { ...this.spjDocsByTrx };
+                        delete updatedDocs[String(trx.id)];
+                        delete updatedDocs[Number(trx.id)];
+                        this.spjDocsByTrx = updatedDocs;
                         this.syncRkaUpdate(json.rka, json.rka_transaksis);
                         this.notify(json.message || 'Transaksi berhasil dihapus.');
                     } else {
