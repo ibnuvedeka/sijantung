@@ -85,7 +85,7 @@
                         onclick="window.__activeSpjSaveDraft && window.__activeSpjSaveDraft()"
                         class="px-3.5 py-2 rounded-lg text-sm font-semibold border shadow-xs flex items-center gap-2 transition-colors {{ $isSpjLocked ? 'border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75' : 'border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white' }}">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                    <span id="btn-simpan-draft-label">{{ $isSpjLocked ? 'Terkunci (Valid)' : 'Simpan Draft SPJ' }}</span>
+                    <span id="btn-simpan-draft-label">{{ $isSpjLocked ? 'Terkunci (Selesai)' : 'Simpan Draft SPJ' }}</span>
                 </button>
                 <button type="button" id="btn-cetak" onclick="window.__activeSpjCetak && window.__activeSpjCetak()"
                         class="bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] px-4 py-2 rounded-lg shadow-xs text-sm font-semibold flex items-center gap-2 transition-colors">
@@ -193,7 +193,6 @@
                 spjDocCatatanRevisi: initialSpjDoc?.catatan_revisi || '',
                 spjDocVerifier: initialSpjDoc?.verifier?.name || '',
                 isLocked: Boolean(initialSpjDoc?.is_locked),
-                nomorBku: initialSpjDoc?.nomor_bku || initialSpjDoc?.payload?.nomorBku || '',
 
                 init() {
                     window.__activeSpjSaveDraft = () => this.simpanDraftSpj(false);
@@ -212,9 +211,6 @@
                         }
                         if (initialSpjDoc.payload && typeof initialSpjDoc.payload === 'object') {
                             this.hydrateDraftPayload(initialSpjDoc.payload);
-                        }
-                        if (initialSpjDoc.nomor_bku) {
-                            this.nomorBku = initialSpjDoc.nomor_bku;
                         }
                         this.draftStatus = `Dokumen SPJ #${initialSpjDoc.id} dimuat.`;
                         this.draftStatusType = 'success';
@@ -309,6 +305,54 @@
                     if (trx) this.applyTransaksi(trx);
                 },
 
+                get selectedTrxSshUsage() {
+                    if (!this.selectedTransaksiId) return [];
+                    const trx = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
+                    return Array.isArray(trx?.ssh_usage)
+                        ? trx.ssh_usage.filter(u => u && (Number(u.volume) > 0 || Number(u.harga_satuan) > 0 || Number(u.subtotal) > 0))
+                        : [];
+                },
+
+                buildRowsFromSshUsage(trx, matchedRka) {
+                    const sshUsage = Array.isArray(trx?.ssh_usage)
+                        ? trx.ssh_usage.filter(u => u && (Number(u.volume) > 0 || Number(u.harga_satuan) > 0 || Number(u.subtotal) > 0))
+                        : [];
+                    if (sshUsage.length === 0) return [];
+                    const rkaItems = Array.isArray(matchedRka?.rincian_items) ? matchedRka.rincian_items : [];
+                    return sshUsage.map(u => {
+                        const rkaComp = (u.item_index !== null && u.item_index !== undefined && u.item_index !== '')
+                            ? rkaItems[Number(u.item_index)]
+                            : null;
+                        const labelText = `${u.kelompok || rkaComp?.kelompok || ''} ${u.uraian || rkaComp?.uraian || ''} ${u.spesifikasi || rkaComp?.spesifikasi || ''}`.toLowerCase();
+                        const peran = (labelText.includes('pembawa acara') || /\bmc\b/.test(labelText)) ? 'Pembawa Acara (MC)' : 'Moderator';
+                        const vol = Number(u.volume) > 0 ? Number(u.volume) : 1;
+                        const harga = Math.round(Number(u.harga_satuan) || (Number(u.subtotal) > 0 ? Number(u.subtotal) / vol : 0));
+                        return {
+                            peran,
+                            nama: '',
+                            instansi: '',
+                            nipNik: '',
+                            bank: 'Bank Kalsel',
+                            noRek: '',
+                            volume: vol,
+                            honorSatuan: harga,
+                            tarifPph: this.defaultTarifPph,
+                        };
+                    });
+                },
+
+                applySelectedTrxSshUsage() {
+                    const trx = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
+                    if (!trx) return;
+                    const matchedRka = this.rkas.find(r => Number(r.id) === Number(trx.rka_id)) || trx.rka;
+                    const rows = this.buildRowsFromSshUsage(trx, matchedRka);
+                    if (rows.length > 0) {
+                        this.penerimas = rows;
+                        this.draftStatus = `${rows.length} baris tarif moderator/MC diisi otomatis dari SSH/SBU Kartu Kendali. Lengkapi Nama, Instansi & Rekening.`;
+                        this.draftStatusType = 'success';
+                    }
+                },
+
                 applyTransaksi(trx) {
                     const matchedRka = this.rkas.find(r => Number(r.id) === Number(trx.rka_id)) || trx.rka;
                     if (matchedRka) this.selectRkaRecord(matchedRka);
@@ -320,6 +364,26 @@
                         this.keperluan = trx.uraian;
                         this.namaAcara = trx.uraian.split('\n')[0];
                     }
+
+                    const savedPayload = (trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0)
+                        ? trx.spj_payload
+                        : (Number(trx.id) === Number(initialTrxId) && initialTrxPayload && typeof initialTrxPayload === 'object' ? initialTrxPayload : null);
+
+                    if (savedPayload) {
+                        this.hydrateDraftPayload(savedPayload);
+                        this.draftStatus = 'Draft SPJ tersimpan otomatis dimuat.';
+                        this.draftStatusType = 'success';
+                        return;
+                    }
+
+                    const sshRows = this.buildRowsFromSshUsage(trx, matchedRka);
+                    if (sshRows.length > 0) {
+                        this.penerimas = sshRows;
+                        this.draftStatus = `${sshRows.length} baris tarif moderator/MC diisi otomatis dari SSH/SBU Kartu Kendali. Lengkapi Nama, Instansi & Rekening.`;
+                        this.draftStatusType = 'success';
+                        return;
+                    }
+
                     const nominal = Math.round(Number(trx.jumlah) || 0);
                     if (nominal > 0) {
                         const base = this.penerimas[0] || {
@@ -338,18 +402,7 @@
                             this.penerimas = [{ ...base, volume: 1, honorSatuan: nominal }];
                         }
                     }
-
-                    const savedPayload = (trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0)
-                        ? trx.spj_payload
-                        : (Number(trx.id) === Number(initialTrxId) && initialTrxPayload && typeof initialTrxPayload === 'object' ? initialTrxPayload : null);
-
-                    if (savedPayload) {
-                        this.hydrateDraftPayload(savedPayload);
-                        this.draftStatus = 'Draft SPJ tersimpan otomatis dimuat.';
-                        this.draftStatusType = 'success';
-                    } else {
-                        this.draftStatus = '';
-                    }
+                    this.draftStatus = '';
                 },
 
                 buildDraftPayload() {
@@ -366,7 +419,6 @@
                         noSuratTugas: this.noSuratTugas,
                         tglSuratTugas: this.tglSuratTugas,
                         tglKuitansi: this.tglKuitansi,
-                        nomorBku: this.nomorBku,
                         defaultTarifPph: Number(this.defaultTarifPph) || 0,
                         keperluan: this.keperluan,
                         penerimas: (this.penerimas || []).map(row => ({ ...row })),
@@ -379,7 +431,7 @@
                     const fields = [
                         'program', 'selectedKegiatan', 'selectedSubKegiatan', 'selectedRkaId',
                         'rekBelanja', 'kodeRekening', 'namaAcara', 'tglAcara', 'tempatAcara',
-                        'noSuratTugas', 'tglSuratTugas', 'tglKuitansi', 'nomorBku', 'defaultTarifPph', 'keperluan',
+                        'noSuratTugas', 'tglSuratTugas', 'tglKuitansi', 'defaultTarifPph', 'keperluan',
                     ];
                     fields.forEach(k => {
                         if (p[k] !== undefined && p[k] !== null) {
@@ -411,7 +463,7 @@
                     if (this.isLocked) {
                         btn.disabled = true;
                         btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75 shadow-xs flex items-center gap-2 transition-colors';
-                        lbl.textContent = 'Terkunci (Valid)';
+                        lbl.textContent = 'Terkunci (Selesai)';
                     } else {
                         btn.disabled = false;
                         btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-2 transition-colors';
@@ -431,7 +483,7 @@
 
                 async simpanDraftSpj(silent = false) {
                     if (this.isLocked) {
-                        const lockMsg = 'Dokumen SPJ ini berstatus VALID dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk mengubahnya.';
+                        const lockMsg = 'Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk memperbaikinya.';
                         this.draftStatus = lockMsg;
                         this.draftStatusType = 'error';
                         if (!silent) alert(lockMsg);
@@ -457,7 +509,6 @@
                                 rka_id: rkaIdNumeric,
                                 template_spj: 'spj_moderator',
                                 nomor_spj: this.noSuratTugas || null,
-                                nomor_bku: this.nomorBku || null,
                                 tanggal_spj: this.tglKuitansi || null,
                                 kode_rekening: this.kodeRekening || null,
                                 sub_kegiatan: this.selectedSubKegiatan || null,
@@ -475,7 +526,7 @@
                         if (res.status === 423 || json.locked) {
                             this.isLocked = true;
                             this.syncLockButtonUi();
-                            const lockMsg = json.message || 'Dokumen SPJ ini berstatus VALID dan terkunci.';
+                            const lockMsg = json.message || 'Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci.';
                             this.draftStatus = lockMsg;
                             this.draftStatusType = 'error';
                             if (!silent) alert(lockMsg);
@@ -739,7 +790,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                         </svg>
                         <p class="leading-relaxed">
-                            <strong>Dokumen SPJ ini berstatus VALID dan terkunci</strong> agar tidak berubah tidak sengaja. Gunakan tombol <strong>'Buka Kunci'</strong> di Monitoring SPJ jika perlu revisi.
+                            <strong>Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci</strong> agar tidak berubah tidak sengaja. Gunakan tombol <strong>'Buka Kunci untuk Perbaikan'</strong> di Monitoring SPJ jika perlu perbaikan.
                         </p>
                     </div>
                     <div>
@@ -763,11 +814,11 @@
                         <span class="font-bold uppercase tracking-wider" x-text="'Arsip SPJ #' + spjDocId"></span>
                         <span class="px-2 py-0.5 rounded font-bold uppercase text-[10px]"
                               :class="spjDocStatus === 'revisi' ? 'bg-rose-600 text-white' : (spjDocStatus === 'valid' ? 'bg-emerald-600 text-white' : 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]')"
-                              x-text="spjDocStatus === 'revisi' ? 'Perlu Revisi' : (spjDocStatus === 'valid' ? 'Valid' : (spjDocStatus === 'menunggu_periksa' ? 'Menunggu Periksa' : 'Draft'))"></span>
+                              x-text="spjDocStatus === 'revisi' ? 'Perlu Perbaikan' : (spjDocStatus === 'valid' ? 'Selesai / Siap Serah' : (spjDocStatus === 'menunggu_periksa' ? 'Cek Internal' : 'Draft'))"></span>
                     </div>
                     <template x-if="spjDocStatus === 'revisi' && spjDocCatatanRevisi">
                         <div class="pt-1 border-t border-rose-200 dark:border-rose-800/70">
-                            <p class="font-semibold">Catatan Revisi Pemeriksa<span x-show="spjDocVerifier" x-text="' (' + spjDocVerifier + ')'"></span>:</p>
+                            <p class="font-semibold">Catatan Perbaikan<span x-show="spjDocVerifier" x-text="' (' + spjDocVerifier + ')'"></span>:</p>
                             <p class="mt-0.5 leading-relaxed whitespace-pre-line" x-text="spjDocCatatanRevisi"></p>
                         </div>
                     </template>
@@ -886,11 +937,6 @@
                             <option value="15">15% (Pejabat / Gol. IV)</option>
                         </select>
                     </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nomor BKU (Opsional)</label>
-                        <input type="text" x-model="nomorBku" placeholder="Kosongkan jika ingin tulis tangan pada hasil cetak"
-                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                    </div>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Keperluan Pembayaran (Kuitansi)</label>
@@ -902,14 +948,20 @@
 
             <!-- 4. Daftar Dinamis Moderator / MC -->
             <div class="space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">
                         Daftar Moderator / MC (<span x-text="penerimas.length"></span>)
                     </h4>
-                    <button type="button" @click="addPenerima()"
-                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
-                        + Tambah Penerima
-                    </button>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" x-show="selectedTrxSshUsage.length > 0" @click="applySelectedTrxSshUsage()"
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-[#FFC000] border border-amber-300 dark:border-amber-800 hover:opacity-85 transition-opacity">
+                            Terapkan Rincian SSH dari Kartu Kendali
+                        </button>
+                        <button type="button" @click="addPenerima()"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
+                            + Tambah Penerima
+                        </button>
+                    </div>
                 </div>
 
                 <div class="space-y-3">
@@ -1126,7 +1178,7 @@
                     <tr>
                         <td class="align-top">No. BKU</td>
                         <td class="align-top">:</td>
-                        <td><span x-show="nomorBku && String(nomorBku).trim() !== ''" x-text="nomorBku" class="font-semibold px-1 border-b border-black inline-block min-w-[3.5rem] text-center"></span><span x-show="!nomorBku || String(nomorBku).trim() === ''" class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
+                        <td><span class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
                     </tr>
                 </table>
 

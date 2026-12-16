@@ -85,7 +85,7 @@
                         onclick="window.__activeSpjSaveDraft && window.__activeSpjSaveDraft()"
                         class="px-3.5 py-2 rounded-lg text-sm font-semibold border shadow-xs flex items-center gap-2 transition-colors {{ $isSpjLocked ? 'border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75' : 'border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white' }}">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                    <span id="btn-simpan-draft-label">{{ $isSpjLocked ? 'Terkunci (Valid)' : 'Simpan Draft SPJ' }}</span>
+                    <span id="btn-simpan-draft-label">{{ $isSpjLocked ? 'Terkunci (Selesai)' : 'Simpan Draft SPJ' }}</span>
                 </button>
                 <button type="button" id="btn-cetak" onclick="window.__activeSpjCetak && window.__activeSpjCetak()"
                         class="bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] px-4 py-2 rounded-lg shadow-xs text-sm font-semibold flex items-center gap-2 transition-colors">
@@ -148,6 +148,8 @@
                 rekBelanja: fallbackPreset.nama,
                 kodeRekening: fallbackPreset.kode,
 
+                kategoriLomba: 'Kategori Umum',
+                kategoriLombaCustom: '',
                 namaLomba: 'Lomba Inovasi Daerah Kabupaten Tapin (TAPIN INOVASI AWARD) Tahun {{ date("Y") }}',
                 noSkPemenang: '188.45/104/KUM/SETDA/{{ date("Y") }}',
                 tglSkPemenang: new Date().toISOString().split('T')[0],
@@ -158,6 +160,7 @@
                 pemenangs: [
                     {
                         peringkat: 'Juara I (Terbaik 1)',
+                        tipePenerima: 'perorangan',
                         nama: 'Muhammad Irfan, S.T.',
                         instansiAsal: 'Inovator Masyarakat / Kec. Tapin Utara',
                         jenisPenerima: 'perorangan_npwp',
@@ -169,6 +172,7 @@
                     },
                     {
                         peringkat: 'Juara II (Terbaik 2)',
+                        tipePenerima: 'kelompok',
                         nama: 'UPTD Puskesmas Rantau',
                         instansiAsal: 'Dinas Kesehatan Kabupaten Tapin',
                         jenisPenerima: 'perorangan_non_npwp',
@@ -202,7 +206,6 @@
                 spjDocCatatanRevisi: initialSpjDoc?.catatan_revisi || '',
                 spjDocVerifier: initialSpjDoc?.verifier?.name || '',
                 isLocked: Boolean(initialSpjDoc?.is_locked),
-                nomorBku: initialSpjDoc?.nomor_bku || initialSpjDoc?.payload?.nomorBku || '',
 
                 init() {
                     window.__activeSpjSaveDraft = () => this.simpanDraftSpj(false);
@@ -221,9 +224,6 @@
                         }
                         if (initialSpjDoc.payload && typeof initialSpjDoc.payload === 'object') {
                             this.hydrateDraftPayload(initialSpjDoc.payload);
-                        }
-                        if (initialSpjDoc.nomor_bku) {
-                            this.nomorBku = initialSpjDoc.nomor_bku;
                         }
                         this.draftStatus = `Dokumen SPJ #${initialSpjDoc.id} dimuat.`;
                         this.draftStatusType = 'success';
@@ -260,8 +260,118 @@
                         if (t.template_spj === 'spj_hadiah_lomba') return true;
                         const k = String(t.kode || t.rka?.kode || '');
                         const n = String(t.rka?.nama || t.uraian || '').toLowerCase();
-                        return k.startsWith('5.1.02.05.001.00001') || n.includes('hadiah') || n.includes('perlombaan') || n.includes('lomba');
+                        return k.startsWith('5.1.02.05.001.00001') || n.includes('hadiah') || n.includes('perlombaan') || n.includes('lomba') || n.includes('krisda');
                     });
+                },
+
+                get activeKategoriLomba() {
+                    if (this.kategoriLomba === '__custom__') {
+                        return (this.kategoriLombaCustom || '').trim() || '-';
+                    }
+                    return this.kategoriLomba || '-';
+                },
+
+                get selectedTrxSshUsage() {
+                    if (!this.selectedTransaksiId) return [];
+                    const trx = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
+                    return Array.isArray(trx?.ssh_usage)
+                        ? trx.ssh_usage.filter(u => u && (Number(u.volume) > 0 || Number(u.harga_satuan) > 0 || Number(u.subtotal) > 0))
+                        : [];
+                },
+
+                detectKategoriLomba(kelompokText, fullText) {
+                    const combined = `${kelompokText || ''} ${fullText || ''}`.toLowerCase();
+                    if (combined.includes('krisda')) {
+                        return { kategori: 'KRISDA', custom: '' };
+                    }
+                    if (combined.includes('perangkat daerah') || combined.includes('skpd') || combined.includes('opd')) {
+                        return { kategori: 'Kategori Perangkat Daerah', custom: '' };
+                    }
+                    if (combined.includes('kategori umum') || /\bumum\b/.test(combined)) {
+                        return { kategori: 'Kategori Umum', custom: '' };
+                    }
+                    const cleanKelompok = String(kelompokText || '').trim();
+                    if (cleanKelompok) {
+                        return { kategori: '__custom__', custom: cleanKelompok };
+                    }
+                    return { kategori: 'Kategori Umum', custom: '' };
+                },
+
+                detectTipePenerima(satuan, text) {
+                    const hay = `${satuan || ''} ${text || ''}`.toLowerCase();
+                    if (/\bgroup\b|\bgrup\b|kelompok|\btim\b/.test(hay)) {
+                        return 'kelompok';
+                    }
+                    return 'perorangan';
+                },
+
+                tipePenerimaLabel(tipe) {
+                    return tipe === 'kelompok' ? 'Kelompok / Tim (Group)' : 'Perorangan (Orang)';
+                },
+
+                buildRowsFromSshUsage(trx, matchedRka) {
+                    const sshUsage = Array.isArray(trx?.ssh_usage)
+                        ? trx.ssh_usage.filter(u => u && (Number(u.volume) > 0 || Number(u.harga_satuan) > 0 || Number(u.subtotal) > 0))
+                        : [];
+                    if (sshUsage.length === 0) return [];
+                    const rkaItems = Array.isArray(matchedRka?.rincian_items) ? matchedRka.rincian_items : [];
+                    const rows = [];
+                    sshUsage.forEach((u, idx) => {
+                        const rkaComp = (u.item_index !== null && u.item_index !== undefined && u.item_index !== '')
+                            ? rkaItems[Number(u.item_index)]
+                            : null;
+                        const kelompok = String(u.kelompok || rkaComp?.kelompok || '').trim();
+                        const baseUraian = String(u.uraian || rkaComp?.uraian || '').trim();
+                        const spec = String(u.spesifikasi || rkaComp?.spesifikasi || '').trim();
+                        const satuan = String(u.satuan || rkaComp?.satuan || 'Orang').trim();
+                        const tipePenerima = this.detectTipePenerima(satuan, `${kelompok} ${baseUraian} ${spec}`);
+                        const peringkatBase = spec || baseUraian || `Juara ${idx + 1}`;
+                        const vol = Number(u.volume) > 0 ? Number(u.volume) : 1;
+                        const hargaSatuan = Math.round(Number(u.harga_satuan) || (Number(u.subtotal) > 0 ? Number(u.subtotal) / vol : 0));
+
+                        if (Number.isInteger(vol) && vol > 1 && vol <= 20 && hargaSatuan > 0) {
+                            for (let n = 1; n <= vol; n++) {
+                                rows.push({
+                                    peringkat: `${peringkatBase} #${n}`,
+                                    tipePenerima,
+                                    nama: '',
+                                    instansiAsal: kelompok || 'Kabupaten Tapin',
+                                    jenisPenerima: 'perorangan_npwp',
+                                    nikNpwp: '',
+                                    bank: 'Bank Kalsel',
+                                    noRek: '',
+                                    hadiahBruto: hargaSatuan,
+                                    tarifPajak: 5,
+                                });
+                            }
+                        } else {
+                            rows.push({
+                                peringkat: peringkatBase,
+                                tipePenerima,
+                                nama: '',
+                                instansiAsal: kelompok || 'Kabupaten Tapin',
+                                jenisPenerima: 'perorangan_npwp',
+                                nikNpwp: '',
+                                bank: 'Bank Kalsel',
+                                noRek: '',
+                                hadiahBruto: Math.round(Number(u.subtotal) || (hargaSatuan * vol)),
+                                tarifPajak: 5,
+                            });
+                        }
+                    });
+                    return rows;
+                },
+
+                applySelectedTrxSshUsage() {
+                    const trx = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
+                    if (!trx) return;
+                    const matchedRka = this.rkas.find(r => Number(r.id) === Number(trx.rka_id)) || trx.rka;
+                    const rows = this.buildRowsFromSshUsage(trx, matchedRka);
+                    if (rows.length > 0) {
+                        this.pemenangs = rows;
+                        this.draftStatus = `${rows.length} baris hadiah lomba diisi otomatis dari SSH/SBU Kartu Kendali. Lengkapi Nama Pemenang, NIK/NPWP & Rekening.`;
+                        this.draftStatusType = 'success';
+                    }
                 },
 
                 get kegiatanOptions() {
@@ -322,10 +432,44 @@
                     if (trx.tanggal) this.tglKuitansi = trx.tanggal;
                     if (trx.uraian) this.keperluan = trx.uraian;
 
+                    const savedPayload = (trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0)
+                        ? trx.spj_payload
+                        : (Number(trx.id) === Number(initialTrxId) && initialTrxPayload && typeof initialTrxPayload === 'object' ? initialTrxPayload : null);
+
+                    if (savedPayload) {
+                        this.hydrateDraftPayload(savedPayload);
+                        this.draftStatus = 'Draft SPJ tersimpan otomatis dimuat.';
+                        this.draftStatusType = 'success';
+                        return;
+                    }
+
+                    const sshUsage = Array.isArray(trx.ssh_usage) ? trx.ssh_usage : [];
+                    const rkaItems = Array.isArray(matchedRka?.rincian_items) ? matchedRka.rincian_items : [];
+                    const firstKelompok = sshUsage.map(u => {
+                        const comp = (u && u.item_index !== null && u.item_index !== undefined && u.item_index !== '') ? rkaItems[Number(u.item_index)] : null;
+                        return String(u?.kelompok || comp?.kelompok || '').trim();
+                    }).find(Boolean) || '';
+                    const fullText = [
+                        trx.uraian || '',
+                        ...sshUsage.map(u => `${u?.uraian || ''} ${u?.spesifikasi || ''}`),
+                    ].join(' ');
+                    const detectedKat = this.detectKategoriLomba(firstKelompok, fullText);
+                    this.kategoriLomba = detectedKat.kategori;
+                    this.kategoriLombaCustom = detectedKat.custom;
+
+                    const sshRows = this.buildRowsFromSshUsage(trx, matchedRka);
+                    if (sshRows.length > 0) {
+                        this.pemenangs = sshRows;
+                        this.draftStatus = `${sshRows.length} baris hadiah lomba diisi otomatis dari SSH/SBU Kartu Kendali. Lengkapi Nama Pemenang, NIK/NPWP & Rekening.`;
+                        this.draftStatusType = 'success';
+                        return;
+                    }
+
                     const nominal = Math.round(Number(trx.jumlah) || 0);
                     if (nominal > 0) {
                         this.pemenangs = [{
                             peringkat: 'Juara I',
+                            tipePenerima: this.detectTipePenerima('', trx.uraian || ''),
                             nama: this.pemenangs[0]?.nama || 'Pemenang Lomba Inovasi',
                             instansiAsal: this.pemenangs[0]?.instansiAsal || 'Kabupaten Tapin',
                             jenisPenerima: 'perorangan_npwp',
@@ -336,18 +480,7 @@
                             tarifPajak: 5,
                         }];
                     }
-
-                    const savedPayload = (trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0)
-                        ? trx.spj_payload
-                        : (Number(trx.id) === Number(initialTrxId) && initialTrxPayload && typeof initialTrxPayload === 'object' ? initialTrxPayload : null);
-
-                    if (savedPayload) {
-                        this.hydrateDraftPayload(savedPayload);
-                        this.draftStatus = 'Draft SPJ tersimpan otomatis dimuat.';
-                        this.draftStatusType = 'success';
-                    } else {
-                        this.draftStatus = '';
-                    }
+                    this.draftStatus = '';
                 },
 
                 buildDraftPayload() {
@@ -358,12 +491,13 @@
                         selectedRkaId: this.selectedRkaId,
                         rekBelanja: this.rekBelanja,
                         kodeRekening: this.kodeRekening,
+                        kategoriLomba: this.kategoriLomba,
+                        kategoriLombaCustom: this.kategoriLombaCustom,
                         namaLomba: this.namaLomba,
                         noSkPemenang: this.noSkPemenang,
                         tglSkPemenang: this.tglSkPemenang,
                         noKwitansi: this.noKwitansi,
                         tglKuitansi: this.tglKuitansi,
-                        nomorBku: this.nomorBku,
                         keperluan: this.keperluan,
                         pemenangs: (this.pemenangs || []).map(row => ({ ...row })),
                         signers: { ...this.signers },
@@ -374,8 +508,9 @@
                     if (!p || typeof p !== 'object') return;
                     const fields = [
                         'program', 'selectedKegiatan', 'selectedSubKegiatan', 'selectedRkaId',
-                        'rekBelanja', 'kodeRekening', 'namaLomba', 'noSkPemenang',
-                        'tglSkPemenang', 'noKwitansi', 'tglKuitansi', 'nomorBku', 'keperluan',
+                        'rekBelanja', 'kodeRekening', 'kategoriLomba', 'kategoriLombaCustom',
+                        'namaLomba', 'noSkPemenang',
+                        'tglSkPemenang', 'noKwitansi', 'tglKuitansi', 'keperluan',
                     ];
                     fields.forEach(k => {
                         if (p[k] !== undefined && p[k] !== null) {
@@ -385,6 +520,7 @@
                     if (Array.isArray(p.pemenangs) && p.pemenangs.length > 0) {
                         this.pemenangs = p.pemenangs.map(row => ({
                             peringkat: row.peringkat ?? 'Juara I',
+                            tipePenerima: row.tipePenerima ?? 'perorangan',
                             nama: row.nama ?? '',
                             instansiAsal: row.instansiAsal ?? '',
                             jenisPenerima: row.jenisPenerima ?? 'perorangan_npwp',
@@ -407,7 +543,7 @@
                     if (this.isLocked) {
                         btn.disabled = true;
                         btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75 shadow-xs flex items-center gap-2 transition-colors';
-                        lbl.textContent = 'Terkunci (Valid)';
+                        lbl.textContent = 'Terkunci (Selesai)';
                     } else {
                         btn.disabled = false;
                         btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-2 transition-colors';
@@ -434,7 +570,7 @@
 
                 async simpanDraftSpj(silent = false) {
                     if (this.isLocked) {
-                        const lockMsg = 'Dokumen SPJ ini berstatus VALID dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk mengubahnya.';
+                        const lockMsg = 'Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk memperbaikinya.';
                         this.draftStatus = lockMsg;
                         this.draftStatusType = 'error';
                         if (!silent) alert(lockMsg);
@@ -460,7 +596,6 @@
                                 rka_id: rkaIdNumeric,
                                 template_spj: 'spj_hadiah_lomba',
                                 nomor_spj: this.noKwitansi || null,
-                                nomor_bku: this.nomorBku || null,
                                 tanggal_spj: this.tglKuitansi || null,
                                 kode_rekening: this.kodeRekening || null,
                                 sub_kegiatan: this.selectedSubKegiatan || null,
@@ -478,7 +613,7 @@
                         if (res.status === 423 || json.locked) {
                             this.isLocked = true;
                             this.syncLockButtonUi();
-                            const lockMsg = json.message || 'Dokumen SPJ ini berstatus VALID dan terkunci.';
+                            const lockMsg = json.message || 'Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci.';
                             this.draftStatus = lockMsg;
                             this.draftStatusType = 'error';
                             if (!silent) alert(lockMsg);
@@ -609,6 +744,7 @@
                 addPemenang() {
                     this.pemenangs.push({
                         peringkat: 'Juara ' + (this.pemenangs.length + 1),
+                        tipePenerima: 'perorangan',
                         nama: '',
                         instansiAsal: '',
                         jenisPenerima: 'perorangan_npwp',
@@ -753,7 +889,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                         </svg>
                         <p class="leading-relaxed">
-                            <strong>Dokumen SPJ ini berstatus VALID dan terkunci</strong> agar tidak berubah tidak sengaja. Gunakan tombol <strong>'Buka Kunci'</strong> di Monitoring SPJ jika perlu revisi.
+                            <strong>Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci</strong> agar tidak berubah tidak sengaja. Gunakan tombol <strong>'Buka Kunci untuk Perbaikan'</strong> di Monitoring SPJ jika perlu perbaikan.
                         </p>
                     </div>
                     <div>
@@ -777,11 +913,11 @@
                         <span class="font-bold uppercase tracking-wider" x-text="'Arsip SPJ #' + spjDocId"></span>
                         <span class="px-2 py-0.5 rounded font-bold uppercase text-[10px]"
                               :class="spjDocStatus === 'revisi' ? 'bg-rose-600 text-white' : (spjDocStatus === 'valid' ? 'bg-emerald-600 text-white' : 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]')"
-                              x-text="spjDocStatus === 'revisi' ? 'Perlu Revisi' : (spjDocStatus === 'valid' ? 'Valid' : (spjDocStatus === 'menunggu_periksa' ? 'Menunggu Periksa' : 'Draft'))"></span>
+                              x-text="spjDocStatus === 'revisi' ? 'Perlu Perbaikan' : (spjDocStatus === 'valid' ? 'Selesai / Siap Serah' : (spjDocStatus === 'menunggu_periksa' ? 'Cek Internal' : 'Draft'))"></span>
                     </div>
                     <template x-if="spjDocStatus === 'revisi' && spjDocCatatanRevisi">
                         <div class="pt-1 border-t border-rose-200 dark:border-rose-800/70">
-                            <p class="font-semibold">Catatan Revisi Pemeriksa<span x-show="spjDocVerifier" x-text="' (' + spjDocVerifier + ')'"></span>:</p>
+                            <p class="font-semibold">Catatan Perbaikan<span x-show="spjDocVerifier" x-text="' (' + spjDocVerifier + ')'"></span>:</p>
                             <p class="mt-0.5 leading-relaxed whitespace-pre-line" x-text="spjDocCatatanRevisi"></p>
                         </div>
                     </template>
@@ -855,6 +991,23 @@
             <!-- 3. Detail Perlombaan & SK Pemenang -->
             <div class="space-y-3">
                 <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Detail Perlombaan &amp; SK Penetapan</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div :class="kategoriLomba === '__custom__' ? '' : 'sm:col-span-2'">
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Kategori Lomba</label>
+                        <select x-model="kategoriLomba"
+                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
+                            <option value="KRISDA">KRISDA</option>
+                            <option value="Kategori Perangkat Daerah">Kategori Perangkat Daerah</option>
+                            <option value="Kategori Umum">Kategori Umum</option>
+                            <option value="__custom__">Kustom / Ketik Manual...</option>
+                        </select>
+                    </div>
+                    <div x-show="kategoriLomba === '__custom__'">
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nama Kategori Kustom</label>
+                        <input type="text" x-model="kategoriLombaCustom" placeholder="Contoh: Kategori Pelajar / Desa"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3">
+                    </div>
+                </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nama Perlombaan / Penghargaan</label>
                     <input type="text" x-model="namaLomba" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3">
@@ -876,11 +1029,6 @@
                         <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Tanggal Kuitansi</label>
                         <input type="date" x-model="tglKuitansi" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3">
                     </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nomor BKU (Opsional)</label>
-                        <input type="text" x-model="nomorBku" placeholder="Kosongkan jika ingin tulis tangan pada hasil cetak"
-                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                    </div>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Keperluan Pembayaran</label>
@@ -892,14 +1040,20 @@
 
             <!-- 4. Daftar Pemenang Lomba -->
             <div class="space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">
                         Daftar Pemenang Lomba (<span x-text="pemenangs.length"></span>)
                     </h4>
-                    <button type="button" @click="addPemenang()"
-                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
-                        + Tambah Pemenang
-                    </button>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" x-show="selectedTrxSshUsage.length > 0" @click="applySelectedTrxSshUsage()"
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-[#FFC000] border border-amber-300 dark:border-amber-800 hover:opacity-85 transition-opacity">
+                            Terapkan Rincian SSH dari Kartu Kendali
+                        </button>
+                        <button type="button" @click="addPemenang()"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
+                            + Tambah Pemenang
+                        </button>
+                    </div>
                 </div>
 
                 <div class="space-y-3">
@@ -924,7 +1078,15 @@
                                     <input type="text" x-model="pm.peringkat" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
                                 </div>
                                 <div>
-                                    <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">Nama Pemenang / Inovator</label>
+                                    <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">Tipe Penerima</label>
+                                    <select x-model="pm.tipePenerima"
+                                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 pl-3.5 pr-10">
+                                        <option value="perorangan">Perorangan (Orang)</option>
+                                        <option value="kelompok">Kelompok / Tim (Group)</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">Nama Pemenang / Inovator / Tim</label>
                                     <input type="text" x-model="pm.nama" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
                                 </div>
                                 <div>
@@ -1047,7 +1209,7 @@
                     <tr><td class="align-top">Kode Rekening</td><td class="align-top">:</td><td x-text="kodeRekening || '-'"></td></tr>
                     <tr>
                         <td class="align-top">No. BKU</td><td class="align-top">:</td>
-                        <td><span x-show="nomorBku && String(nomorBku).trim() !== ''" x-text="nomorBku" class="font-semibold px-1 border-b border-black inline-block min-w-[3.5rem] text-center"></span><span x-show="!nomorBku || String(nomorBku).trim() === ''" class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
+                        <td><span class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
                     </tr>
                 </table>
 
@@ -1060,6 +1222,7 @@
                     <tr><td class="align-top">Uang sejumlah</td><td class="align-top">:</td><td class="font-bold italic" x-text="totalBrutoTerbilang"></td></tr>
                     <tr><td class="align-top">Untuk keperluan</td><td class="align-top">:</td><td class="text-justify" x-text="keperluan || '-'"></td></tr>
                     <tr><td colspan="3" class="h-2"></td></tr>
+                    <tr><td class="align-top">Kategori Lomba</td><td class="align-top">:</td><td x-text="activeKategoriLomba"></td></tr>
                     <tr><td class="align-top">Nama Penerima</td><td class="align-top">:</td><td x-text="pemenangs.length === 1 ? (pemenangs[0].nama || '-') : (pemenangs.length + ' Pemenang Lomba (Daftar Nominatif Terlampir)')"></td></tr>
                     <tr><td class="align-top">Nomor Rekening</td><td class="align-top">:</td><td x-text="pemenangs.length === 1 ? ((pemenangs[0].noRek || '-') + ' (' + (pemenangs[0].bank || '-') + ')') : 'Sesuai Daftar Nominatif Terlampir'"></td></tr>
                     <template x-if="totalPajak > 0">
@@ -1138,6 +1301,7 @@
 
                 <table class="w-full mb-3 text-[9pt] leading-tight">
                     <tr><td class="w-36 align-top font-semibold">Nama Perlombaan</td><td class="w-3 align-top">:</td><td colspan="4" class="align-top" x-text="namaLomba || '-'"></td></tr>
+                    <tr><td class="align-top font-semibold">Kategori Lomba</td><td class="align-top">:</td><td colspan="4" class="align-top font-semibold" x-text="activeKategoriLomba"></td></tr>
                     <tr><td class="align-top font-semibold">Nomor / Tgl SK Pemenang</td><td class="align-top">:</td><td colspan="4" class="align-top">Nomor <span class="font-medium" x-text="noSkPemenang || '-'"></span>, Tanggal <span x-text="formatTanggal(tglSkPemenang)"></span></td></tr>
                     <tr><td class="align-top font-semibold">Sub Kegiatan</td><td class="align-top">:</td><td colspan="4" class="align-top" x-text="selectedSubKegiatan || '-'"></td></tr>
                     <tr><td class="align-top font-semibold">Kode Rekening</td><td class="align-top">:</td><td colspan="4" class="align-top" x-text="kodeRekening + ' - ' + rekBelanja"></td></tr>
@@ -1160,7 +1324,10 @@
                         <template x-for="(pm, idx) in pemenangs" :key="'row-' + idx">
                             <tr>
                                 <td class="border border-black p-1.5 text-center align-top" x-text="(idx + 1) + '.'"></td>
-                                <td class="border border-black p-1.5 align-top font-semibold" x-text="pm.peringkat || '-'"></td>
+                                <td class="border border-black p-1.5 align-top leading-snug">
+                                    <div class="font-semibold" x-text="pm.peringkat || '-'"></div>
+                                    <div class="text-[7.5pt] italic" x-text="tipePenerimaLabel(pm.tipePenerima)"></div>
+                                </td>
                                 <td class="border border-black p-1.5 align-top leading-snug">
                                     <div class="font-bold" x-text="pm.nama || '-'"></div>
                                     <div x-text="pm.instansiAsal || '-'"></div>

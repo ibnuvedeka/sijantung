@@ -370,15 +370,29 @@ class SipdRkaPdfParser
 
         // Satukan kode angka yang terpecah baris/spasi pada titik (mis. 5.1.02.01.001.\n00052)
         for ($i = 0; $i < 3; $i++) {
-            $text = preg_replace('/(\d)\s*\.\s*(\d)/', '$1.$2', $text);
+            $text = (string) preg_replace('/(\d)\s*\.\s*(\d)/', '$1.$2', $text);
         }
+
+        // 1) Pisahkan kode rekening 6-segmen yang menempel langsung ke huruf nama rekening
+        $text = (string) preg_replace('/(?<!\d)(\d\.\d\.\d{2}\.\d{2}\.\d{3}\.\d{4,5})([A-Za-z])/', '$1 $2', $text);
+
+        // 2) Pisahkan angka desimal uang (,00 / ,50 dll.) yang menempel ke angka koefisien berikutnya atau tanda minus
+        $text = (string) preg_replace('/(\d{1,3}(?:\.\d{3})*,\d{2})(?=\d|-)/', '$1 ', $text);
+
+        // 3) Pisahkan satuan/kata yang menempel langsung ke angka uang atau antar-satuan berurutan
+        $text = (string) preg_replace('/([A-Za-z\)])(\d{1,3}(?:\.\d{3})*,\d{2})/', '$1 $2', $text);
+        $text = (string) preg_replace(
+            '/(\b(?:Orang|Jam|Kali|Bulan|Kegiatan|Lembar|Buah|Paket|Set|Meter|Group|Ls|Spot|Tayang|Pekerjaan|Pelajaran))(Orang|Jam|Kali|Bulan|Kegiatan|Lembar|Buah|Paket|Set|Meter|Group|Ls|Spot|Tayang|Pekerjaan|Pelajaran)\b/i',
+            '$1 $2',
+            $text
+        );
 
         return $text;
     }
 
     private function hasSixSegmentAccount(string $text): bool
     {
-        return (bool) preg_match('/\b\d\.\d\.\d{2}\.\d{2}\.\d{3}\.\d{4,5}\b/', $text);
+        return (bool) preg_match('/(?<!\d)(\d\.\d\.\d{2}\.\d{2}\.\d{3}\.\d{4,5})(?!\d)/', $text);
     }
 
     /**
@@ -752,10 +766,10 @@ class SipdRkaPdfParser
             $detailSection = $secMatch[1];
         }
 
-        preg_match_all('/(?m)^[ \t]*(\d\.\d\.\d{2}\.\d{2}\.\d{3}\.\d{4,5})\b/m', $detailSection, $matches, PREG_OFFSET_CAPTURE);
+        preg_match_all('/(?m)^[ \t]*(?<!\d)(\d\.\d\.\d{2}\.\d{2}\.\d{3}\.\d{4,5})(?!\d)/m', $detailSection, $matches, PREG_OFFSET_CAPTURE);
 
         if (empty($matches[1])) {
-            preg_match_all('/\b(\d\.\d\.\d{2}\.\d{2}\.\d{3}\.\d{4,5})\b/', $detailSection, $matches, PREG_OFFSET_CAPTURE);
+            preg_match_all('/(?<!\d)(\d\.\d\.\d{2}\.\d{2}\.\d{3}\.\d{4,5})(?!\d)/', $detailSection, $matches, PREG_OFFSET_CAPTURE);
         }
 
         if (empty($matches[1])) {
@@ -774,8 +788,8 @@ class SipdRkaPdfParser
 
             $block = substr($detailSection, $startOffset, $endOffset - $startOffset);
 
-            // Hentikan blok pada baris total akhir atau kode induk 4/5 segmen berikutnya
-            if (preg_match('/\n[ \t]*(?:Jumlah\s+Anggaran\s+Sub\s+Kegiatan|Tim\s+Anggaran\s+Pemerintah|5\.\d(?:\.\d{2}){1,3}[ \t]+[A-Z])/i', $block, $stopMatch, PREG_OFFSET_CAPTURE)) {
+            // Hentikan blok pada baris total akhir atau kode induk 2..5 segmen berikutnya
+            if (preg_match('/\n[ \t]*(?:Jumlah\s+Anggaran\s+Sub\s+Kegiatan|Tim\s+Anggaran\s+Pemerintah|5\.\d(?:\.\d{2,3}){1,3}(?![.\d])[ \t]+[A-Za-z])/i', $block, $stopMatch, PREG_OFFSET_CAPTURE)) {
                 $block = substr($block, 0, $stopMatch[0][1]);
             }
 
@@ -789,7 +803,7 @@ class SipdRkaPdfParser
 
             $nama = $this->cleanAccountName($headerPart);
             $pagu = $this->extractAccountPagu($headerPart, $isPerubahan);
-            $rincianItems = $this->extractSshItems($afterCode, $isPerubahan);
+            $rincianItems = $this->extractSshItems($afterCode, $isPerubahan, $nama);
 
             if ($pagu <= 0 && ! empty($rincianItems)) {
                 $pagu = array_reduce($rincianItems, fn (float $sum, array $item) => $sum + (float) $item['jumlah'], 0.0);
@@ -831,113 +845,505 @@ class SipdRkaPdfParser
         return max(0.0, $amounts[0]);
     }
 
-    private function extractSshItems(string $afterCode, bool $isPerubahan): array
+    private function extractSshItems(string $afterCode, bool $isPerubahan, string $accountName = ''): array
     {
-        $items = [];
-        $chunks = preg_split('/\n(?=[ \t]*[^\n]*?\bSpesifikasi\s*:)/i', $afterCode);
+        $unitPattern = 'Orang\s*\/\s*Paket\s*\/\s*Pekerjaan|Orang\s*\/\s*Jam\s*\/\s*Pelajaran|Orang\s*\/\s*Kegiatan|Orang\s*\/\s*Bulan|Orang\s*\/\s*Kali|Orang\s*\/\s*Jam|Tayang\s*\/\s*Spot|Lembar|Meter|Group|Orang|Buah|Paket|Ls|Unit|Kali|Rim|Kotak|Botol|Dus|Set|Hari|Bulan|Tahun|Kegiatan';
 
-        foreach ($chunks as $chunk) {
-            if (! preg_match('/Spesifikasi\s*:/i', $chunk)) {
+        $workText = $this->normalizeCodes($afterCode);
+
+        // Lewati blok header rekening di awal $afterCode sebelum marker [#] / [-] pertama apabila muncul sebelum Spesifikasi pertama
+        $firstSpecPos = stripos($workText, 'Spesifikasi');
+        if (preg_match('/(?:\[\s*[#-]\s*\]|[#-]\s*\])/i', $workText, $firstMarkerMatch, PREG_OFFSET_CAPTURE)) {
+            if ($firstSpecPos === false || $firstMarkerMatch[0][1] < $firstSpecPos) {
+                $workText = substr($workText, $firstMarkerMatch[0][1]);
+            }
+        } elseif ($firstSpecPos !== false) {
+            // Tanpa marker [#]/[-], buang baris pertama (nama rekening + pagu) jika berada sebelum Spesifikasi
+            $firstNl = strpos($workText, "\n");
+            if ($firstNl !== false && $firstNl < $firstSpecPos) {
+                $workText = substr($workText, $firstNl + 1);
+            }
+        }
+
+        // Bersihkan header tabel yang berulang saat pindah halaman PDF dan baris total akhir
+        $cleanLines = $this->stripRepeatedTableHeaderLines($workText);
+
+        // State machine line-by-line untuk mengumpulkan setiap item SSH secara utuh
+        $rawItems = [];
+        $currentKelompok = '';
+        $pendingTitleLines = [];
+        $currentItem = null;
+
+        $flushCurrentItem = function () use (&$currentItem, &$rawItems): void {
+            if ($currentItem !== null) {
+                $rawItems[] = $currentItem;
+                $currentItem = null;
+            }
+        };
+
+        foreach ($cleanLines as $line) {
+            // 1) Marker kelompok [#] atau #]
+            if (preg_match('/^(?:\[\s*#\s*\]|#\s*\])\s*(.+)$/i', $line, $grpMatch)) {
+                $flushCurrentItem();
+                $pendingTitleLines = [];
+                $foundKelompok = $this->cleanKelompokName($grpMatch[1]);
+                if ($foundKelompok !== '') {
+                    $currentKelompok = $foundKelompok;
+                }
                 continue;
             }
 
-            $lines = array_values(array_filter(array_map('trim', explode("\n", $chunk)), fn ($l) => $l !== ''));
-            if (empty($lines)) {
+            // 2) Marker sub-bagian [-] (mis. "[ - ] disediakan untuk ...") atau "Sumber Dana :"
+            if (
+                preg_match('/^(?:\[\s*-\s*\]|-\s*\])/', $line)
+                || preg_match('/^Sumber\s+(?:Pendanaan|Dana)\s*:/i', $line)
+            ) {
+                $flushCurrentItem();
+                $pendingTitleLines = [];
                 continue;
             }
 
-            $uraianRaw = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?![\d.,]).*$/', '', $lines[0]);
-            $uraian = preg_replace('/\s+/', ' ', trim($uraianRaw, " \t|-:"));
+            // 3) Baris mengandung "Spesifikasi :" -> awal item SSH baru
+            if (preg_match('/^(.*?)\bSpesifikasi\s*:\s*(.*)$/i', $line, $specMatch)) {
+                $flushCurrentItem();
 
-            $spesifikasi = '';
-            if (preg_match('/Spesifikasi\s*:\s*([^\n|]+)/i', $chunk, $specMatch)) {
-                $spesifikasi = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?![\d.,]).*$/', '', $specMatch[1]);
-                $spesifikasi = preg_replace('/\s+/', ' ', trim($spesifikasi));
-            }
+                $inlineTitle = trim($specMatch[1], " \t|-:");
+                $specRemainder = trim($specMatch[2]);
 
-            $koefisien = 1.0;
-            $satuan = 'unit';
-            if (preg_match_all('/(\d+(?:[.,]\d+)?)\s+(Orang\s*\/\s*Kali|Orang\s*\/\s*Jam|Orang\s*\/\s*Bulan|Orang\s*\/\s*Kegiatan|Lembar|Buah|Paket|Ls|Unit|Kali|Rim|Kotak|Botol|Dus|Set|Hari|Bulan|Tahun|Kegiatan)/i', $chunk, $koefMatches, PREG_SET_ORDER)) {
-                $chosen = $isPerubahan ? end($koefMatches) : $koefMatches[0];
-                $koefisien = $this->parseIndonesianNumber($chosen[1]);
-                $satuan = preg_replace('/\s+/', ' ', trim($chosen[2]));
-            }
+                $titleParts = [];
+                $carriedBodyLines = [];
 
-            $koefisien = $koefisien > 0 ? $koefisien : 1.0;
-
-            preg_match_all('/(?<![\d.,])(-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2})(?![\d.,])/', $chunk, $moneyMatches);
-            $moneyValues = array_map(fn (string $v) => $this->parseIndonesianNumber($v), $moneyMatches[1] ?? []);
-
-            $hargaSatuan = 0.0;
-            $jumlah = 0.0;
-
-            if ($isPerubahan && count($moneyValues) >= 4) {
-                $hargaSatuan = max(0.0, $moneyValues[2]);
-                $jumlah = max(0.0, $moneyValues[3]);
-            } elseif ($isPerubahan && count($moneyValues) === 3 && $moneyValues[0] == 0.0 && $moneyValues[1] > 0 && $moneyValues[2] > 0) {
-                $hargaSatuan = max(0.0, $moneyValues[1]);
-                $jumlah = max(0.0, $moneyValues[2]);
-            } elseif (count($moneyValues) >= 2) {
-                $hargaSatuan = max(0.0, $moneyValues[0]);
-                $jumlah = max(0.0, $moneyValues[1]);
-            } elseif (count($moneyValues) === 1) {
-                $jumlah = max(0.0, $moneyValues[0]);
-                $hargaSatuan = round($jumlah / $koefisien, 2);
-            }
-
-            // Validasi dan rekonsiliasi harga_satuan * koefisien == jumlah
-            if ($koefisien > 0) {
-                if ($hargaSatuan == 0.0 && $jumlah > 0.0) {
-                    if ($isPerubahan && count($moneyValues) >= 5 && $moneyValues[3] > 0 && $moneyValues[4] > 0) {
-                        $candH = max(0.0, $moneyValues[3]);
-                        $candJ = max(0.0, $moneyValues[4]);
-                        if (abs(($candH * $koefisien) - $candJ) <= max(1.0, $candJ * 0.001)) {
-                            $hargaSatuan = $candH;
-                            $jumlah = $candJ;
-                        } else {
-                            $hargaSatuan = round($jumlah / $koefisien, 2);
-                        }
-                    } else {
-                        $hargaSatuan = round($jumlah / $koefisien, 2);
+                foreach ($pendingTitleLines as $pendingLine) {
+                    [$leftTitle, $rightData] = $this->splitTitleAndNumericColumns($pendingLine, $unitPattern);
+                    if ($leftTitle !== '') {
+                        $titleParts[] = $leftTitle;
                     }
-                } elseif ($jumlah == 0.0 && $hargaSatuan > 0.0) {
-                    $jumlah = round($hargaSatuan * $koefisien, 2);
-                } elseif ($hargaSatuan > 0.0 && $jumlah > 0.0) {
-                    $tolerance = max(1.0, $jumlah * 0.001);
-                    if (abs(($hargaSatuan * $koefisien) - $jumlah) > $tolerance) {
-                        if ($koefisien != 1.0 && abs(($jumlah * $koefisien) - $hargaSatuan) <= max(1.0, $hargaSatuan * 0.001)) {
-                            [$hargaSatuan, $jumlah] = [$jumlah, $hargaSatuan];
-                        } else {
-                            $matchesPpn = abs(($hargaSatuan * $koefisien * 1.11) - $jumlah) <= max(1.0, $jumlah * 0.01)
-                                || abs(($hargaSatuan * $koefisien * 1.10) - $jumlah) <= max(1.0, $jumlah * 0.01)
-                                || abs(($hargaSatuan * $koefisien * 1.12) - $jumlah) <= max(1.0, $jumlah * 0.01);
-
-                            if (! $matchesPpn) {
-                                $ratio = $jumlah / $hargaSatuan;
-                                if ($jumlah > $hargaSatuan && $ratio >= 1 && abs($ratio - round($ratio)) < 0.001) {
-                                    $koefisien = round($ratio);
-                                } else {
-                                    $hargaSatuan = round($jumlah / $koefisien, 2);
-                                }
-                            }
-                        }
+                    if ($rightData !== '') {
+                        $carriedBodyLines[] = $rightData;
                     }
                 }
+                $pendingTitleLines = [];
+
+                if ($inlineTitle !== '') {
+                    [$leftInline, $rightInline] = $this->splitTitleAndNumericColumns($inlineTitle, $unitPattern);
+                    if ($leftInline !== '') {
+                        $titleParts[] = $leftInline;
+                    }
+                    if ($rightInline !== '') {
+                        $carriedBodyLines[] = $rightInline;
+                    }
+                }
+
+                $uraian = preg_replace('/\s+/', ' ', trim(implode(' ', $titleParts), " \t|-:"));
+
+                $specLines = [];
+                $hasDataStarted = ! empty($carriedBodyLines);
+                if ($specRemainder !== '') {
+                    [$leftSpec, $rightSpecData] = $this->splitTitleAndNumericColumns($specRemainder, $unitPattern);
+                    if ($leftSpec !== '') {
+                        $specLines[] = $leftSpec;
+                    }
+                    if ($rightSpecData !== '') {
+                        $carriedBodyLines[] = $rightSpecData;
+                        $hasDataStarted = true;
+                    }
+                }
+
+                $initialMoneyCount = $this->countMoneyTokens(implode(' ', $carriedBodyLines));
+
+                $currentItem = [
+                    'kelompok' => $currentKelompok,
+                    'uraian' => $uraian,
+                    'spec_lines' => $specLines,
+                    'body_lines' => $carriedBodyLines,
+                    'has_data_started' => $hasDataStarted,
+                    'has_money' => $initialMoneyCount > 0,
+                    'money_count' => $initialMoneyCount,
+                ];
+                continue;
             }
 
-            if ($uraian !== '' && ($jumlah > 0 || $hargaSatuan > 0)) {
-                $items[] = [
-                    'uraian' => $uraian,
-                    'spesifikasi' => $spesifikasi,
-                    'koefisien' => $koefisien > 0 ? $koefisien : 1,
-                    'satuan' => $satuan,
-                    'harga_satuan' => round($hargaSatuan, 2),
-                    'jumlah' => round($jumlah, 2),
-                ];
+            // 4) Baris di luar item aktif ($currentItem === null)
+            if ($currentItem === null) {
+                // Lewati baris subtotal angka murni milik [#] / [-]
+                if ($this->isPureMoneyOrDashLine($line)) {
+                    continue;
+                }
+                $pendingTitleLines[] = $line;
+                if (count($pendingTitleLines) > 2) {
+                    array_shift($pendingTitleLines);
+                }
+                continue;
+            }
+
+            // 5) Baris di dalam item aktif ($currentItem !== null)
+            if ($this->isSshDataLine($line)) {
+                $currentItem['has_data_started'] = true;
+                $currentItem['body_lines'][] = $line;
+                $addedMoney = $this->countMoneyTokens($line);
+                if ($addedMoney > 0) {
+                    $currentItem['has_money'] = true;
+                    $currentItem['money_count'] += $addedMoney;
+                }
+                continue;
+            }
+
+            // Teks lanjutan spesifikasi multi-baris sebelum kolom angka dimulai
+            if (! $currentItem['has_data_started']) {
+                [$leftSpec, $rightSpecData] = $this->splitTitleAndNumericColumns($line, $unitPattern);
+                if ($leftSpec !== '') {
+                    $currentItem['spec_lines'][] = $leftSpec;
+                }
+                if ($rightSpecData !== '') {
+                    $currentItem['has_data_started'] = true;
+                    $currentItem['body_lines'][] = $rightSpecData;
+                    $addedMoney = $this->countMoneyTokens($rightSpecData);
+                    if ($addedMoney > 0) {
+                        $currentItem['has_money'] = true;
+                        $currentItem['money_count'] += $addedMoney;
+                    }
+                }
+                continue;
+            }
+
+            // Jika item aktif sudah memiliki data uang lalu muncul baris teks non-data, berarti judul item SSH berikutnya
+            if ($currentItem['has_money']) {
+                $flushCurrentItem();
+                $pendingTitleLines = [$line];
+                continue;
+            }
+
+            // Fallback sebelum angka muncul namun has_data_started sudah true (mis. lanjutan teks di kolom kiri pdftotext)
+            $currentItem['spec_lines'][] = $line;
+        }
+
+        $flushCurrentItem();
+
+        // Parse nilai koefisien, satuan, harga_satuan, dan jumlah dari setiap raw item
+        $items = [];
+        foreach ($rawItems as $rawItem) {
+            $parsed = $this->parseCollectedSshItem($rawItem, $isPerubahan, $unitPattern, $accountName);
+            if ($parsed !== null) {
+                $items[] = $parsed;
             }
         }
 
         return $items;
+    }
+
+    /**
+     * Hapus baris header tabel SIPD yang berulang pada pergantian halaman PDF.
+     */
+    private function stripRepeatedTableHeaderLines(string $text): array
+    {
+        $rawLines = explode("\n", str_replace(["\r\n", "\r"], "\n", $text));
+        $result = [];
+
+        foreach ($rawLines as $rawLine) {
+            $line = preg_replace('/[ \t]+/', ' ', trim($rawLine));
+            if ($line === '') {
+                continue;
+            }
+
+            // Hentikan bila mencapai total akhir sub kegiatan
+            if (preg_match('/^(?:Jumlah\s+Anggaran\s+Sub\s+Kegiatan|Tim\s+Anggaran\s+Pemerintah)/i', $line)) {
+                break;
+            }
+
+            $isTableHeader = (bool) (
+                preg_match('/^Rincian\s+Anggaran\s+Belanja\s+(?:Sub\s+)?Kegiatan$/i', $line)
+                || preg_match('/^Satuan\s+Kerja\s+Perangkat\s+Daerah$/i', $line)
+                || preg_match('/^Kode\s+Rekening\s+Uraian\b/i', $line)
+                || preg_match('/^Rincian\s+Perhitungan(?:\s+Sebelum|\s+Sesudah)?\b/i', $line)
+                || preg_match('/^Bertambah\s*\/(?:\s*\(Berkurang\))?$/i', $line)
+                || preg_match('/^\(Berkurang\)$/i', $line)
+                || preg_match('/^(?:\(Rp\)\s*)?Koefisien\s*Satuan\b/i', $line)
+                || preg_match('/^PPN\s*Jumlah\s*\(Rp\)/i', $line)
+                || preg_match('/^(?:Harga|\(Rp\)|Jumlah\s*\(Rp\)|Koefisien|Satuan|PPN|Uraian)$/i', $line)
+            );
+
+            if ($isTableHeader) {
+                continue;
+            }
+
+            $result[] = $line;
+        }
+
+        return $result;
+    }
+
+    private function isPureMoneyOrDashLine(string $line): bool
+    {
+        $stripped = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])/i', '', $line);
+        $stripped = preg_replace('/[\s\-|%]+/', '', (string) $stripped);
+
+        return $stripped === '';
+    }
+
+    private function isSshDataLine(string $line): bool
+    {
+        // 1) Baris yang diawali angka (koefisien / nominal), tanda minus/dash, atau '/' (lanjutan satuan pecah baris)
+        if (preg_match('/^(?:\d|-|\/)/', $line)) {
+            return true;
+        }
+
+        // 2) Baris yang hanya berisi kata satuan pecah baris, atau diawali satuan lalu diikuti nominal uang
+        // (mis. "Orang / Kali 16.000,00 - 16.000.000,00", "Orang / Kegiatan 700.000,00 - 7.000.000,00", "Lembar 2.600,00 - 5.200.000,00")
+        $unitWord = '(?:Orang|Paket|Pekerjaan|Jam|Pelajaran|Kegiatan|Bulan|Kali|Tayang|Spot|Lembar|Meter|Group|Buah|Ls|Unit|Rim|Kotak|Botol|Dus|Set|Hari|Tahun)';
+        if (preg_match('/^(?:\/?\s*' . $unitWord . '\s*(?:\/\s*)?)+(?:\s*(?:Rp\.?\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}.*)?$/i', $line)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function countMoneyTokens(string $text): int
+    {
+        if (trim($text) === '') {
+            return 0;
+        }
+
+        return (int) preg_match_all('/(?<![\d.,])-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])/', $text);
+    }
+
+    /**
+     * Pisahkan bagian teks kiri (judul/spesifikasi) dari kolom kanan angka/koefisien jika berada pada 1 baris (mis. pdftotext -layout).
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function splitTitleAndNumericColumns(string $line, string $unitPattern): array
+    {
+        $trimmed = trim($line);
+        if ($trimmed === '') {
+            return ['', ''];
+        }
+
+        $splitPos = null;
+
+        // Cek kemunculan pasangan koefisien + satuan di dalam baris (didahului spasi/pipe, bukan di awal kata biasa)
+        if (preg_match('/(?:^|[\s|])(\d+(?:[.,]\d+)?\s+(?:' . $unitPattern . ')\b)/i', $trimmed, $m, PREG_OFFSET_CAPTURE)) {
+            $pos = $m[1][1];
+            if ($pos === 0 || preg_match('/(?<![\d.,])-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])/', substr($trimmed, $pos))) {
+                $splitPos = $pos;
+            }
+        }
+
+        // Cek kemunculan nominal uang pertama pada baris
+        if (preg_match('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,])/i', $trimmed, $mMoney, PREG_OFFSET_CAPTURE)) {
+            $moneyPos = $mMoney[0][1];
+            if ($splitPos === null || $moneyPos < $splitPos) {
+                $splitPos = $moneyPos;
+            }
+        }
+
+        if ($splitPos === null) {
+            return [trim($trimmed, " \t|"), ''];
+        }
+
+        $left = trim(substr($trimmed, 0, $splitPos), " \t|-");
+        $right = trim(substr($trimmed, $splitPos), " \t|");
+
+        return [$left, $right];
+    }
+
+    private function parseCollectedSshItem(array $rawItem, bool $isPerubahan, string $unitPattern, string $accountName): ?array
+    {
+        $kelompok = trim((string) ($rawItem['kelompok'] ?? ''));
+
+        $spesifikasi = preg_replace('/\s+/', ' ', trim(implode(' ', $rawItem['spec_lines'] ?? [])));
+        $spesifikasi = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,]).*$/', '', (string) $spesifikasi);
+        $spesifikasi = preg_replace('/\s+/', ' ', trim((string) $spesifikasi, " \t|"));
+
+        $uraian = preg_replace('/\bSpesifikasi\s*:.*$/i', '', (string) ($rawItem['uraian'] ?? ''));
+        $uraian = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}(?![\d.,]).*$/', '', (string) $uraian);
+        $uraian = preg_replace('/\s+/', ' ', trim((string) $uraian, " \t|-:"));
+
+        if ($uraian === '') {
+            if ($spesifikasi !== '' && $spesifikasi !== '-') {
+                $uraian = $spesifikasi;
+            } elseif (trim($accountName) !== '') {
+                $uraian = trim($accountName);
+            }
+        }
+
+        // Normalisasi baris-baris angka & satuan pada body item
+        $bodyText = implode("\n", $rawItem['body_lines'] ?? []);
+        for ($n = 0; $n < 3; $n++) {
+            $bodyText = (string) preg_replace('/\s*\/\s*\n\s*/', ' / ', $bodyText);
+            $bodyText = (string) preg_replace('/\n\s*\/\s*/', ' / ', $bodyText);
+        }
+        $bodyText = (string) preg_replace('/([x×])\s*\n\s*(\d+)/iu', '$1 $2', $bodyText);
+        $bodyText = (string) preg_replace('/(\d+(?:[.,]\d+)?)\s*\n\s*(?=' . $unitPattern . '\b)/i', '$1 ', $bodyText);
+        $bodyText = (string) preg_replace('/\s+/', ' ', trim($bodyText));
+
+        // Ekstrak seluruh nilai uang dari body item ini saja
+        preg_match_all('/(?<![\d.,])(-?\d{1,3}(?:\.\d{3})*,\d{2})(?![\d.,])/', $bodyText, $moneyMatches);
+        $v = array_map(fn (string $raw) => $this->parseIndonesianNumber($raw), $moneyMatches[1] ?? []);
+
+        // Ekstrak seluruh pasangan koefisien + satuan
+        $koefFactorPattern = '/(?<![\d.,])(\d+(?:[.,]\d+)?)\s+(' . $unitPattern . ')\b/i';
+        $koefExprPattern = '/(?<![\d.,])(\d+(?:[.,]\d+)?)\s+(' . $unitPattern . ')(?:\s*[x×]\s*(\d+(?:[.,]\d+)?)\s+(?:' . $unitPattern . '))*\b/i';
+
+        $hasKoefMatch = false;
+        $koefisien = 1.0;
+        $satuan = 'unit';
+
+        if (preg_match_all($koefExprPattern, $bodyText, $koefMatches, PREG_SET_ORDER)) {
+            $hasKoefMatch = true;
+            $chosen = $isPerubahan ? end($koefMatches) : $koefMatches[0];
+            $exprText = $chosen[0];
+
+            if (preg_match_all($koefFactorPattern, $exprText, $factors, PREG_SET_ORDER)) {
+                $product = 1.0;
+                $unitsFound = [];
+                foreach ($factors as $fac) {
+                    $product *= $this->parseIndonesianNumber($fac[1]);
+                    $unitsFound[] = $this->normalizeUnitLabel($fac[2]);
+                }
+                $koefisien = round($product, 4);
+                if (count($unitsFound) >= 2 && strcasecmp($unitsFound[0], 'Orang') === 0) {
+                    $satuan = 'Orang/' . $unitsFound[1];
+                } else {
+                    $satuan = $unitsFound[0];
+                }
+            } else {
+                $koefisien = $this->parseIndonesianNumber($chosen[1]);
+                $satuan = $this->normalizeUnitLabel($chosen[2]);
+            }
+        } elseif (preg_match('/\b(' . $unitPattern . ')\b/i', $bodyText, $unitOnlyMatch)) {
+            $satuan = $this->normalizeUnitLabel($unitOnlyMatch[1]);
+        }
+
+        // Penentuan (hargaSatuan, jumlah) anti-tertukar dengan kolom Selisih
+        $hargaSatuan = 0.0;
+        $jumlah = 0.0;
+        $cnt = count($v);
+
+        if ($isPerubahan) {
+            if ($cnt >= 5) {
+                // Urutan standar 5 kolom: [0: HargaSeb, 1: JumlahSeb, 2: HargaSes, 3: JumlahSes, 4: Selisih]
+                $cand = array_slice($v, 0, 5);
+                if ($cnt > 5) {
+                    $tail5 = array_slice($v, -5);
+                    $headMatches = abs(($cand[3] - $cand[1]) - $cand[4]) <= 2.0;
+                    $tailMatches = abs(($tail5[3] - $tail5[1]) - $tail5[4]) <= 2.0;
+                    if (! $headMatches && $tailMatches) {
+                        $cand = $tail5;
+                    }
+                }
+                $hargaSatuan = max(0.0, $cand[2]);
+                $jumlah = max(0.0, $cand[3]);
+            } elseif ($cnt === 4) {
+                // Cek apakah Jumlah Sebelum terlewat sehingga pola menjadi [0: HargaSeb, 1: HargaSes, 2: JumlahSes, 3: Selisih]
+                $matchesMiddle = $koefisien > 0
+                    && $v[1] > 0
+                    && $v[2] >= 0
+                    && abs(($v[1] * $koefisien) - $v[2]) <= max(2.0, $v[2] * 0.001);
+                $matchesTail = $koefisien > 0
+                    && $v[2] > 0
+                    && $v[3] >= 0
+                    && abs(($v[2] * $koefisien) - $v[3]) <= max(2.0, $v[3] * 0.001);
+
+                if ($matchesMiddle && ! $matchesTail) {
+                    $hargaSatuan = max(0.0, $v[1]);
+                    $jumlah = max(0.0, $v[2]);
+                } else {
+                    $hargaSatuan = max(0.0, $v[2]);
+                    $jumlah = max(0.0, $v[3]);
+                }
+            } elseif ($cnt === 3) {
+                if ($v[0] == 0.0 && $v[1] > 0 && $v[2] > 0) {
+                    $hargaSatuan = max(0.0, $v[1]);
+                    $jumlah = max(0.0, $v[2]);
+                } elseif ($koefisien > 0 && $v[0] > 0 && abs(($v[0] * $koefisien) - $v[1]) <= max(2.0, $v[1] * 0.001)) {
+                    $hargaSatuan = max(0.0, $v[0]);
+                    $jumlah = max(0.0, $v[1]);
+                } else {
+                    $hargaSatuan = max(0.0, $v[0]);
+                    $jumlah = max(0.0, $v[1]);
+                }
+            } elseif ($cnt === 2) {
+                $hargaSatuan = max(0.0, $v[0]);
+                $jumlah = max(0.0, $v[1]);
+            } elseif ($cnt === 1) {
+                $jumlah = max(0.0, $v[0]);
+                $hargaSatuan = $koefisien > 0 ? round($jumlah / $koefisien, 2) : 0.0;
+            }
+        } else {
+            // RKA Murni: standar 2 kolom [0: Harga, 1: Jumlah]
+            if ($cnt >= 2) {
+                $hargaSatuan = max(0.0, $v[0]);
+                $jumlah = max(0.0, $v[1]);
+            } elseif ($cnt === 1) {
+                $jumlah = max(0.0, $v[0]);
+                $hargaSatuan = $koefisien > 0 ? round($jumlah / $koefisien, 2) : 0.0;
+            }
+        }
+
+        // Tangani item yang dihapus / berjumlah 0 pada kolom Sesudah (RKA Perubahan)
+        $isZeroItem = ($hasKoefMatch && $koefisien <= 0.0)
+            || ($isPerubahan && $cnt >= 4 && $jumlah <= 0.0)
+            || (! $isPerubahan && $cnt >= 2 && $jumlah <= 0.0);
+
+        if ($isZeroItem) {
+            $koefisien = 0;
+            $jumlah = 0.0;
+        } elseif ($koefisien > 0.0) {
+            if ($hargaSatuan == 0.0 && $jumlah > 0.0) {
+                $hargaSatuan = round($jumlah / $koefisien, 2);
+            } elseif ($jumlah == 0.0 && $hargaSatuan > 0.0) {
+                $jumlah = round($hargaSatuan * $koefisien, 2);
+            } elseif ($hargaSatuan > 0.0 && $jumlah > 0.0) {
+                $tolerance = max(2.0, $jumlah * 0.001);
+                if (abs(($hargaSatuan * $koefisien) - $jumlah) > $tolerance) {
+                    $matchesPpn = abs(($hargaSatuan * $koefisien * 1.11) - $jumlah) <= max(2.0, $jumlah * 0.01)
+                        || abs(($hargaSatuan * $koefisien * 1.10) - $jumlah) <= max(2.0, $jumlah * 0.01)
+                        || abs(($hargaSatuan * $koefisien * 1.12) - $jumlah) <= max(2.0, $jumlah * 0.01);
+
+                    if (! $matchesPpn) {
+                        $ratio = $jumlah / $hargaSatuan;
+                        if ($jumlah >= $hargaSatuan && $ratio >= 1 && abs($ratio - round($ratio)) < 0.001) {
+                            $koefisien = round($ratio);
+                        } else {
+                            $hargaSatuan = round($jumlah / $koefisien, 2);
+                        }
+                    }
+                }
+            }
+        }
+
+        if ($uraian === '' || (! $isZeroItem && $jumlah <= 0 && $hargaSatuan <= 0)) {
+            return null;
+        }
+
+        return [
+            'kelompok' => $kelompok,
+            'uraian' => $uraian,
+            'spesifikasi' => $spesifikasi,
+            'koefisien' => $isZeroItem ? 0 : (fmod((float) $koefisien, 1.0) === 0.0 ? (int) $koefisien : round((float) $koefisien, 4)),
+            'satuan' => $satuan,
+            'harga_satuan' => round($hargaSatuan, 2),
+            'jumlah' => $isZeroItem ? 0.0 : round($jumlah, 2),
+            'is_zero' => $isZeroItem,
+        ];
+    }
+
+    private function normalizeUnitLabel(string $rawUnit): string
+    {
+        $clean = preg_replace('/\s+/', ' ', trim($rawUnit));
+        $clean = preg_replace('/\s*\/\s*/', '/', (string) $clean);
+
+        return trim((string) $clean, " \t/");
+    }
+
+    private function cleanKelompokName(string $raw): string
+    {
+        $clean = preg_split('/(?:\[\s*[#-]\s*\]|Sumber\s+(?:Pendanaan|Dana)\s*:)/i', $raw)[0];
+        $clean = preg_replace('/(?<![\d.,])(?:Rp\.?\s*)?-?\d{1,3}(?:[.,]\d{3})*[.,]\d{2}(?![\d.,])/', ' ', (string) $clean);
+        $clean = preg_replace('/\b(?:Sumber\s+(?:Pendanaan|Dana)|PENDAPATAN\s+ASLI\s+DAERAH|DANA\s+TRANSFER|DAU|DAK|PAD)\b.*$/i', '', (string) $clean);
+        $clean = preg_replace('/\(\s*\)/', ' ', (string) $clean);
+
+        return preg_replace('/\s+/', ' ', trim((string) $clean, " \t\n\r\0\x0B|-:"));
     }
 
     private function parseIndonesianNumber(string $raw): float
@@ -946,10 +1352,10 @@ class SipdRkaPdfParser
         $isNegative = str_starts_with($clean, '-') || (str_starts_with($clean, '(') && str_ends_with($clean, ')'));
         $clean = trim($clean, '()- ');
 
-        if (preg_match('/[.,](\d{2})$/', $clean, $decMatch)) {
-            $decimalPart = $decMatch[1];
-            $integerPart = preg_replace('/\D/', '', substr($clean, 0, -3));
-            $value = (float) ($integerPart . '.' . $decimalPart);
+        if (preg_match('/[.,](\d{1,2})$/', $clean, $decMatch)) {
+            $decLen = strlen($decMatch[1]);
+            $integerPart = preg_replace('/\D/', '', substr($clean, 0, -($decLen + 1)));
+            $value = (float) ($integerPart . '.' . $decMatch[1]);
         } else {
             $value = (float) preg_replace('/\D/', '', $clean);
         }

@@ -63,14 +63,10 @@ class SpjDocumentController extends Controller
         $cleanPayload['_saved_at'] = now()->toIso8601String();
         $cleanPayload['_template'] = $validated['template_spj'];
 
-        $rawNomorBku = $validated['nomor_bku'] ?? ($cleanPayload['nomorBku'] ?? null);
-        $nomorBku = is_string($rawNomorBku) ? trim($rawNomorBku) : null;
-        $nomorBku = ($nomorBku !== null && $nomorBku !== '') ? mb_substr($nomorBku, 0, 100) : null;
-
         $totalPajak = round((float) ($validated['total_pajak'] ?? 0), 2);
         $rincianPajak = $this->normalizeRincianPajak($validated['rincian_pajak'] ?? null);
 
-        $result = DB::transaction(function () use ($validated, $cleanPayload, $nomorBku, $totalPajak, $rincianPajak) {
+        $result = DB::transaction(function () use ($validated, $cleanPayload, $totalPajak, $rincianPajak) {
             $transaksi = ! empty($validated['transaksi_id'])
                 ? TransaksiKartuKendali::find($validated['transaksi_id'])
                 : null;
@@ -107,7 +103,7 @@ class SpjDocumentController extends Controller
                 'rka_id' => $rkaId,
                 'template_spj' => $validated['template_spj'],
                 'nomor_spj' => isset($validated['nomor_spj']) ? trim((string) $validated['nomor_spj']) : null,
-                'nomor_bku' => $nomorBku,
+                'nomor_bku' => null,
                 'tanggal_spj' => $validated['tanggal_spj'] ?? null,
                 'kode_rekening' => isset($validated['kode_rekening']) ? trim((string) $validated['kode_rekening']) : null,
                 'sub_kegiatan' => isset($validated['sub_kegiatan']) ? trim((string) $validated['sub_kegiatan']) : null,
@@ -152,7 +148,7 @@ class SpjDocumentController extends Controller
             return response()->json([
                 'success' => false,
                 'locked' => true,
-                'message' => 'Dokumen SPJ ini sudah berstatus VALID dan terkunci. Buka kunci terlebih dahulu melalui Monitoring Audit untuk mengubahnya.',
+                'message' => 'Dokumen SPJ ini sudah berstatus Selesai / Siap Serah dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk memperbaikinya.',
             ], 423);
         }
 
@@ -204,8 +200,8 @@ class SpjDocumentController extends Controller
         return response()->json([
             'success' => true,
             'message' => $status === 'valid'
-                ? 'Dokumen SPJ disahkan sebagai VALID dan otomatis dikunci.'
-                : 'Status verifikasi dokumen SPJ berhasil diperbarui.',
+                ? 'Dokumen SPJ ditandai Selesai / Siap Serah dan otomatis dikunci.'
+                : 'Status kelengkapan dokumen SPJ berhasil diperbarui.',
             'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
         ]);
     }
@@ -265,7 +261,7 @@ class SpjDocumentController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Kunci dokumen SPJ dibuka dan status diarahkan ke Perlu Revisi agar dapat diedit kembali.',
+            'message' => 'Kunci dokumen SPJ dibuka dan status diarahkan ke Perlu Perbaikan agar dapat diedit kembali.',
             'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
         ]);
     }
@@ -313,170 +309,127 @@ class SpjDocumentController extends Controller
         ]);
     }
 
-    public function updateSetoranPajak(Request $request, SpjDocument $spjDocument): JsonResponse
+    public function exportCsv(Request $request): StreamedResponse
     {
-        $validTaxStatuses = implode(',', SpjDocument::VALID_TAX_STATUSES);
+        $templateFilter = trim((string) $request->query('template_spj', ''));
+        $statusFilter = trim((string) $request->query('status', ''));
+        $search = trim((string) $request->query('search', ''));
 
-        $validated = $request->validate([
-            'status_setor_pajak' => 'required|string|in:' . $validTaxStatuses,
-            'ntpn_billing' => 'nullable|string|max:100',
-            'tanggal_setor_pajak' => 'nullable|date',
-        ], [
-            'status_setor_pajak.required' => 'Status setoran pajak wajib dipilih.',
-            'status_setor_pajak.in' => 'Status setoran pajak tidak valid.',
-        ]);
+        $query = SpjDocument::with(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name'])
+            ->orderByDesc('tanggal_spj')
+            ->orderByDesc('id');
 
-        $ntpn = isset($validated['ntpn_billing']) ? trim((string) $validated['ntpn_billing']) : null;
-
-        $spjDocument->update([
-            'status_setor_pajak' => $validated['status_setor_pajak'],
-            'ntpn_billing' => ($ntpn !== null && $ntpn !== '') ? $ntpn : null,
-            'tanggal_setor_pajak' => $validated['tanggal_setor_pajak'] ?? null,
-        ]);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Data setoran pajak & NTPN berhasil disimpan.',
-            'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
-        ]);
-    }
-
-    public function exportRekapPajakCsv(Request $request): StreamedResponse
-    {
-        $tahun = is_numeric($request->query('tahun')) ? (int) $request->query('tahun') : null;
-        $bulan = is_numeric($request->query('bulan')) ? (int) $request->query('bulan') : null;
-        $triwulan = is_numeric($request->query('triwulan')) ? (int) $request->query('triwulan') : null;
-        $statusSetor = $request->query('status_setor_pajak');
-
-        $query = SpjDocument::query()->where('total_pajak', '>', 0);
-
-        if ($tahun && $tahun >= 2000 && $tahun <= 2100) {
-            $query->where(function ($q) use ($tahun) {
-                $q->whereYear('tanggal_spj', $tahun)
-                    ->orWhere(function ($q2) use ($tahun) {
-                        $q2->whereNull('tanggal_spj')->whereYear('created_at', $tahun);
-                    });
-            });
+        if ($templateFilter !== '' && array_key_exists($templateFilter, SpjDocument::TEMPLATE_ROUTES)) {
+            $query->where('template_spj', $templateFilter);
         }
 
-        if ($bulan && $bulan >= 1 && $bulan <= 12) {
-            $query->where(function ($q) use ($bulan) {
-                $q->whereMonth('tanggal_spj', $bulan)
-                    ->orWhere(function ($q2) use ($bulan) {
-                        $q2->whereNull('tanggal_spj')->whereMonth('created_at', $bulan);
-                    });
-            });
-        } elseif ($triwulan && $triwulan >= 1 && $triwulan <= 4) {
-            $startMonth = (($triwulan - 1) * 3) + 1;
-            $endMonth = $triwulan * 3;
-            $months = range($startMonth, $endMonth);
-            $query->where(function ($q) use ($months) {
-                $q->where(function ($q1) use ($months) {
-                    $q1->whereNotNull('tanggal_spj')
-                        ->where(function ($mq) use ($months) {
-                            foreach ($months as $m) {
-                                $mq->orWhereMonth('tanggal_spj', $m);
-                            }
-                        });
-                })->orWhere(function ($q2) use ($months) {
-                    $q2->whereNull('tanggal_spj')
-                        ->where(function ($mq) use ($months) {
-                            foreach ($months as $m) {
-                                $mq->orWhereMonth('created_at', $m);
-                            }
-                        });
-                });
-            });
+        if ($statusFilter !== '' && in_array($statusFilter, SpjDocument::VALID_STATUSES, true)) {
+            $query->where('status', $statusFilter);
         }
 
-        if (is_string($statusSetor) && in_array($statusSetor, SpjDocument::VALID_TAX_STATUSES, true)) {
-            $query->where('status_setor_pajak', $statusSetor);
+        $rows = $query->get();
+
+        if ($search !== '') {
+            $kw = mb_strtolower($search);
+            $rows = $rows->filter(function (SpjDocument $doc) use ($kw) {
+                $haystack = mb_strtolower(implode(' ', [
+                    (string) $doc->nomor_spj,
+                    (string) $doc->nama_penerima,
+                    (string) $doc->perihal,
+                    (string) $doc->kode_rekening,
+                    (string) $doc->sub_kegiatan,
+                    SpjDocument::TEMPLATE_LABELS[$doc->template_spj] ?? (string) $doc->template_spj,
+                ]));
+
+                return str_contains($haystack, $kw);
+            })->values();
         }
 
-        $rows = $query->orderBy('tanggal_spj')->orderBy('id')->get();
-
-        $periodeParts = [];
-        if ($tahun) {
-            $periodeParts[] = (string) $tahun;
-        }
-        if ($bulan && $bulan >= 1 && $bulan <= 12) {
-            $periodeParts[] = 'Bulan_' . str_pad((string) $bulan, 2, '0', STR_PAD_LEFT);
-        } elseif ($triwulan && $triwulan >= 1 && $triwulan <= 4) {
-            $periodeParts[] = 'TW' . $triwulan;
-        }
-        $periodeSuffix = count($periodeParts) > 0 ? implode('_', $periodeParts) : now()->format('Ymd');
-        $filename = "Rekap_Pajak_SPJ_{$periodeSuffix}.csv";
-
+        $filename = 'Rekap_Hasil_SPJ_Internal_Bidang_' . now()->format('Ymd') . '.csv';
+        $checklistMap = SpjDocument::checklistTemplates();
         $statusLabels = [
-            'belum_disetor' => 'Belum Disetor',
-            'sudah_disetor' => 'Sudah Disetor',
-            'bebas_pajak' => 'Bebas Pajak',
+            'draft' => 'Draft',
+            'menunggu_periksa' => 'Cek Internal',
+            'revisi' => 'Perlu Perbaikan',
+            'valid' => 'Selesai / Siap Serah',
         ];
 
-        return response()->streamDownload(function () use ($rows, $statusLabels) {
+        return response()->streamDownload(function () use ($rows, $checklistMap, $statusLabels) {
             $out = fopen('php://output', 'w');
-            // UTF-8 BOM agar rapi langsung di Microsoft Excel
+            if ($out === false) {
+                return;
+            }
+
+            // UTF-8 BOM agar rapi dibuka langsung di Microsoft Excel
             fwrite($out, "\xEF\xBB\xBF");
 
             fputcsv($out, [
                 'No',
                 'Tanggal SPJ',
                 'Nomor SPJ',
-                'Nomor BKU',
                 'Jenis SPJ',
                 'Kode Rekening',
-                'Penerima',
-                'Total Bruto',
-                'PPh 21',
-                'PPh 22',
-                'PPh 23',
-                'PPN',
-                'PB1',
-                'Total Pajak',
-                'Status Setor',
-                'NTPN / Kode Billing',
-                'Tanggal Setor',
+                'Sub Kegiatan',
+                'Penerima / Penyedia',
+                'Perihal / Uraian',
+                'Total Bruto (Rp)',
+                'Estimasi Pajak (Rp)',
+                'Total Bersih (Rp)',
+                'Status Kartu Kendali',
+                'Kelengkapan Berkas',
+                'Arsip PDF Final',
+                'Status Internal',
+                'Catatan Perbaikan',
             ]);
 
             $sumBruto = 0.0;
-            $sumPph21 = 0.0;
-            $sumPph22 = 0.0;
-            $sumPph23 = 0.0;
-            $sumPpn = 0.0;
-            $sumPb1 = 0.0;
-            $sumTotalPajak = 0.0;
+            $sumPajak = 0.0;
+            $sumBersih = 0.0;
 
             foreach ($rows as $idx => $doc) {
-                $rincian = $this->resolveRincianPajak($doc);
-                $bruto = (float) $doc->total_bruto;
-                $totalPajak = (float) $doc->total_pajak;
+                $bruto = round((float) $doc->total_bruto, 2);
+                $pajak = round((float) $doc->total_pajak, 2);
+                $bersih = round((float) $doc->total_bersih, 2);
 
                 $sumBruto += $bruto;
-                $sumPph21 += $rincian['pph21'];
-                $sumPph22 += $rincian['pph22'];
-                $sumPph23 += $rincian['pph23'];
-                $sumPpn += $rincian['ppn'];
-                $sumPb1 += $rincian['pb1'];
-                $sumTotalPajak += $totalPajak;
+                $sumPajak += $pajak;
+                $sumBersih += $bersih;
+
+                if (! $doc->transaksi) {
+                    $statusKk = 'Mandiri (Non-KK)';
+                } else {
+                    $diff = round($bruto - (float) $doc->transaksi->jumlah);
+                    if ($diff == 0.0) {
+                        $statusKk = 'Cocok KK';
+                    } else {
+                        $sign = $diff > 0 ? '+' : '-';
+                        $statusKk = 'Selisih ' . $sign . 'Rp ' . number_format(abs($diff), 0, ',', '.');
+                    }
+                }
+
+                $tplItems = $checklistMap[$doc->template_spj] ?? [];
+                $checked = is_array($doc->checklist_berkas) ? $doc->checklist_berkas : [];
+                $doneCount = count(array_intersect($tplItems, $checked));
+                $totalCount = count($tplItems);
+                $kelengkapan = "{$doneCount}/{$totalCount} Berkas";
 
                 fputcsv($out, [
                     $idx + 1,
                     $doc->tanggal_spj ? $doc->tanggal_spj->format('Y-m-d') : '-',
                     $doc->nomor_spj ?: '-',
-                    $doc->nomor_bku ?: '-',
                     SpjDocument::TEMPLATE_LABELS[$doc->template_spj] ?? $doc->template_spj,
                     $doc->kode_rekening ?: '-',
+                    $doc->sub_kegiatan ?: '-',
                     $doc->nama_penerima ?: '-',
-                    round($bruto, 2),
-                    round($rincian['pph21'], 2),
-                    round($rincian['pph22'], 2),
-                    round($rincian['pph23'], 2),
-                    round($rincian['ppn'], 2),
-                    round($rincian['pb1'], 2),
-                    round($totalPajak, 2),
-                    $statusLabels[$doc->status_setor_pajak] ?? ($doc->status_setor_pajak ?: 'Belum Disetor'),
-                    $doc->ntpn_billing ?: '-',
-                    $doc->tanggal_setor_pajak ? $doc->tanggal_setor_pajak->format('Y-m-d') : '-',
+                    $doc->perihal ?: '-',
+                    number_format($bruto, 2, '.', ''),
+                    number_format($pajak, 2, '.', ''),
+                    number_format($bersih, 2, '.', ''),
+                    $statusKk,
+                    $kelengkapan,
+                    $doc->file_spj_final ? 'Ada' : 'Belum',
+                    $statusLabels[$doc->status] ?? ($doc->status ?: 'Draft'),
+                    $doc->catatan_revisi ?: '-',
                 ]);
             }
 
@@ -487,14 +440,13 @@ class SpjDocumentController extends Controller
                 '',
                 '',
                 '',
+                '',
                 'TOTAL',
-                round($sumBruto, 2),
-                round($sumPph21, 2),
-                round($sumPph22, 2),
-                round($sumPph23, 2),
-                round($sumPpn, 2),
-                round($sumPb1, 2),
-                round($sumTotalPajak, 2),
+                number_format($sumBruto, 2, '.', ''),
+                number_format($sumPajak, 2, '.', ''),
+                number_format($sumBersih, 2, '.', ''),
+                '',
+                '',
                 '',
                 '',
                 '',
@@ -503,6 +455,7 @@ class SpjDocumentController extends Controller
             fclose($out);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store, no-cache',
         ]);
     }
 
@@ -582,31 +535,6 @@ class SpjDocumentController extends Controller
             'ppn' => round(max(0, (float) ($arr['ppn'] ?? 0)), 2),
             'pb1' => round(max(0, (float) ($arr['pb1'] ?? 0)), 2),
         ];
-    }
-
-    private function resolveRincianPajak(SpjDocument $doc): array
-    {
-        $saved = $this->normalizeRincianPajak($doc->rincian_pajak);
-        $savedSum = $saved['pph21'] + $saved['pph22'] + $saved['pph23'] + $saved['ppn'] + $saved['pb1'];
-        if ($savedSum > 0) {
-            return $saved;
-        }
-
-        $totalPajak = round(max(0, (float) $doc->total_pajak), 2);
-        if ($totalPajak <= 0) {
-            return $saved;
-        }
-
-        // Fallback aman untuk dokumen lama sebelum kolom rincian_pajak ditambahkan
-        if (in_array($doc->template_spj, ['spj_narasumber', 'spj_moderator', 'spj_honor_pbj', 'spj_tenaga_pendukung'], true)) {
-            $saved['pph21'] = $totalPajak;
-        } elseif ($doc->template_spj === 'spj_barang') {
-            $saved['pph22'] = $totalPajak;
-        } else {
-            $saved['pph23'] = $totalPajak;
-        }
-
-        return $saved;
     }
 
     private function deleteStoredFinalPdfFile(?string $relativePath): void

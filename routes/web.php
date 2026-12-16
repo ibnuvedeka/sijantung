@@ -95,13 +95,12 @@ Route::middleware('auth')->group(function () {
             ->name('kartukendali.destroy');
 
         // Modul Data & Monitoring Hasil SPJ
-        Route::get('/spj-documents/rekap-pajak/export-csv', [SpjDocumentController::class, 'exportRekapPajakCsv'])->name('spj_documents.exportRekapPajakCsv');
+        Route::get('/spj-documents/export-csv', [SpjDocumentController::class, 'exportCsv'])->name('spj_documents.exportCsv');
         Route::post('/spj-documents/save', [SpjDocumentController::class, 'save'])->name('spj_documents.save');
         Route::patch('/spj-documents/{spjDocument}/status', [SpjDocumentController::class, 'updateStatus'])->name('spj_documents.updateStatus');
         Route::patch('/spj-documents/{spjDocument}/toggle-lock', [SpjDocumentController::class, 'toggleLock'])->name('spj_documents.toggleLock');
         Route::post('/spj-documents/{spjDocument}/upload-final', [SpjDocumentController::class, 'uploadFinalPdf'])->name('spj_documents.uploadFinal');
         Route::delete('/spj-documents/{spjDocument}/upload-final', [SpjDocumentController::class, 'deleteFinalPdf'])->name('spj_documents.deleteFinal');
-        Route::patch('/spj-documents/{spjDocument}/setoran-pajak', [SpjDocumentController::class, 'updateSetoranPajak'])->name('spj_documents.updateSetoranPajak');
         Route::post('/spj-documents/{spjDocument}/duplicate', [SpjDocumentController::class, 'duplicate'])->name('spj_documents.duplicate');
         Route::delete('/spj-documents/{spjDocument}', [SpjDocumentController::class, 'destroy'])->name('spj_documents.destroy');
 

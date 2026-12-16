@@ -85,7 +85,7 @@
                         onclick="window.__activeSpjSaveDraft && window.__activeSpjSaveDraft()"
                         class="px-3.5 py-2 rounded-lg text-sm font-semibold border shadow-xs flex items-center gap-2 transition-colors {{ $isSpjLocked ? 'border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75' : 'border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white' }}">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
-                    <span id="btn-simpan-draft-label">{{ $isSpjLocked ? 'Terkunci (Valid)' : 'Simpan Draft SPJ' }}</span>
+                    <span id="btn-simpan-draft-label">{{ $isSpjLocked ? 'Terkunci (Selesai)' : 'Simpan Draft SPJ' }}</span>
                 </button>
                 <button type="button" id="btn-cetak" onclick="window.__activeSpjCetak && window.__activeSpjCetak()"
                         class="bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] px-4 py-2 rounded-lg shadow-xs text-sm font-semibold flex items-center gap-2 transition-colors">
@@ -148,6 +148,7 @@
                 rekBelanja: fallbackPreset.nama,
                 kodeRekening: fallbackPreset.kode,
 
+                jenisPeran: 'Narasumber',
                 judulKegiatan: 'Focus Group Discussion (FGD) Penyusunan Dokumen Perencanaan Pembangunan Daerah Kabupaten Tapin Tahun {{ date("Y") }}',
                 tglPelaksanaan: new Date().toISOString().split('T')[0],
                 tempatPelaksanaan: 'Aula Bappelitbang Kabupaten Tapin, Rantau',
@@ -167,6 +168,7 @@
                         bank: 'Bank Kalsel',
                         noRek: '0060328009812',
                         volume: 2,
+                        satuan: 'OJ',
                         honorSatuan: 900000,
                         tarifPph: 5,
                     },
@@ -194,7 +196,6 @@
                 spjDocCatatanRevisi: initialSpjDoc?.catatan_revisi || '',
                 spjDocVerifier: initialSpjDoc?.verifier?.name || '',
                 isLocked: Boolean(initialSpjDoc?.is_locked),
-                nomorBku: initialSpjDoc?.nomor_bku || initialSpjDoc?.payload?.nomorBku || '',
 
                 init() {
                     window.__activeSpjSaveDraft = () => this.simpanDraftSpj(false);
@@ -213,9 +214,6 @@
                         }
                         if (initialSpjDoc.payload && typeof initialSpjDoc.payload === 'object') {
                             this.hydrateDraftPayload(initialSpjDoc.payload);
-                        }
-                        if (initialSpjDoc.nomor_bku) {
-                            this.nomorBku = initialSpjDoc.nomor_bku;
                         }
                         this.draftStatus = `Dokumen SPJ #${initialSpjDoc.id} dimuat.`;
                         this.draftStatusType = 'success';
@@ -254,8 +252,92 @@
                         if (t.template_spj === 'spj_narasumber') return true;
                         const k = String(t.kode || t.rka?.kode || '').toLowerCase();
                         const n = String(t.rka?.nama || t.uraian || '').toLowerCase();
-                        return k.startsWith('5.1.02.02.001.00003') || n.includes('narasumber') || n.includes('pembahas');
+                        return k.startsWith('5.1.02.02.001.00003') || n.includes('narasumber') || n.includes('pembahas') || n.includes('juri') || n.includes('penilai');
                     });
+                },
+
+                get nominatifTitle() {
+                    if (this.jenisPeran === 'Juri / Tim Penilai') {
+                        return 'DAFTAR NOMINATIF DAN TANDA TERIMA HONORARIUM JURI / TIM PENILAI';
+                    }
+                    if (this.jenisPeran === 'Pembahas') {
+                        return 'DAFTAR NOMINATIF DAN TANDA TERIMA HONORARIUM PEMBAHAS';
+                    }
+                    return 'DAFTAR NOMINATIF DAN TANDA TERIMA HONORARIUM NARASUMBER';
+                },
+
+                get selectedTrxSshUsage() {
+                    if (!this.selectedTransaksiId) return [];
+                    const trx = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
+                    return Array.isArray(trx?.ssh_usage)
+                        ? trx.ssh_usage.filter(u => u && (Number(u.volume) > 0 || Number(u.harga_satuan) > 0 || Number(u.subtotal) > 0))
+                        : [];
+                },
+
+                detectJenisPeran(text) {
+                    const lower = String(text || '').toLowerCase();
+                    if (lower.includes('juri') || lower.includes('tim penilai') || lower.includes('penilai')) {
+                        return 'Juri / Tim Penilai';
+                    }
+                    if (lower.includes('pembahas')) {
+                        return 'Pembahas';
+                    }
+                    return 'Narasumber';
+                },
+
+                onJenisPeranChange() {
+                    const peran = this.jenisPeran || 'Narasumber';
+                    if (!this.selectedTransaksiId || !String(this.keperluan || '').trim() || /^Pembayaran (Belanja Jasa Tenaga Ahli \/ )?Honorarium (Narasumber|Pembahas|Juri \/ Tim Penilai)/i.test(this.keperluan)) {
+                        this.keperluan = `Pembayaran Honorarium ${peran} Kegiatan ${this.judulKegiatan || 'Bappelitbang Kabupaten Tapin'} sesuai Daftar Nominatif terlampir`;
+                    }
+                },
+
+                buildRowsFromSshUsage(trx, matchedRka) {
+                    const sshUsage = Array.isArray(trx?.ssh_usage)
+                        ? trx.ssh_usage.filter(u => u && (Number(u.volume) > 0 || Number(u.harga_satuan) > 0 || Number(u.subtotal) > 0))
+                        : [];
+                    if (sshUsage.length === 0) return [];
+                    const rkaItems = Array.isArray(matchedRka?.rincian_items) ? matchedRka.rincian_items : [];
+                    return sshUsage.map(u => {
+                        const rkaComp = (u.item_index !== null && u.item_index !== undefined && u.item_index !== '')
+                            ? rkaItems[Number(u.item_index)]
+                            : null;
+                        const labelText = `${u.kelompok || rkaComp?.kelompok || ''} ${u.uraian || rkaComp?.uraian || ''} ${u.spesifikasi || rkaComp?.spesifikasi || ''}`.toLowerCase();
+                        let golongan = 'Eselon III ke bawah / Praktisi';
+                        if (labelText.includes('eselon i') && !labelText.includes('eselon ii') && !labelText.includes('eselon iii')) {
+                            golongan = 'Eselon I / Setara';
+                        } else if (labelText.includes('eselon ii') && !labelText.includes('eselon iii')) {
+                            golongan = 'Eselon II / Setara';
+                        }
+                        const vol = Number(u.volume) > 0 ? Number(u.volume) : 1;
+                        const harga = Math.round(Number(u.harga_satuan) || (Number(u.subtotal) > 0 ? Number(u.subtotal) / vol : 0));
+                        const rawSatuan = String(u.satuan || rkaComp?.satuan || 'OJ').trim();
+                        return {
+                            golongan,
+                            nama: '',
+                            instansi: '',
+                            nipNik: '',
+                            npwp: '',
+                            bank: 'Bank Kalsel',
+                            noRek: '',
+                            volume: vol,
+                            satuan: rawSatuan || 'OJ',
+                            honorSatuan: harga,
+                            tarifPph: this.defaultTarifPph,
+                        };
+                    });
+                },
+
+                applySelectedTrxSshUsage() {
+                    const trx = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
+                    if (!trx) return;
+                    const matchedRka = this.rkas.find(r => Number(r.id) === Number(trx.rka_id)) || trx.rka;
+                    const rows = this.buildRowsFromSshUsage(trx, matchedRka);
+                    if (rows.length > 0) {
+                        this.narasumbers = rows;
+                        this.draftStatus = `${rows.length} baris tarif ${this.jenisPeran} diisi otomatis dari SSH/SBU Kartu Kendali. Lengkapi Nama, Golongan/NPWP & Rekening.`;
+                        this.draftStatusType = 'success';
+                    }
                 },
 
                 get kegiatanOptions() {
@@ -321,25 +403,6 @@
                         this.keperluan = trx.uraian;
                         this.judulKegiatan = trx.uraian.split('\n')[0];
                     }
-                    const nominal = Math.round(Number(trx.jumlah) || 0);
-                    if (nominal > 0) {
-                        const base = this.narasumbers[0] || {
-                            golongan: 'Eselon III ke bawah / Praktisi',
-                            nama: 'Nama Narasumber',
-                            instansi: '-',
-                            nipNik: '-',
-                            npwp: '-',
-                            bank: 'Bank Kalsel',
-                            noRek: '-',
-                            tarifPph: this.defaultTarifPph,
-                        };
-                        const hrg = Number(base.honorSatuan) || 0;
-                        if (hrg > 0 && nominal % hrg === 0) {
-                            this.narasumbers = [{ ...base, volume: Math.max(1, Math.round(nominal / hrg)), honorSatuan: hrg }];
-                        } else {
-                            this.narasumbers = [{ ...base, volume: 1, honorSatuan: nominal }];
-                        }
-                    }
 
                     const savedPayload = (trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0)
                         ? trx.spj_payload
@@ -349,9 +412,49 @@
                         this.hydrateDraftPayload(savedPayload);
                         this.draftStatus = 'Draft SPJ tersimpan otomatis dimuat.';
                         this.draftStatusType = 'success';
-                    } else {
-                        this.draftStatus = '';
+                        return;
                     }
+
+                    const sshUsage = Array.isArray(trx.ssh_usage) ? trx.ssh_usage : [];
+                    const rkaItems = Array.isArray(matchedRka?.rincian_items) ? matchedRka.rincian_items : [];
+                    const detectText = [
+                        trx.uraian || '',
+                        ...sshUsage.map(u => {
+                            const comp = (u && u.item_index !== null && u.item_index !== undefined && u.item_index !== '') ? rkaItems[Number(u.item_index)] : null;
+                            return `${u?.kelompok || comp?.kelompok || ''} ${u?.uraian || ''} ${u?.spesifikasi || ''}`;
+                        }),
+                    ].join(' ');
+                    this.jenisPeran = this.detectJenisPeran(detectText);
+
+                    const sshRows = this.buildRowsFromSshUsage(trx, matchedRka);
+                    if (sshRows.length > 0) {
+                        this.narasumbers = sshRows;
+                        this.draftStatus = `${sshRows.length} baris tarif ${this.jenisPeran} diisi otomatis dari SSH/SBU Kartu Kendali. Lengkapi Nama, Golongan/NPWP & Rekening.`;
+                        this.draftStatusType = 'success';
+                        return;
+                    }
+
+                    const nominal = Math.round(Number(trx.jumlah) || 0);
+                    if (nominal > 0) {
+                        const base = this.narasumbers[0] || {
+                            golongan: 'Eselon III ke bawah / Praktisi',
+                            nama: 'Nama ' + this.jenisPeran,
+                            instansi: '-',
+                            nipNik: '-',
+                            npwp: '-',
+                            bank: 'Bank Kalsel',
+                            noRek: '-',
+                            satuan: 'OJ',
+                            tarifPph: this.defaultTarifPph,
+                        };
+                        const hrg = Number(base.honorSatuan) || 0;
+                        if (hrg > 0 && nominal % hrg === 0) {
+                            this.narasumbers = [{ ...base, volume: Math.max(1, Math.round(nominal / hrg)), honorSatuan: hrg }];
+                        } else {
+                            this.narasumbers = [{ ...base, volume: 1, honorSatuan: nominal }];
+                        }
+                    }
+                    this.draftStatus = '';
                 },
 
                 buildDraftPayload() {
@@ -362,13 +465,13 @@
                         selectedRkaId: this.selectedRkaId,
                         rekBelanja: this.rekBelanja,
                         kodeRekening: this.kodeRekening,
+                        jenisPeran: this.jenisPeran,
                         judulKegiatan: this.judulKegiatan,
                         tglPelaksanaan: this.tglPelaksanaan,
                         tempatPelaksanaan: this.tempatPelaksanaan,
                         noSuratTugas: this.noSuratTugas,
                         tglSuratTugas: this.tglSuratTugas,
                         tglKuitansi: this.tglKuitansi,
-                        nomorBku: this.nomorBku,
                         defaultTarifPph: Number(this.defaultTarifPph) || 0,
                         keperluan: this.keperluan,
                         narasumbers: (this.narasumbers || []).map(row => ({ ...row })),
@@ -380,8 +483,8 @@
                     if (!p || typeof p !== 'object') return;
                     const fields = [
                         'program', 'selectedKegiatan', 'selectedSubKegiatan', 'selectedRkaId',
-                        'rekBelanja', 'kodeRekening', 'judulKegiatan', 'tglPelaksanaan',
-                        'tempatPelaksanaan', 'noSuratTugas', 'tglSuratTugas', 'tglKuitansi', 'nomorBku',
+                        'rekBelanja', 'kodeRekening', 'jenisPeran', 'judulKegiatan', 'tglPelaksanaan',
+                        'tempatPelaksanaan', 'noSuratTugas', 'tglSuratTugas', 'tglKuitansi',
                         'defaultTarifPph', 'keperluan',
                     ];
                     fields.forEach(k => {
@@ -399,6 +502,7 @@
                             bank: row.bank ?? 'Bank Kalsel',
                             noRek: row.noRek ?? '',
                             volume: Number(row.volume) || 1,
+                            satuan: row.satuan ?? 'OJ',
                             honorSatuan: Number(row.honorSatuan) || 0,
                             tarifPph: Number(row.tarifPph) || 0,
                         }));
@@ -415,7 +519,7 @@
                     if (this.isLocked) {
                         btn.disabled = true;
                         btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-slate-300 dark:border-slate-700 bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed opacity-75 shadow-xs flex items-center gap-2 transition-colors';
-                        lbl.textContent = 'Terkunci (Valid)';
+                        lbl.textContent = 'Terkunci (Selesai)';
                     } else {
                         btn.disabled = false;
                         btn.className = 'px-3.5 py-2 rounded-lg text-sm font-semibold border border-emerald-600 dark:border-emerald-500 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-2 transition-colors';
@@ -435,7 +539,7 @@
 
                 async simpanDraftSpj(silent = false) {
                     if (this.isLocked) {
-                        const lockMsg = 'Dokumen SPJ ini berstatus VALID dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk mengubahnya.';
+                        const lockMsg = 'Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci. Buka kunci terlebih dahulu melalui Monitoring SPJ untuk memperbaikinya.';
                         this.draftStatus = lockMsg;
                         this.draftStatusType = 'error';
                         if (!silent) alert(lockMsg);
@@ -461,7 +565,6 @@
                                 rka_id: rkaIdNumeric,
                                 template_spj: 'spj_narasumber',
                                 nomor_spj: this.noSuratTugas || null,
-                                nomor_bku: this.nomorBku || null,
                                 tanggal_spj: this.tglKuitansi || null,
                                 kode_rekening: this.kodeRekening || null,
                                 sub_kegiatan: this.selectedSubKegiatan || null,
@@ -479,7 +582,7 @@
                         if (res.status === 423 || json.locked) {
                             this.isLocked = true;
                             this.syncLockButtonUi();
-                            const lockMsg = json.message || 'Dokumen SPJ ini berstatus VALID dan terkunci.';
+                            const lockMsg = json.message || 'Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci.';
                             this.draftStatus = lockMsg;
                             this.draftStatusType = 'error';
                             if (!silent) alert(lockMsg);
@@ -549,6 +652,7 @@
                         bank: 'Bank Kalsel',
                         noRek: '',
                         volume: 1,
+                        satuan: this.jenisPeran === 'Juri / Tim Penilai' ? 'Orang/Kegiatan' : 'OJ',
                         honorSatuan: 900000,
                         tarifPph: Number(this.defaultTarifPph) || 5,
                     });
@@ -745,7 +849,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
                         </svg>
                         <p class="leading-relaxed">
-                            <strong>Dokumen SPJ ini berstatus VALID dan terkunci</strong> agar tidak berubah tidak sengaja. Gunakan tombol <strong>'Buka Kunci'</strong> di Monitoring SPJ jika perlu revisi.
+                            <strong>Dokumen SPJ ini berstatus Selesai / Siap Serah dan terkunci</strong> agar tidak berubah tidak sengaja. Gunakan tombol <strong>'Buka Kunci untuk Perbaikan'</strong> di Monitoring SPJ jika perlu perbaikan.
                         </p>
                     </div>
                     <div>
@@ -769,11 +873,11 @@
                         <span class="font-bold uppercase tracking-wider" x-text="'Arsip SPJ #' + spjDocId"></span>
                         <span class="px-2 py-0.5 rounded font-bold uppercase text-[10px]"
                               :class="spjDocStatus === 'revisi' ? 'bg-rose-600 text-white' : (spjDocStatus === 'valid' ? 'bg-emerald-600 text-white' : 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]')"
-                              x-text="spjDocStatus === 'revisi' ? 'Perlu Revisi' : (spjDocStatus === 'valid' ? 'Valid' : (spjDocStatus === 'menunggu_periksa' ? 'Menunggu Periksa' : 'Draft'))"></span>
+                              x-text="spjDocStatus === 'revisi' ? 'Perlu Perbaikan' : (spjDocStatus === 'valid' ? 'Selesai / Siap Serah' : (spjDocStatus === 'menunggu_periksa' ? 'Cek Internal' : 'Draft'))"></span>
                     </div>
                     <template x-if="spjDocStatus === 'revisi' && spjDocCatatanRevisi">
                         <div class="pt-1 border-t border-rose-200 dark:border-rose-800/70">
-                            <p class="font-semibold">Catatan Revisi Pemeriksa<span x-show="spjDocVerifier" x-text="' (' + spjDocVerifier + ')'"></span>:</p>
+                            <p class="font-semibold">Catatan Perbaikan<span x-show="spjDocVerifier" x-text="' (' + spjDocVerifier + ')'"></span>:</p>
                             <p class="mt-0.5 leading-relaxed whitespace-pre-line" x-text="spjDocCatatanRevisi"></p>
                         </div>
                     </template>
@@ -858,6 +962,15 @@
             <div class="space-y-3">
                 <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Detail Kegiatan &amp; Dasar Penugasan</h4>
                 <div>
+                    <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Jenis Peran</label>
+                    <select x-model="jenisPeran" @change="onJenisPeranChange()"
+                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 pl-3.5 pr-10">
+                        <option value="Narasumber">Narasumber</option>
+                        <option value="Pembahas">Pembahas</option>
+                        <option value="Juri / Tim Penilai">Juri / Tim Penilai</option>
+                    </select>
+                </div>
+                <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Judul / Nama Kegiatan Rapat / FGD</label>
                     <textarea x-model="judulKegiatan" rows="2" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3"></textarea>
                 </div>
@@ -892,11 +1005,6 @@
                             <option value="15">15% (Pejabat / Gol. IV)</option>
                         </select>
                     </div>
-                    <div class="sm:col-span-2">
-                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Nomor BKU (Opsional)</label>
-                        <input type="text" x-model="nomorBku" placeholder="Kosongkan jika ingin tulis tangan pada hasil cetak"
-                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                    </div>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Keperluan Pembayaran (Kuitansi)</label>
@@ -908,21 +1016,27 @@
 
             <!-- 4. Daftar Dinamis Narasumber -->
             <div class="space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">
-                        Daftar Narasumber / Pembahas (<span x-text="narasumbers.length"></span>)
+                        Daftar <span x-text="jenisPeran || 'Narasumber'"></span> (<span x-text="narasumbers.length"></span>)
                     </h4>
-                    <button type="button" @click="addNarasumber()"
-                            class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
-                        + Tambah Narasumber
-                    </button>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" x-show="selectedTrxSshUsage.length > 0" @click="applySelectedTrxSshUsage()"
+                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-[#FFC000] border border-amber-300 dark:border-amber-800 hover:opacity-85 transition-opacity">
+                            Terapkan Rincian SSH dari Kartu Kendali
+                        </button>
+                        <button type="button" @click="addNarasumber()"
+                                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
+                            + Tambah <span x-text="jenisPeran === 'Juri / Tim Penilai' ? 'Juri' : (jenisPeran || 'Narasumber')"></span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="space-y-3">
                     <template x-for="(ns, idx) in narasumbers" :key="idx">
                         <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2.5">
                             <div class="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-slate-800">
-                                <span class="text-xs font-bold text-[#001F5B] dark:text-[#FFC000]" x-text="'Narasumber #' + (idx + 1)"></span>
+                                <span class="text-xs font-bold text-[#001F5B] dark:text-[#FFC000]" x-text="(jenisPeran || 'Narasumber') + ' #' + (idx + 1)"></span>
                                 <button type="button" @click="removeNarasumber(idx)" class="text-rose-500 hover:text-rose-700 text-xs font-semibold">Hapus</button>
                             </div>
 
@@ -979,14 +1093,19 @@
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-2">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Vol (OJ)</label>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Volume</label>
                                     <input type="number" min="1" step="1" x-model.number="ns.volume"
                                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Honor / Jam</label>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Satuan</label>
+                                    <input type="text" x-model="ns.satuan" placeholder="OJ / Orang/Kegiatan"
+                                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Honor / Satuan</label>
                                     <input type="number" min="0" step="10000" x-model.number="ns.honorSatuan"
                                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
                                 </div>
@@ -1139,7 +1258,7 @@
                     <tr>
                         <td class="align-top">No. BKU</td>
                         <td class="align-top">:</td>
-                        <td><span x-show="nomorBku && String(nomorBku).trim() !== ''" x-text="nomorBku" class="font-semibold px-1 border-b border-black inline-block min-w-[3.5rem] text-center"></span><span x-show="!nomorBku || String(nomorBku).trim() === ''" class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
+                        <td><span class="w-20 inline-block border-b border-black"></span> / BK / <span x-text="bkuSubKegCode"></span> /BAPPELITBANG/{{ date('Y') }}</td>
                     </tr>
                 </table>
 
@@ -1167,7 +1286,7 @@
                     <tr>
                         <td class="align-top">Nama Penerima</td>
                         <td class="align-top">:</td>
-                        <td x-text="narasumbers.length === 1 ? (narasumbers[0].nama || '-') : (narasumbers.length + ' Orang Narasumber (Daftar Nominatif Terlampir)')"></td>
+                        <td x-text="narasumbers.length === 1 ? (narasumbers[0].nama || '-') : (narasumbers.length + ' Orang ' + (jenisPeran || 'Narasumber') + ' (Daftar Nominatif Terlampir)')"></td>
                     </tr>
                     <tr>
                         <td class="align-top">Nomor Rekening</td>
@@ -1217,7 +1336,7 @@
                             <div>
                                 <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
                                 <p>Yang Menerima :</p>
-                                <p class="text-[9pt]" x-text="narasumbers.length === 1 ? (narasumbers[0].instansi || 'Narasumber') : 'Koordinator / Terlampir'"></p>
+                                <p class="text-[9pt]" x-text="narasumbers.length === 1 ? (narasumbers[0].instansi || jenisPeran || 'Narasumber') : 'Koordinator / Terlampir'"></p>
                             </div>
                             <div>
                                 <p class="font-bold underline decoration-1 underline-offset-2" x-text="narasumbers.length === 1 ? (narasumbers[0].nama || '-') : 'Daftar Penerima Terlampir'"></p>
@@ -1258,7 +1377,8 @@
 
             <!-- HALAMAN 2: DAFTAR NOMINATIF & TANDA TERIMA HONORARIUM NARASUMBER -->
             <div class="a4-container relative mt-10 print:mt-0 page-break text-[9.5pt]">
-                <div class="text-center font-bold underline underline-offset-2 mb-4 mt-1 text-sm uppercase tracking-wide">
+                <div class="text-center font-bold underline underline-offset-2 mb-4 mt-1 text-sm uppercase tracking-wide"
+                     x-text="nominatifTitle">
                     DAFTAR NOMINATIF DAN TANDA TERIMA HONORARIUM NARASUMBER / PEMBAHAS
                 </div>
 
@@ -1326,7 +1446,7 @@
                                     <div class="text-[7.5pt]" x-text="ns.npwp ? ('NPWP: ' + ns.npwp) : ''"></div>
                                 </td>
                                 <td class="border border-black p-1.5 text-center align-top leading-snug">
-                                    <div x-text="(Number(ns.volume) || 0) + ' OJ'"></div>
+                                    <div x-text="(Number(ns.volume) || 0) + ' ' + (ns.satuan || 'OJ')"></div>
                                     <div class="text-[8pt]" x-text="'@ Rp ' + formatRupiah(ns.honorSatuan)"></div>
                                 </td>
                                 <td class="border border-black p-1.5 text-right align-top font-medium whitespace-nowrap" x-text="formatRupiah(calcBruto(ns))"></td>

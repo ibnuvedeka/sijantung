@@ -460,7 +460,15 @@
                                                                         <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                                                                             <template x-for="(comp, idx) in rka.rincian_items" :key="idx">
                                                                                 <tr>
-                                                                                    <td class="py-3 px-4 font-medium text-slate-700 dark:text-slate-200" x-text="comp.uraian"></td>
+                                                                                    <td class="py-3 px-4 font-medium text-slate-700 dark:text-slate-200">
+                                                                                        <template x-if="comp.kelompok">
+                                                                                            <span class="inline-block mb-0.5 mr-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 dark:bg-[#FFC000]/15 text-[#001F5B] dark:text-[#FFC000]" x-text="comp.kelompok"></span>
+                                                                                        </template>
+                                                                                        <span x-text="comp.uraian"></span>
+                                                                                        <template x-if="Number(comp.koefisien || 0) <= 0 && Number(comp.jumlah || 0) <= 0">
+                                                                                            <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">Rp 0 (Dihapus)</span>
+                                                                                        </template>
+                                                                                    </td>
                                                                                     <td class="py-3 px-4 text-slate-500 dark:text-slate-400" x-text="comp.spesifikasi || '-'"></td>
                                                                                     <td class="py-3 px-4 text-center text-slate-700 dark:text-slate-200" x-text="comp.koefisien"></td>
                                                                                     <td class="py-3 px-4 text-center whitespace-nowrap text-xs">
@@ -624,9 +632,16 @@
                                     <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">
                                         Rekening RKA (<span x-text="trxFilteredRekeningOptions.length"></span> tersedia)
                                     </label>
-                                    <input type="text" x-model="trxRekeningSearch"
-                                           placeholder="Cari kode / nama rekening..."
-                                           class="w-full sm:w-64 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                    <div class="flex flex-wrap items-center gap-2.5">
+                                        <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                                            <input type="checkbox" x-model="trxHideZeroRka"
+                                                   class="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 text-[#001F5B] focus:ring-[#001F5B]">
+                                            <span>Sembunyikan rekening pagu/sisa Rp 0</span>
+                                        </label>
+                                        <input type="text" x-model="trxRekeningSearch"
+                                               placeholder="Cari kode / nama rekening..."
+                                               class="w-full sm:w-56 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
+                                    </div>
                                 </div>
                                 <select x-model="trxRkaId" @change="onTrxRkaChanged()" required
                                         class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
@@ -727,15 +742,15 @@
                                         Bantu Hitung dari Komponen SSH/SBU (Opsional)
                                     </span>
                                     <span class="text-xs text-slate-500 dark:text-slate-400"
-                                          x-text="selectedTrxRka.rincian_items.length + ' komponen'"></span>
+                                          x-text="activeTrxSshItems.length + ' komponen aktif' + (hiddenZeroSshCount > 0 ? ' · ' + hiddenZeroSshCount + ' item Rp 0 disembunyikan' : '')"></span>
                                 </div>
 
                                 <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                                    <select x-model="trxSelectedItemIdx"
+                                    <select x-model="trxSelectedItemIdx" @change="onSshItemSelectChange()"
                                             class="flex-1 min-w-0 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 text-sm">
                                         <option value="">-- Pilih Komponen SSH/SBU --</option>
-                                        <template x-for="(comp, idx) in selectedTrxRka.rincian_items" :key="idx">
-                                            <option :value="idx" x-text="(comp.spesifikasi || comp.uraian) + ' @ ' + formatRupiah(comp.harga_satuan) + '/' + (comp.satuan || 'unit') + ' [Sisa: ' + formatVol(getSshVolumeStats(selectedTrxRka, idx).sisaVolume) + '/' + formatVol(getSshVolumeStats(selectedTrxRka, idx).koefisienPagu) + ']'"></option>
+                                        <template x-for="entry in activeTrxSshItems" :key="'ssh-opt-' + entry.idx">
+                                            <option :value="entry.idx" x-text="(entry.comp.kelompok ? '[' + entry.comp.kelompok + '] ' : '') + (entry.comp.spesifikasi || entry.comp.uraian) + ' @ ' + formatRupiah(entry.comp.harga_satuan) + '/' + (entry.comp.satuan || 'unit') + ' [Sisa: ' + formatVol(getSshVolumeStats(selectedTrxRka, entry.idx).sisaVolume) + '/' + formatVol(getSshVolumeStats(selectedTrxRka, entry.idx).koefisienPagu) + ']'"></option>
                                         </template>
                                     </select>
                                     <input type="number" min="0.01" step="0.01" x-model="trxItemVolume"
@@ -744,13 +759,13 @@
                                            class="w-20 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 py-2.5 px-3 text-sm text-center">
                                     <button type="button"
                                             @click="applyRkaItemHelper()"
-                                            :disabled="!selectedTrxSshItem"
+                                            :disabled="!selectedTrxSshItem || Number(trxItemVolume || 0) <= 0"
                                             class="shrink-0 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold border border-[#001F5B] dark:border-[#FFC000] text-[#001F5B] dark:text-[#FFC000] bg-white dark:bg-slate-950 hover:bg-[#001F5B]/5 disabled:opacity-40 transition-colors whitespace-nowrap">
                                         Terapkan
                                     </button>
                                     <button type="button"
                                             @click="appendRkaItemHelper()"
-                                            :disabled="!selectedTrxSshItem"
+                                            :disabled="!selectedTrxSshItem || Number(trxItemVolume || 0) <= 0"
                                             class="shrink-0 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-40 transition-opacity whitespace-nowrap">
                                         + Tambahkan
                                     </button>
@@ -761,7 +776,7 @@
                                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                                             <span>
                                                 Hitung: <strong class="text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(calculatedSshSubtotal)"></strong>
-                                                (<span x-text="Math.max(0.01, Number(trxItemVolume || 1)) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></span>)
+                                                (<span x-text="formatVol(Math.max(0, Number(trxItemVolume || 0))) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></span>)
                                             </span>
                                             <span x-text="'Anggaran RKA: ' + formatRupiah(selectedTrxSshItem.jumlah)"></span>
                                         </div>
@@ -769,11 +784,19 @@
                                             <div class="flex flex-wrap items-center gap-3">
                                                 <span>Pagu Vol: <strong class="text-slate-800 dark:text-slate-100" x-text="formatVol(selectedSshVolStats.koefisienPagu) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></strong></span>
                                                 <span>Terpakai: <strong class="text-amber-600 dark:text-[#FFC000]" x-text="formatVol(selectedSshVolStats.volumeTerpakai)"></strong></span>
-                                                <span>Sisa Volume: <strong :class="selectedSshVolStats.sisaVolume <= 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'" x-text="formatVol(selectedSshVolStats.sisaVolume) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></strong></span>
+                                                <span>Sisa Volume: <strong :class="selectedSshVolStats.sisaVolume < 0 ? 'text-rose-600 dark:text-rose-400' : (selectedSshVolStats.sisaVolume === 0 ? 'text-[#001F5B] dark:text-slate-300' : 'text-emerald-600 dark:text-emerald-400')" x-text="formatVol(selectedSshVolStats.sisaVolume) + ' ' + (selectedTrxSshItem.satuan || 'unit')"></strong></span>
                                             </div>
-                                            <template x-if="selectedSshVolStats.koefisienPagu > 0 && Number(trxItemVolume || 0) > selectedSshVolStats.sisaVolume">
-                                                <span class="px-2 py-0.5 rounded-md font-bold bg-amber-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700">
-                                                    Melebihi sisa koefisien RKA!
+                                            <template x-if="selectedSshVolStats.koefisienPagu > 0 && selectedSshVolStats.sisaVolume < 0">
+                                                <span class="px-2 py-0.5 rounded-md font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700"
+                                                      x-text="'Melebihi koefisien RKA (lebih ' + formatVol(Math.abs(selectedSshVolStats.sisaVolume)) + ')'"></span>
+                                            </template>
+                                            <template x-if="selectedSshVolStats.koefisienPagu > 0 && selectedSshVolStats.sisaVolume >= 0 && Number(trxItemVolume || 0) > selectedSshVolStats.sisaVolume">
+                                                <span class="px-2 py-0.5 rounded-md font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-[#FFC000] border border-amber-300 dark:border-amber-700"
+                                                      x-text="'Input Vol melebihi sisa (' + formatVol(selectedSshVolStats.sisaVolume) + ')'"></span>
+                                            </template>
+                                            <template x-if="selectedSshVolStats.koefisienPagu > 0 && selectedSshVolStats.sisaVolume === 0 && Number(trxItemVolume || 0) === 0">
+                                                <span class="px-2 py-0.5 rounded-md font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                                                    Volume RKA pas (100% terpakai)
                                                 </span>
                                             </template>
                                         </div>
@@ -2381,6 +2404,7 @@
             trxProgram: '',
             trxKegiatan: '',
             trxSubKegiatan: '',
+            trxHideZeroRka: true,
             trxRekeningSearch: '',
             trxRkaId: '',
             trxSelectedItemIdx: '',
@@ -2789,12 +2813,37 @@
             },
 
             get trxFilteredRekeningOptions() {
-                const list = this.filterRekeningsByHierarchy(this.rkas, this.trxProgram, this.trxKegiatan, this.trxSubKegiatan);
+                let list = this.filterRekeningsByHierarchy(this.rkas, this.trxProgram, this.trxKegiatan, this.trxSubKegiatan);
+                if (this.trxHideZeroRka) {
+                    list = list.filter(r =>
+                        (Number(r.pagu || 0) > 0 && Number(r.sisa || 0) > 0)
+                        || (this.trxRkaId && Number(r.id) === Number(this.trxRkaId))
+                    );
+                }
                 const kw = (this.trxRekeningSearch || '').trim().toLowerCase();
                 if (!kw) return list;
                 return list.filter(r =>
                     ((r.kode || '') + ' ' + (r.nama || '') + ' ' + (r.sub_kegiatan || '')).toLowerCase().includes(kw)
                 );
+            },
+
+            get activeTrxSshItems() {
+                const rka = this.selectedTrxRka;
+                if (!rka || !Array.isArray(rka.rincian_items)) return [];
+                const result = [];
+                rka.rincian_items.forEach((comp, idx) => {
+                    if (Number(comp.koefisien || 0) <= 0 && Number(comp.jumlah || 0) <= 0) {
+                        return;
+                    }
+                    result.push({ comp, idx });
+                });
+                return result;
+            },
+
+            get hiddenZeroSshCount() {
+                const rka = this.selectedTrxRka;
+                if (!rka || !Array.isArray(rka.rincian_items)) return 0;
+                return Math.max(0, rka.rincian_items.length - this.activeTrxSshItems.length);
             },
 
             get selectedTrxRka() {
@@ -2811,7 +2860,8 @@
             get calculatedSshSubtotal() {
                 const comp = this.selectedTrxSshItem;
                 if (!comp) return 0;
-                const vol = Math.max(0.01, Number(this.trxItemVolume || 1));
+                const vol = Number(this.trxItemVolume || 0);
+                if (vol <= 0) return 0;
                 const harga = Number(comp.harga_satuan || 0);
                 return Math.round(harga * vol * 100) / 100;
             },
@@ -3170,6 +3220,9 @@
                 if (kode.startsWith('5.1.02.02.001.00047') || kode.startsWith('5.1.02.02.001.00055')) {
                     return 'spj_event_publikasi';
                 }
+                if (kode.startsWith('5.1.02.02.001.00067')) {
+                    return 'spj_hki';
+                }
                 if (kode.startsWith('5.1.02.02.001.00081')) {
                     return 'spj_honor_pbj';
                 }
@@ -3210,6 +3263,32 @@
                     || sub.includes('kekayaan intelektual') || sub.includes('hki') || sub.includes('pendaftaran merek') || sub.includes('hak cipta') || sub.includes('paten')
                 ) {
                     return 'spj_hki';
+                }
+
+                return '';
+            },
+
+            detectSpjTemplateBySshItem(rka, comp) {
+                if (!rka || !comp) return '';
+                const kode = String(rka.kode || '').trim().toLowerCase();
+                const txt = `${comp.kelompok || ''} ${comp.uraian || ''} ${comp.spesifikasi || ''}`.toLowerCase();
+
+                if (kode.startsWith('5.1.02.02.001.00003')) {
+                    if ((txt.includes('moderator') || txt.includes('pembawa acara')) && !txt.includes('narasumber profesional')) {
+                        return 'spj_moderator';
+                    }
+                    if (txt.includes('narasumber') || txt.includes('pembahas') || txt.includes('juri') || txt.includes('tim penilai')) {
+                        return 'spj_narasumber';
+                    }
+                }
+
+                if (kode.startsWith('5.1.02.05.001.00001')) {
+                    if (txt.includes('trophy') || txt.includes('trofi') || txt.includes('piala') || txt.includes('plakat')) {
+                        return 'spj_barang';
+                    }
+                    if (txt.includes('juara') || txt.includes('hadiah')) {
+                        return 'spj_hadiah_lomba';
+                    }
                 }
 
                 return '';
@@ -3282,8 +3361,9 @@
             },
 
             formatSshLine(comp, vol, harga) {
+                const prefixKel = comp.kelompok ? `[${comp.kelompok}] ` : '';
                 const labelSpec = comp.spesifikasi ? ` (${comp.spesifikasi})` : '';
-                return `${comp.uraian}${labelSpec} - ${vol} ${comp.satuan || 'unit'} @ ${this.formatRupiah(harga)}`;
+                return `${prefixKel}${comp.uraian}${labelSpec} - ${vol} ${comp.satuan || 'unit'} @ ${this.formatRupiah(harga)}`;
             },
 
             buildSshUsageEntry(comp, idx, vol) {
@@ -3291,6 +3371,7 @@
                 const subtotal = Math.round(harga * vol * 100) / 100;
                 return {
                     item_index: Number(idx),
+                    kelompok: comp.kelompok || '',
                     uraian: comp.uraian || '',
                     spesifikasi: comp.spesifikasi || '',
                     satuan: comp.satuan || 'unit',
@@ -3300,20 +3381,32 @@
                 };
             },
 
+            onSshItemSelectChange() {
+                if (!this.selectedTrxRka || this.trxSelectedItemIdx === '') {
+                    this.trxItemVolume = '';
+                    return;
+                }
+                const stats = this.getSshVolumeStats(this.selectedTrxRka, Number(this.trxSelectedItemIdx), true);
+                this.trxItemVolume = stats.sisaVolume > 0 ? 1 : '';
+            },
+
             applyRkaItemHelper() {
                 const comp = this.selectedTrxSshItem;
-                if (!comp) return;
-                const vol = Math.max(0.01, Number(this.trxItemVolume || 1));
+                const vol = Number(this.trxItemVolume || 0);
+                if (!comp || vol <= 0) return;
                 const entry = this.buildSshUsageEntry(comp, this.trxSelectedItemIdx, vol);
                 this.trxSshUsages = [entry];
                 this.trxUraian = this.formatSshLine(comp, vol, entry.harga_satuan);
                 this.trxJumlah = entry.subtotal;
+                const smartTpl = this.detectSpjTemplateBySshItem(this.selectedTrxRka, comp);
+                if (smartTpl) this.trxTemplateSpj = smartTpl;
+                this.trxItemVolume = '';
             },
 
             appendRkaItemHelper() {
                 const comp = this.selectedTrxSshItem;
-                if (!comp) return;
-                const vol = Math.max(0.01, Number(this.trxItemVolume || 1));
+                const vol = Number(this.trxItemVolume || 0);
+                if (!comp || vol <= 0) return;
                 const entry = this.buildSshUsageEntry(comp, this.trxSelectedItemIdx, vol);
                 this.trxSshUsages = [...this.trxSshUsages, entry];
                 const line = this.formatSshLine(comp, vol, entry.harga_satuan);
@@ -3321,6 +3414,9 @@
                 this.trxUraian = existingText ? `${existingText}\n${line}` : line;
                 const currentAmount = Number(this.trxJumlah) || 0;
                 this.trxJumlah = Math.round((currentAmount + entry.subtotal) * 100) / 100;
+                const smartTpl = this.detectSpjTemplateBySshItem(this.selectedTrxRka, comp);
+                if (smartTpl) this.trxTemplateSpj = smartTpl;
+                this.trxItemVolume = '';
             },
 
             removeSshUsage(uIdx) {

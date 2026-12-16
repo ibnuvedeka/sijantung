@@ -27,8 +27,21 @@ class SpjTemplateController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $documentedTrxIds = $spjDocuments
+            ->pluck('transaksi_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $pendingTransaksis = TransaksiKartuKendali::with('rka')
+            ->when(! empty($documentedTrxIds), fn ($query) => $query->whereNotIn('id', $documentedTrxIds))
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->get();
+
         $requestedTab = (string) $request->query('tab', 'templates');
-        $initialTab = in_array($requestedTab, ['templates', 'riwayat', 'pajak'], true) ? $requestedTab : 'templates';
+        $initialTab = $requestedTab === 'riwayat' ? 'riwayat' : 'templates';
         $templateLabels = SpjDocument::TEMPLATE_LABELS;
         $checklistTemplates = SpjDocument::checklistTemplates();
         $templateRoutes = collect(SpjDocument::TEMPLATE_ROUTES)
@@ -41,6 +54,7 @@ class SpjTemplateController extends Controller
 
         return view('template_keuangan.index', compact(
             'spjDocuments',
+            'pendingTransaksis',
             'initialTab',
             'templateLabels',
             'checklistTemplates',

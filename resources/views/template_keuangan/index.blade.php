@@ -2,12 +2,13 @@
     @php
         $canMutateSpj = auth()->check() && auth()->user()->canAny(['kelola kartu kendali', 'input transaksi kartu kendali']);
         $docs = ($spjDocuments ?? collect())->values();
+        $pendingTrxList = ($pendingTransaksis ?? collect())->values();
         $rekananList = ($rekananSpjs ?? collect())->values();
         $pejabatList = ($pejabatSpjs ?? collect())->values();
         $rekananCategories = \App\Models\RekananSpj::KATEGORI_LIST;
         $rekananGolongans = \App\Models\RekananSpj::GOLONGAN_LIST;
         $pejabatPeranLabels = \App\Models\PejabatSpj::PERAN_LABELS;
-        $startTab = $initialTab ?? (in_array(request()->query('tab'), ['templates', 'riwayat', 'pajak'], true) ? request()->query('tab') : 'templates');
+        $startTab = $initialTab ?? (request()->query('tab') === 'riwayat' ? 'riwayat' : 'templates');
         $labels = $templateLabels ?? \App\Models\SpjDocument::TEMPLATE_LABELS;
         $checklistMap = $checklistTemplates ?? \App\Models\SpjDocument::checklistTemplates();
         $routes = $templateRoutes ?? collect(\App\Models\SpjDocument::TEMPLATE_ROUTES)->map(fn ($r) => route($r))->all();
@@ -136,7 +137,7 @@
             <button type="button" @click="toast.show = false" class="opacity-70 hover:opacity-100 text-lg font-bold leading-none">&times;</button>
         </div>
 
-        {{-- 3 Main Tabs --}}
+        {{-- 2 Main Tabs --}}
         <div class="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs w-fit">
             <button type="button" @click="switchTab('templates')"
                     class="px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
@@ -153,24 +154,13 @@
                 <span>Data &amp; Monitoring Hasil SPJ</span>
                 <template x-if="globalCounts.revisi > 0">
                     <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-600 text-white"
-                          x-text="globalCounts.revisi + ' Revisi'"></span>
+                          x-text="globalCounts.revisi + ' Perbaikan'"></span>
                 </template>
                 <span class="px-2 py-0.5 rounded-md text-xs font-bold"
                       :class="activeTab === 'riwayat'
                         ? 'bg-white/20 text-white dark:bg-[#001F5B]/20 dark:text-[#001F5B]'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
                       x-text="documents.length"></span>
-            </button>
-            <button type="button" @click="switchTab('pajak')"
-                    class="px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2"
-                    :class="activeTab === 'pajak'
-                        ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
-                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
-                <span>Rekap Pajak &amp; Setoran (NTPN)</span>
-                <template x-if="globalCounts.belumDisetor > 0">
-                    <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-amber-500 text-white"
-                          x-text="globalCounts.belumDisetor + ' Belum Setor'"></span>
-                </template>
             </button>
         </div>
 
@@ -220,40 +210,132 @@
         {{-- ===================================================================== --}}
         <div x-show="activeTab === 'riwayat'" x-cloak class="space-y-5">
 
+            {{-- Panel Antrean: Transaksi Kartu Kendali Belum Dibuat SPJ --}}
+            <template x-if="pendingTransaksis.length === 0">
+                <div class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm font-semibold shadow-xs">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <span>Semua transaksi Kartu Kendali sudah memiliki dokumen SPJ.</span>
+                </div>
+            </template>
+
+            <template x-if="pendingTransaksis.length > 0">
+                <div class="rounded-xl bg-white dark:bg-[#0f172a] border border-amber-200 dark:border-amber-800/70 shadow-xs overflow-hidden">
+                    <button type="button" @click="pendingPanelOpen = !pendingPanelOpen"
+                            class="w-full flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 bg-amber-50/70 dark:bg-amber-950/30 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors text-left">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span class="w-8 h-8 rounded-lg bg-[#001F5B] text-[#FFC000] flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                </svg>
+                            </span>
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-sm font-bold text-[#001F5B] dark:text-[#FFC000]">
+                                        Transaksi Kartu Kendali Belum Dibuat SPJ
+                                    </h3>
+                                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-white dark:bg-[#FFC000] dark:text-[#001F5B]"
+                                          x-text="pendingTransaksis.length + ' Menunggu'"></span>
+                                </div>
+                                <p class="text-xs text-slate-600 dark:text-slate-400">
+                                    Realisasi anggaran yang sudah dicatat di Kartu Kendali namun belum memiliki arsip SPJ. Klik tombol untuk membuat SPJ otomatis.
+                                </p>
+                            </div>
+                        </div>
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] shrink-0">
+                            <span x-text="pendingPanelOpen ? 'Sembunyikan' : 'Tampilkan'"></span>
+                            <svg class="w-4 h-4 transition-transform duration-200" :class="pendingPanelOpen ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+                            </svg>
+                        </span>
+                    </button>
+
+                    <div x-show="pendingPanelOpen" class="border-t border-amber-200/80 dark:border-amber-900/50">
+                        <div class="overflow-x-auto max-h-80 overflow-y-auto">
+                            <table class="w-full text-left border-collapse text-xs sm:text-sm min-w-[920px]">
+                                <thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                    <tr>
+                                        <th class="py-2.5 px-3 w-28">Tanggal</th>
+                                        <th class="py-2.5 px-3 w-64">Kode Rekening &amp; Sub Kegiatan</th>
+                                        <th class="py-2.5 px-3">Uraian Singkat</th>
+                                        <th class="py-2.5 px-3 text-right w-36">Nominal Realisasi</th>
+                                        <th class="py-2.5 px-3 w-48">Rekomendasi Template</th>
+                                        <th class="py-2.5 px-3 text-right w-32">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                                    <template x-for="trx in pendingTransaksis" :key="'pending-trx-' + trx.id">
+                                        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top">
+                                            <td class="py-2.5 px-3 whitespace-nowrap font-medium text-slate-700 dark:text-slate-200" x-text="trx.tanggal || '-'"></td>
+                                            <td class="py-2.5 px-3">
+                                                <code class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] font-semibold"
+                                                      x-text="trx.rka?.kode || '-'"></code>
+                                                <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2" x-text="trx.rka?.sub_kegiatan || trx.rka?.nama || '-'"></p>
+                                            </td>
+                                            <td class="py-2.5 px-3 max-w-xs">
+                                                <p class="text-xs text-slate-800 dark:text-slate-100 line-clamp-2" x-text="trx.uraian || '-'"></p>
+                                                <template x-if="Array.isArray(trx.ssh_usage) && trx.ssh_usage.length > 0">
+                                                    <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800"
+                                                          x-text="trx.ssh_usage.length + ' komponen SSH/SBU siap isi otomatis'"></span>
+                                                </template>
+                                            </td>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap font-bold text-[#001F5B] dark:text-[#FFC000]"
+                                                x-text="formatRupiah(trx.jumlah)"></td>
+                                            <td class="py-2.5 px-3">
+                                                <span class="inline-block px-2 py-0.5 rounded-md text-xs font-semibold bg-blue-50 dark:bg-[#FFC000]/15 text-[#001F5B] dark:text-[#FFC000]"
+                                                      x-text="templateLabels[detectSpjTemplateForPendingTrx(trx)] || detectSpjTemplateForPendingTrx(trx)"></span>
+                                            </td>
+                                            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                                <a :href="getCreateSpjFromTrxUrl(trx)" wire:navigate
+                                                   class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] shadow-xs transition-colors">
+                                                    <span>Buat SPJ</span>
+                                                    <span>&rarr;</span>
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
             {{-- 4 KPI Mini --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
                     <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Dokumen SPJ</p>
                     <p class="text-2xl font-extrabold text-[#001F5B] dark:text-slate-100 mt-1" x-text="kpi.total"></p>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1"
-                       x-text="kpi.draft + ' Draft · ' + kpi.menunggu + ' Menunggu Periksa'"></p>
+                       x-text="kpi.draft + ' Draft · ' + kpi.menunggu + ' Cek Internal'"></p>
                 </div>
 
                 <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-rose-200/80 dark:border-rose-900/50 shadow-xs">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">Perlu Revisi</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">Perlu Perbaikan</p>
                     <p class="text-2xl font-extrabold text-rose-600 dark:text-rose-400 mt-1" x-text="kpi.revisi"></p>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Menunggu perbaikan pembuat SPJ</p>
                 </div>
 
                 <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-emerald-200/80 dark:border-emerald-900/50 shadow-xs">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Valid / Selesai</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Selesai / Siap Serah</p>
                     <p class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1" x-text="kpi.valid"></p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Telah diperiksa &amp; disetujui</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Berkas lengkap &amp; siap diserahkan ke Keuangan</p>
                 </div>
 
                 <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Nilai Bruto &amp; Pajak</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Nilai Bruto &amp; Estimasi Pajak</p>
                     <p class="text-xl font-extrabold text-[#001F5B] dark:text-[#FFC000] mt-1 break-words" x-text="formatRupiah(kpi.totalBruto)"></p>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Pajak: <span class="font-semibold text-amber-600 dark:text-[#FFC000]" x-text="formatRupiah(kpi.totalPajak)"></span>
+                        Estimasi Pajak: <span class="font-semibold text-amber-600 dark:text-[#FFC000]" x-text="formatRupiah(kpi.totalPajak)"></span>
                     </p>
                 </div>
             </div>
 
-            {{-- Filter Bar --}}
+            {{-- Filter Bar & Export Rekap SPJ --}}
             <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
-                    <div class="lg:col-span-4">
+                    <div class="lg:col-span-3">
                         <select x-model="filterTemplate"
                                 class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Jenis Template SPJ --</option>
@@ -262,26 +344,35 @@
                             @endforeach
                         </select>
                     </div>
-                    <div class="lg:col-span-3">
+                    <div class="lg:col-span-2">
                         <select x-model="filterStatus"
                                 class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                             <option value="">-- Semua Status --</option>
                             <option value="draft">Draft</option>
-                            <option value="menunggu_periksa">Menunggu Periksa</option>
-                            <option value="revisi">Perlu Revisi</option>
-                            <option value="valid">Valid / Selesai</option>
+                            <option value="menunggu_periksa">Cek Internal</option>
+                            <option value="revisi">Perlu Perbaikan</option>
+                            <option value="valid">Selesai / Siap Serah</option>
                         </select>
                     </div>
                     <div class="lg:col-span-4">
                         <input type="text" x-model="filterSearch" placeholder="Cari nomor SPJ, penerima, uraian, kode rekening..."
                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                     </div>
-                    <div class="lg:col-span-1 flex justify-end">
+                    <div class="lg:col-span-3 flex flex-wrap justify-end items-center gap-2">
                         <button type="button" @click="filterTemplate = ''; filterStatus = ''; filterSearch = ''"
                                 x-show="filterTemplate || filterStatus || filterSearch"
-                                class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline whitespace-nowrap">
+                                class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline whitespace-nowrap px-1.5">
                             Reset
                         </button>
+                        @if($canMutateSpj)
+                            <a :href="exportSpjCsvUrl"
+                               class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors whitespace-nowrap">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                </svg>
+                                <span>Export Rekap SPJ (Excel/CSV)</span>
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -317,9 +408,6 @@
 
                                     <td class="py-3.5 px-3 whitespace-nowrap">
                                         <div class="font-semibold text-slate-800 dark:text-slate-100" x-text="doc.nomor_spj || '(Tanpa Nomor)'"></div>
-                                        <template x-if="doc.nomor_bku">
-                                            <div class="text-[11px] font-mono text-[#001F5B] dark:text-[#FFC000] mt-0.5" x-text="'BKU: ' + doc.nomor_bku"></div>
-                                        </template>
                                         <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" x-text="doc.tanggal_spj || '-'"></div>
                                         <template x-if="doc.creator?.name">
                                             <div class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5" x-text="'Oleh: ' + doc.creator.name"></div>
@@ -347,7 +435,7 @@
                                             <span x-text="formatRupiah(doc.total_bruto)"></span>
                                         </div>
                                         <div class="text-amber-600 dark:text-[#FFC000]">
-                                            <span class="text-[11px] text-slate-400 mr-1">Pajak</span>
+                                            <span class="text-[11px] text-slate-400 mr-1">Estimasi Pajak</span>
                                             <span x-text="formatRupiah(doc.total_pajak)"></span>
                                         </div>
                                         <div class="font-semibold text-emerald-600 dark:text-emerald-400">
@@ -420,7 +508,7 @@
                                         <div class="inline-flex flex-wrap justify-end items-center gap-1.5">
                                             <button type="button" @click="openAuditModal(doc)"
                                                     class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 transition-opacity">
-                                                Periksa / Audit
+                                                Kelengkapan &amp; Status
                                             </button>
                                             <a :href="getEditUrl(doc)" wire:navigate
                                                class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:opacity-80">
@@ -447,203 +535,7 @@
         </div>
 
         {{-- ===================================================================== --}}
-        {{-- TAB 3: REKAP PAJAK & SETORAN (NTPN)                                   --}}
-        {{-- ===================================================================== --}}
-        <div x-show="activeTab === 'pajak'" x-cloak class="space-y-5">
-
-            {{-- Filter Bar & Export CSV --}}
-            <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
-                    <div class="lg:col-span-2">
-                        <select x-model="taxFilterYear"
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                            <option value="">Semua Tahun</option>
-                            <template x-for="yr in availableTaxYears" :key="yr">
-                                <option :value="yr" x-text="'Tahun ' + yr"></option>
-                            </template>
-                        </select>
-                    </div>
-                    <div class="lg:col-span-3">
-                        <select x-model="taxFilterPeriode"
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                            <option value="">Semua Bulan / Periode</option>
-                            <optgroup label="Triwulan">
-                                <option value="tw:1">Triwulan I (Jan - Mar)</option>
-                                <option value="tw:2">Triwulan II (Apr - Jun)</option>
-                                <option value="tw:3">Triwulan III (Jul - Sep)</option>
-                                <option value="tw:4">Triwulan IV (Okt - Des)</option>
-                            </optgroup>
-                            <optgroup label="Per Bulan">
-                                <option value="m:1">Januari</option>
-                                <option value="m:2">Februari</option>
-                                <option value="m:3">Maret</option>
-                                <option value="m:4">April</option>
-                                <option value="m:5">Mei</option>
-                                <option value="m:6">Juni</option>
-                                <option value="m:7">Juli</option>
-                                <option value="m:8">Agustus</option>
-                                <option value="m:9">September</option>
-                                <option value="m:10">Oktober</option>
-                                <option value="m:11">November</option>
-                                <option value="m:12">Desember</option>
-                            </optgroup>
-                        </select>
-                    </div>
-                    <div class="lg:col-span-3">
-                        <select x-model="taxFilterStatus"
-                                class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                            <option value="">Semua Status Setor</option>
-                            <option value="belum_disetor">Belum Disetor</option>
-                            <option value="sudah_disetor">Sudah Disetor</option>
-                        </select>
-                    </div>
-                    <div class="lg:col-span-4 flex flex-wrap justify-end items-center gap-2">
-                        <button type="button" @click="taxFilterYear = ''; taxFilterPeriode = ''; taxFilterStatus = ''"
-                                x-show="taxFilterYear || taxFilterPeriode || taxFilterStatus"
-                                class="text-xs font-semibold text-[#001F5B] dark:text-[#FFC000] hover:underline px-2">
-                            Reset
-                        </button>
-                        @if($canMutateSpj)
-                            <a :href="taxExportUrl"
-                               class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors">
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                </svg>
-                                <span>Export Rekap Pajak (Excel/CSV)</span>
-                            </a>
-                        @endif
-                    </div>
-                </div>
-            </div>
-
-            {{-- 6 Kartu Ringkasan Pajak --}}
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
-                <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total PPh Pasal 21</p>
-                    <p class="text-lg font-extrabold text-[#001F5B] dark:text-slate-100 mt-1" x-text="formatRupiah(taxSummary.pph21)"></p>
-                </div>
-                <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total PPh Pasal 22</p>
-                    <p class="text-lg font-extrabold text-[#001F5B] dark:text-slate-100 mt-1" x-text="formatRupiah(taxSummary.pph22)"></p>
-                </div>
-                <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total PPh Pasal 23</p>
-                    <p class="text-lg font-extrabold text-[#001F5B] dark:text-slate-100 mt-1" x-text="formatRupiah(taxSummary.pph23)"></p>
-                </div>
-                <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total PPN</p>
-                    <p class="text-lg font-extrabold text-[#001F5B] dark:text-slate-100 mt-1" x-text="formatRupiah(taxSummary.ppn)"></p>
-                </div>
-                <div class="p-4 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total PB1 (Restoran)</p>
-                    <p class="text-lg font-extrabold text-[#001F5B] dark:text-slate-100 mt-1" x-text="formatRupiah(taxSummary.pb1)"></p>
-                </div>
-                <div class="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 shadow-xs">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:text-[#FFC000]">Pajak Belum Disetor</p>
-                    <p class="text-lg font-extrabold text-rose-600 dark:text-rose-400 mt-1" x-text="formatRupiah(taxSummary.belumDisetorNominal)"></p>
-                    <p class="text-[11px] text-amber-800/80 dark:text-amber-300/80 mt-0.5"
-                       x-text="taxSummary.belumDisetorCount + ' SPJ menunggu NTPN'"></p>
-                </div>
-            </div>
-
-            {{-- Tabel Rekap Setoran Pajak --}}
-            <div class="rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse text-xs min-w-[1160px]">
-                        <thead>
-                            <tr class="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                <th class="py-3 px-3 w-10 text-center">No</th>
-                                <th class="py-3 px-3 w-40">Tanggal &amp; No. SPJ / BKU</th>
-                                <th class="py-3 px-3 w-52">Penerima &amp; Jenis SPJ</th>
-                                <th class="py-3 px-2.5 text-right">Bruto</th>
-                                <th class="py-3 px-2.5 text-right">PPh 21</th>
-                                <th class="py-3 px-2.5 text-right">PPh 22</th>
-                                <th class="py-3 px-2.5 text-right">PPh 23</th>
-                                <th class="py-3 px-2.5 text-right">PPN</th>
-                                <th class="py-3 px-2.5 text-right">PB1</th>
-                                <th class="py-3 px-2.5 text-right">Total Pajak</th>
-                                <th class="py-3 px-3 w-44">Status &amp; NTPN</th>
-                                <th class="py-3 px-3 text-right w-36">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                            <template x-if="filteredTaxDocuments.length === 0">
-                                <tr>
-                                    <td colspan="12" class="py-12 px-4 text-center text-sm text-slate-400 dark:text-slate-500 italic">
-                                        Tidak ada dokumen SPJ berpajak pada periode / filter yang dipilih.
-                                    </td>
-                                </tr>
-                            </template>
-
-                            <template x-for="(doc, idx) in filteredTaxDocuments" :key="'tax-' + doc.id">
-                                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 align-top">
-                                    <td class="py-3 px-3 text-center font-semibold text-slate-500" x-text="idx + 1"></td>
-                                    <td class="py-3 px-3 whitespace-nowrap">
-                                        <div class="font-semibold text-slate-800 dark:text-slate-100" x-text="doc.nomor_spj || '(Tanpa Nomor)'"></div>
-                                        <template x-if="doc.nomor_bku">
-                                            <div class="text-[11px] font-mono text-[#001F5B] dark:text-[#FFC000]" x-text="'BKU: ' + doc.nomor_bku"></div>
-                                        </template>
-                                        <div class="text-[11px] text-slate-500 dark:text-slate-400" x-text="doc.tanggal_spj || '-'"></div>
-                                    </td>
-                                    <td class="py-3 px-3">
-                                        <div class="font-semibold text-slate-800 dark:text-slate-100" x-text="doc.nama_penerima || '-'"></div>
-                                        <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-50 dark:bg-[#FFC000]/15 text-[#001F5B] dark:text-[#FFC000]"
-                                              x-text="templateLabels[doc.template_spj] || doc.template_spj"></span>
-                                    </td>
-                                    <td class="py-3 px-2.5 text-right whitespace-nowrap font-medium text-slate-700 dark:text-slate-300" x-text="formatRupiah(doc.total_bruto)"></td>
-                                    <td class="py-3 px-2.5 text-right whitespace-nowrap text-slate-600 dark:text-slate-300" x-text="formatTaxCell(getDocRincianPajak(doc).pph21)"></td>
-                                    <td class="py-3 px-2.5 text-right whitespace-nowrap text-slate-600 dark:text-slate-300" x-text="formatTaxCell(getDocRincianPajak(doc).pph22)"></td>
-                                    <td class="py-3 px-2.5 text-right whitespace-nowrap text-slate-600 dark:text-slate-300" x-text="formatTaxCell(getDocRincianPajak(doc).pph23)"></td>
-                                    <td class="py-3 px-2.5 text-right whitespace-nowrap text-slate-600 dark:text-slate-300" x-text="formatTaxCell(getDocRincianPajak(doc).ppn)"></td>
-                                    <td class="py-3 px-2.5 text-right whitespace-nowrap text-slate-600 dark:text-slate-300" x-text="formatTaxCell(getDocRincianPajak(doc).pb1)"></td>
-                                    <td class="py-3 px-2.5 text-right whitespace-nowrap font-bold text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(doc.total_pajak)"></td>
-                                    <td class="py-3 px-3">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border"
-                                              :class="doc.status_setor_pajak === 'sudah_disetor'
-                                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                                                : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-[#FFC000] border-amber-300 dark:border-amber-800'"
-                                              x-text="doc.status_setor_pajak === 'sudah_disetor' ? 'Sudah Disetor' : 'Belum Disetor'"></span>
-                                        <template x-if="doc.ntpn_billing">
-                                            <div class="font-mono text-[11px] text-slate-700 dark:text-slate-300 mt-1 break-all" x-text="'NTPN: ' + doc.ntpn_billing"></div>
-                                        </template>
-                                        <template x-if="doc.tanggal_setor_pajak">
-                                            <div class="text-[11px] text-slate-500 dark:text-slate-400" x-text="'Tgl Setor: ' + doc.tanggal_setor_pajak"></div>
-                                        </template>
-                                    </td>
-                                    <td class="py-3 px-3 text-right whitespace-nowrap">
-                                        @if($canMutateSpj)
-                                            <button type="button" @click="openTaxModal(doc)"
-                                                    class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90">
-                                                Catat NTPN / Setor
-                                            </button>
-                                        @else
-                                            <span class="text-slate-400">-</span>
-                                        @endif
-                                    </td>
-                                </tr>
-                            </template>
-                        </tbody>
-                        <tfoot x-show="filteredTaxDocuments.length > 0" class="bg-slate-50 dark:bg-slate-900 border-t-2 border-slate-200 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-100">
-                            <tr>
-                                <td colspan="3" class="py-3 px-3 text-right uppercase tracking-wider text-[11px]">Total Terfilter</td>
-                                <td class="py-3 px-2.5 text-right whitespace-nowrap" x-text="formatRupiah(taxSummary.totalBruto)"></td>
-                                <td class="py-3 px-2.5 text-right whitespace-nowrap" x-text="formatRupiah(taxSummary.pph21)"></td>
-                                <td class="py-3 px-2.5 text-right whitespace-nowrap" x-text="formatRupiah(taxSummary.pph22)"></td>
-                                <td class="py-3 px-2.5 text-right whitespace-nowrap" x-text="formatRupiah(taxSummary.pph23)"></td>
-                                <td class="py-3 px-2.5 text-right whitespace-nowrap" x-text="formatRupiah(taxSummary.ppn)"></td>
-                                <td class="py-3 px-2.5 text-right whitespace-nowrap" x-text="formatRupiah(taxSummary.pb1)"></td>
-                                <td class="py-3 px-2.5 text-right whitespace-nowrap text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(taxSummary.totalPajak)"></td>
-                                <td colspan="2" class="py-3 px-3 text-right text-[11px] font-semibold text-emerald-600 dark:text-emerald-400"
-                                    x-text="'Sudah Setor: ' + formatRupiah(taxSummary.sudahDisetorNominal)"></td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                </div>
-            </div>
-        </div>
-
-        {{-- ===================================================================== --}}
-        {{-- MODAL DETAIL AUDIT & VERIFIKASI SPJ                                   --}}
+        {{-- MODAL DETAIL KELENGKAPAN & STATUS SPJ (INTERNAL BIDANG)               --}}
         {{-- ===================================================================== --}}
         <div x-show="auditModalOpen && auditDoc" x-cloak
              class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -651,7 +543,7 @@
                  class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-5">
                 <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3.5">
                     <div>
-                        <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Periksa &amp; Audit Dokumen SPJ</h3>
+                        <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Cek Kelengkapan &amp; Status SPJ (Internal Bidang)</h3>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"
                            x-text="auditDoc ? ((templateLabels[auditDoc.template_spj] || auditDoc.template_spj) + ' · ' + (auditDoc.nomor_spj || '(Tanpa Nomor)')) : ''"></p>
                     </div>
@@ -661,28 +553,24 @@
                 <template x-if="auditDoc">
                     <div class="space-y-4">
                         {{-- Metadata Ringkas --}}
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-sm">
                             <div>
                                 <span class="block text-xs text-slate-500 dark:text-slate-400">Tanggal SPJ</span>
                                 <span class="font-semibold text-slate-800 dark:text-slate-100" x-text="auditDoc.tanggal_spj || '-'"></span>
                             </div>
                             <div>
-                                <span class="block text-xs text-slate-500 dark:text-slate-400">Nomor BKU</span>
-                                <span class="font-mono text-xs font-semibold text-[#001F5B] dark:text-[#FFC000]" x-text="auditDoc.nomor_bku || '-'"></span>
-                            </div>
-                            <div>
                                 <span class="block text-xs text-slate-500 dark:text-slate-400">Kode Rekening</span>
                                 <code class="text-xs font-mono text-[#001F5B] dark:text-[#FFC000]" x-text="auditDoc.kode_rekening || '-'"></code>
                             </div>
-                            <div class="sm:col-span-3">
+                            <div class="sm:col-span-2">
                                 <span class="block text-xs text-slate-500 dark:text-slate-400">Sub Kegiatan</span>
                                 <span class="font-medium text-slate-800 dark:text-slate-100" x-text="auditDoc.sub_kegiatan || '-'"></span>
                             </div>
-                            <div class="sm:col-span-3">
+                            <div class="sm:col-span-2">
                                 <span class="block text-xs text-slate-500 dark:text-slate-400">Penerima / Penyedia</span>
                                 <span class="font-semibold text-slate-800 dark:text-slate-100" x-text="auditDoc.nama_penerima || '-'"></span>
                             </div>
-                            <div class="sm:col-span-3">
+                            <div class="sm:col-span-2">
                                 <span class="block text-xs text-slate-500 dark:text-slate-400">Perihal / Uraian</span>
                                 <span class="text-slate-700 dark:text-slate-300" x-text="auditDoc.perihal || '-'"></span>
                             </div>
@@ -695,7 +583,7 @@
                                 <p class="text-base font-bold text-[#001F5B] dark:text-slate-100 mt-1" x-text="formatRupiah(auditDoc.total_bruto)"></p>
                             </div>
                             <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
-                                <p class="text-xs text-slate-500 dark:text-slate-400">Total Pajak</p>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Estimasi Pajak</p>
                                 <p class="text-base font-bold text-amber-600 dark:text-[#FFC000] mt-1" x-text="formatRupiah(auditDoc.total_pajak)"></p>
                             </div>
                             <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800">
@@ -737,7 +625,7 @@
                         <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div>
-                                    <h4 class="text-xs font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Checklist Kelengkapan Berkas SPJ</h4>
+                                    <h4 class="text-xs font-bold uppercase tracking-wider text-[#001F5B] dark:text-[#FFC000]">Checklist Kelengkapan Berkas Sebelum Diserahkan ke Keuangan</h4>
                                     <p class="text-[11px] text-slate-500 dark:text-slate-400"
                                        x-text="auditChecklistProgress.done + ' dari ' + auditChecklistProgress.total + ' berkas terverifikasi (' + auditChecklistProgress.percent + '%)'"></p>
                                 </div>
@@ -817,38 +705,38 @@
                         <template x-if="auditDoc.is_locked">
                             <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 flex flex-wrap items-center justify-between gap-3">
                                 <div class="text-xs text-amber-900 dark:text-amber-200">
-                                    <p class="font-bold">Dokumen SPJ Saat Ini Terkunci (Status VALID)</p>
-                                    <p class="mt-0.5">Perubahan data dari editor template SPJ diblokir otomatis agar arsip sah tidak berubah tidak sengaja.</p>
+                                    <p class="font-bold">Dokumen SPJ Saat Ini Terkunci (Selesai / Siap Serah)</p>
+                                    <p class="mt-0.5">Perubahan data dari editor template SPJ diblokir otomatis agar berkas siap serah tidak berubah tidak sengaja.</p>
                                 </div>
                                 @if($canMutateSpj)
                                     <button type="button" @click="toggleAuditLock(false)" :disabled="auditLockToggling"
                                             class="px-3.5 py-2 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs disabled:opacity-50 whitespace-nowrap">
-                                        <span x-text="auditLockToggling ? 'Memproses...' : 'Buka Kunci untuk Revisi'"></span>
+                                        <span x-text="auditLockToggling ? 'Memproses...' : 'Buka Kunci untuk Perbaikan'"></span>
                                     </button>
                                 @endif
                             </div>
                         </template>
 
-                        {{-- Form Verifikasi Status --}}
+                        {{-- Form Status Internal Bidang --}}
                         <form @submit.prevent="submitAuditStatus()" class="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
                             <div>
-                                <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Keputusan Status Pemeriksaan</label>
+                                <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Status Dokumen Internal Bidang</label>
                                 <select x-model="auditForm.status" {{ $canMutateSpj ? '' : 'disabled' }}
                                         class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                     <option value="draft">Draft</option>
-                                    <option value="menunggu_periksa">Menunggu Periksa</option>
-                                    <option value="revisi">Perlu Revisi</option>
-                                    <option value="valid">Valid / Disetujui (Otomatis Kunci Dokumen)</option>
+                                    <option value="menunggu_periksa">Cek Internal</option>
+                                    <option value="revisi">Perlu Perbaikan</option>
+                                    <option value="valid">Selesai / Siap Serah (Otomatis Kunci Dokumen)</option>
                                 </select>
                             </div>
 
                             <div>
                                 <label class="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                                    Catatan Pemeriksaan / Revisi
-                                    <span x-show="auditForm.status === 'revisi'" class="text-rose-500 text-xs font-normal">(Disarankan isi alasan revisi agar jelas saat dibuka di editor)</span>
+                                    Catatan Internal / Perbaikan
+                                    <span x-show="auditForm.status === 'revisi'" class="text-rose-500 text-xs font-normal">(Disarankan isi alasan perbaikan agar jelas saat dibuka di editor)</span>
                                 </label>
                                 <textarea x-model="auditForm.catatan_revisi" rows="3" {{ $canMutateSpj ? '' : 'disabled' }}
-                                          placeholder="Contoh: Tarif PPh 23 belum sesuai NPWP penyedia, atau total bruto berbeda dengan Kartu Kendali..."
+                                          placeholder="Contoh: Nota asli belum dilampirkan, atau total bruto belum cocok dengan Kartu Kendali..."
                                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]"></textarea>
                             </div>
 
@@ -865,7 +753,7 @@
                                     @if($canMutateSpj)
                                         <button type="submit" :disabled="auditSaving"
                                                 class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-50">
-                                            <span x-text="auditSaving ? 'Menyimpan...' : 'Simpan Hasil Audit'"></span>
+                                            <span x-text="auditSaving ? 'Menyimpan...' : 'Simpan Status & Berkas'"></span>
                                         </button>
                                     @endif
                                 </div>
@@ -1186,65 +1074,6 @@
                 </div>
             </div>
         </div>
-
-        {{-- Modal Mini Catat NTPN / Setoran Pajak --}}
-        <div x-show="taxModalOpen && taxDoc" x-cloak
-             @keydown.escape.window="taxModalOpen = false"
-             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-            <div @click.outside="taxModalOpen = false"
-                 class="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 p-6 shadow-2xl space-y-4">
-                <div class="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-                    <div>
-                        <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Catat Setoran Pajak &amp; NTPN</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5"
-                           x-text="taxDoc ? ((taxDoc.nomor_spj || '(Tanpa Nomor)') + ' · ' + (taxDoc.nama_penerima || '-')) : ''"></p>
-                    </div>
-                    <button type="button" @click="taxModalOpen = false" class="text-slate-400 hover:text-slate-600 text-2xl leading-none">&times;</button>
-                </div>
-
-                <template x-if="taxDoc">
-                    <form @submit.prevent="submitTaxSetoran()" class="space-y-4">
-                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                            <span class="font-semibold text-slate-600 dark:text-slate-300">Total Pajak Terutang</span>
-                            <span class="text-base font-extrabold text-[#001F5B] dark:text-[#FFC000]" x-text="formatRupiah(taxDoc.total_pajak)"></span>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Status Setoran Pajak</label>
-                            <select x-model="taxForm.status_setor_pajak"
-                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2.5 pl-3.5 pr-10 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                                <option value="belum_disetor">Belum Disetor</option>
-                                <option value="sudah_disetor">Sudah Disetor</option>
-                                <option value="bebas_pajak">Bebas Pajak</option>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Nomor NTPN / Kode Billing</label>
-                            <input type="text" x-model="taxForm.ntpn_billing" placeholder="Contoh: 4F8A9B2C1D3E5F6A"
-                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-mono text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tanggal Setor Pajak</label>
-                            <input type="date" x-model="taxForm.tanggal_setor_pajak"
-                                   class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
-                        </div>
-
-                        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2.5">
-                            <button type="button" @click="taxModalOpen = false"
-                                    class="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800">
-                                Batal
-                            </button>
-                            <button type="submit" :disabled="taxSaving"
-                                    class="px-4 py-2 rounded-lg text-sm font-semibold bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B] hover:opacity-90 disabled:opacity-50">
-                                <span x-text="taxSaving ? 'Menyimpan...' : 'Simpan Setoran'"></span>
-                            </button>
-                        </div>
-                    </form>
-                </template>
-            </div>
-        </div>
     </div>
 
 <script>
@@ -1253,8 +1082,7 @@
         const toggleLockUrlTemplate = @json(route('spj_documents.toggleLock', ['spjDocument' => '__ID__']));
         const uploadFinalUrlTemplate = @json(route('spj_documents.uploadFinal', ['spjDocument' => '__ID__']));
         const deleteFinalUrlTemplate = @json(route('spj_documents.deleteFinal', ['spjDocument' => '__ID__']));
-        const setoranPajakUrlTemplate = @json(route('spj_documents.updateSetoranPajak', ['spjDocument' => '__ID__']));
-        const exportPajakCsvBaseUrl = @json(route('spj_documents.exportRekapPajakCsv'));
+        const exportSpjCsvBaseUrl = @json(route('spj_documents.exportCsv'));
         const publicAssetBase = @json(rtrim(asset(''), '/') . '/');
         const duplicateUrlTemplate = @json(route('spj_documents.duplicate', ['spjDocument' => '__ID__']));
         const deleteUrlTemplate = @json(route('spj_documents.destroy', ['spjDocument' => '__ID__']));
@@ -1275,22 +1103,12 @@
             checklistTemplates: @json($checklistMap),
             templateRoutes: @json($routes),
             documents: @json($docs),
+            pendingTransaksis: @json($pendingTrxList),
+            pendingPanelOpen: true,
 
             filterTemplate: '',
             filterStatus: '',
             filterSearch: '',
-
-            taxFilterYear: '',
-            taxFilterPeriode: '',
-            taxFilterStatus: '',
-            taxModalOpen: false,
-            taxDoc: null,
-            taxSaving: false,
-            taxForm: {
-                status_setor_pajak: 'sudah_disetor',
-                ntpn_billing: '',
-                tanggal_setor_pajak: '',
-            },
 
             auditModalOpen: false,
             auditDoc: null,
@@ -1342,10 +1160,10 @@
             },
 
             switchTab(tab) {
-                this.activeTab = tab;
+                this.activeTab = tab === 'riwayat' ? 'riwayat' : 'templates';
                 try {
                     const url = new URL(window.location.href);
-                    if (tab === 'riwayat' || tab === 'pajak') url.searchParams.set('tab', tab);
+                    if (this.activeTab === 'riwayat') url.searchParams.set('tab', 'riwayat');
                     else url.searchParams.delete('tab');
                     window.history.replaceState({}, '', url.toString());
                 } catch (e) {}
@@ -1362,7 +1180,6 @@
             get globalCounts() {
                 return {
                     revisi: this.documents.filter(d => d.status === 'revisi').length,
-                    belumDisetor: this.documents.filter(d => (Number(d.total_pajak) || 0) > 0 && d.status_setor_pajak !== 'sudah_disetor').length,
                 };
             },
 
@@ -1374,7 +1191,6 @@
                     if (kw) {
                         const hay = [
                             d.nomor_spj,
-                            d.nomor_bku,
                             d.nama_penerima,
                             d.perihal,
                             d.kode_rekening,
@@ -1385,6 +1201,15 @@
                     }
                     return true;
                 });
+            },
+
+            get exportSpjCsvUrl() {
+                const params = new URLSearchParams();
+                if (this.filterTemplate) params.set('template_spj', this.filterTemplate);
+                if (this.filterStatus) params.set('status', this.filterStatus);
+                if ((this.filterSearch || '').trim()) params.set('search', this.filterSearch.trim());
+                const qs = params.toString();
+                return qs ? `${exportSpjCsvBaseUrl}?${qs}` : exportSpjCsvBaseUrl;
             },
 
             getChecklistItems(tplKey) {
@@ -1438,121 +1263,6 @@
                 return publicAssetBase + clean;
             },
 
-            getDocRincianPajak(doc) {
-                const raw = (doc && doc.rincian_pajak && typeof doc.rincian_pajak === 'object') ? doc.rincian_pajak : {};
-                const res = {
-                    pph21: Math.max(0, Number(raw.pph21) || 0),
-                    pph22: Math.max(0, Number(raw.pph22) || 0),
-                    pph23: Math.max(0, Number(raw.pph23) || 0),
-                    ppn: Math.max(0, Number(raw.ppn) || 0),
-                    pb1: Math.max(0, Number(raw.pb1) || 0),
-                };
-                const sum = res.pph21 + res.pph22 + res.pph23 + res.ppn + res.pb1;
-                const total = Math.max(0, Number(doc?.total_pajak) || 0);
-                if (sum <= 0 && total > 0) {
-                    if (['spj_narasumber', 'spj_moderator', 'spj_honor_pbj', 'spj_tenaga_pendukung'].includes(doc.template_spj)) {
-                        res.pph21 = total;
-                    } else if (doc.template_spj === 'spj_barang') {
-                        res.pph22 = total;
-                    } else {
-                        res.pph23 = total;
-                    }
-                }
-                return res;
-            },
-
-            formatTaxCell(n) {
-                const num = Number(n) || 0;
-                return num > 0 ? this.formatRupiah(num) : '-';
-            },
-
-            getDocDateParts(doc) {
-                const src = String(doc?.tanggal_spj || doc?.created_at || '');
-                const m = src.match(/^(\d{4})-(\d{2})/);
-                if (!m) return { year: null, month: null };
-                return { year: m[1], month: Number(m[2]) };
-            },
-
-            get availableTaxYears() {
-                const set = new Set([String(new Date().getFullYear())]);
-                this.documents.forEach(d => {
-                    const p = this.getDocDateParts(d);
-                    if (p.year) set.add(p.year);
-                });
-                return Array.from(set).sort((a, b) => Number(b) - Number(a));
-            },
-
-            get filteredTaxDocuments() {
-                return this.documents.filter(d => {
-                    if ((Number(d.total_pajak) || 0) <= 0) return false;
-                    const parts = this.getDocDateParts(d);
-                    if (this.taxFilterYear && parts.year !== String(this.taxFilterYear)) return false;
-                    if (this.taxFilterPeriode) {
-                        if (this.taxFilterPeriode.startsWith('tw:')) {
-                            const tw = Number(this.taxFilterPeriode.slice(3));
-                            const minM = ((tw - 1) * 3) + 1;
-                            const maxM = tw * 3;
-                            if (!parts.month || parts.month < minM || parts.month > maxM) return false;
-                        } else if (this.taxFilterPeriode.startsWith('m:')) {
-                            const m = Number(this.taxFilterPeriode.slice(2));
-                            if (parts.month !== m) return false;
-                        }
-                    }
-                    if (this.taxFilterStatus) {
-                        const st = d.status_setor_pajak || 'belum_disetor';
-                        if (st !== this.taxFilterStatus) return false;
-                    }
-                    return true;
-                });
-            },
-
-            get taxSummary() {
-                const list = this.filteredTaxDocuments;
-                const acc = {
-                    totalBruto: 0,
-                    pph21: 0,
-                    pph22: 0,
-                    pph23: 0,
-                    ppn: 0,
-                    pb1: 0,
-                    totalPajak: 0,
-                    belumDisetorNominal: 0,
-                    belumDisetorCount: 0,
-                    sudahDisetorNominal: 0,
-                };
-                list.forEach(d => {
-                    const r = this.getDocRincianPajak(d);
-                    const totalPajak = Number(d.total_pajak) || 0;
-                    acc.totalBruto += Number(d.total_bruto) || 0;
-                    acc.pph21 += r.pph21;
-                    acc.pph22 += r.pph22;
-                    acc.pph23 += r.pph23;
-                    acc.ppn += r.ppn;
-                    acc.pb1 += r.pb1;
-                    acc.totalPajak += totalPajak;
-                    if (d.status_setor_pajak === 'sudah_disetor') {
-                        acc.sudahDisetorNominal += totalPajak;
-                    } else {
-                        acc.belumDisetorNominal += totalPajak;
-                        acc.belumDisetorCount += 1;
-                    }
-                });
-                return acc;
-            },
-
-            get taxExportUrl() {
-                const params = new URLSearchParams();
-                if (this.taxFilterYear) params.set('tahun', this.taxFilterYear);
-                if (this.taxFilterPeriode.startsWith('tw:')) {
-                    params.set('triwulan', this.taxFilterPeriode.slice(3));
-                } else if (this.taxFilterPeriode.startsWith('m:')) {
-                    params.set('bulan', this.taxFilterPeriode.slice(2));
-                }
-                if (this.taxFilterStatus) params.set('status_setor_pajak', this.taxFilterStatus);
-                const qs = params.toString();
-                return qs ? `${exportPajakCsvBaseUrl}?${qs}` : exportPajakCsvBaseUrl;
-            },
-
             get kpi() {
                 const list = this.filteredDocuments;
                 return {
@@ -1574,19 +1284,19 @@
             getStatusMeta(status) {
                 if (status === 'valid') {
                     return {
-                        label: 'Valid / Selesai',
+                        label: 'Selesai / Siap Serah',
                         badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
                     };
                 }
                 if (status === 'revisi') {
                     return {
-                        label: 'Perlu Revisi',
+                        label: 'Perlu Perbaikan',
                         badgeClass: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800',
                     };
                 }
                 if (status === 'menunggu_periksa') {
                     return {
-                        label: 'Menunggu Periksa',
+                        label: 'Cek Internal',
                         badgeClass: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000] border-amber-200 dark:border-amber-800',
                     };
                 }
@@ -1599,6 +1309,56 @@
             getEditUrl(doc) {
                 const base = this.templateRoutes[doc.template_spj] || this.templateRoutes.spj;
                 return `${base}?spj_id=${doc.id}`;
+            },
+
+            detectSpjTemplateForPendingTrx(trx) {
+                if (!trx) return 'spj';
+                const savedTpl = String(trx.template_spj || '').trim();
+                if (savedTpl && this.templateRoutes[savedTpl]) {
+                    return savedTpl;
+                }
+                const kode = String(trx.rka?.kode || '').trim();
+                const sshText = Array.isArray(trx.ssh_usage)
+                    ? trx.ssh_usage.map(u => `${u.kelompok || ''} ${u.uraian || ''} ${u.spesifikasi || ''}`).join(' ')
+                    : '';
+                const text = `${trx.rka?.nama || ''} ${trx.rka?.sub_kegiatan || ''} ${trx.uraian || ''} ${sshText}`.toLowerCase();
+
+                if (kode === '5.1.02.02.001.00067' || /hki|haki|kekayaan intelektual|hak cipta|merek|paten|djki/.test(text)) {
+                    return 'spj_hki';
+                }
+                if (kode.startsWith('5.1.02.02.001.00003')) {
+                    if (/moderator|pembawa acara/.test(text) && !/narasumber/.test(text)) return 'spj_moderator';
+                    return 'spj_narasumber';
+                }
+                if (kode.startsWith('5.1.02.05.001.00001')) {
+                    if (/trophy|trofi|piala|plakat/.test(text) && !/juara|hadiah/.test(text)) return 'spj_barang';
+                    return 'spj_hadiah_lomba';
+                }
+                if (kode.startsWith('5.1.02.02.001.00081') || /honorarium.*pbj|pejabat pengadaan|pokja/.test(text)) {
+                    return 'spj_honor_pbj';
+                }
+                if (kode.startsWith('5.1.02.01.001.00052') || /makan|minum|konsumsi|snack|jamuan/.test(text)) {
+                    return 'spj';
+                }
+                if (/moderator|pembawa acara/.test(text)) return 'spj_moderator';
+                if (/narasumber|pembahas|juri|tim penilai/.test(text)) return 'spj_narasumber';
+                if (/hadiah|juara|lomba|krisda/.test(text)) return 'spj_hadiah_lomba';
+                if (/tenaga ahli|laboratorium|uji sampel|survei|pengukuran/.test(text)) return 'spj_tenaga_ahli';
+                if (/tenaga administrasi|tenaga kebersihan|tenaga pendukung|non-asn|non asn/.test(text)) return 'spj_tenaga_pendukung';
+                if (/event|eo|penyelenggaraan acara|dekorasi|publikasi|iklan|jurnal|reklame|dokumentasi/.test(text)) return 'spj_event_publikasi';
+                if (kode.startsWith('5.1.02.01.001.') || /cetak|suvenir|pdl|atk|barang|plakat|trophy|trofi/.test(text)) {
+                    return 'spj_barang';
+                }
+                return 'spj';
+            },
+
+            getCreateSpjFromTrxUrl(trx) {
+                const tpl = this.detectSpjTemplateForPendingTrx(trx);
+                const base = this.templateRoutes[tpl] || this.templateRoutes.spj;
+                const params = new URLSearchParams();
+                if (trx.rka_id) params.set('rka_id', String(trx.rka_id));
+                if (trx.id) params.set('transaksi_id', String(trx.id));
+                return `${base}?${params.toString()}`;
             },
 
             formatRupiah(n) {
@@ -1636,9 +1396,6 @@
                     this.auditForm.status = updated.status || 'draft';
                     this.auditForm.catatan_revisi = updated.catatan_revisi || '';
                     this.auditForm.checklist_berkas = Array.isArray(updated.checklist_berkas) ? [...updated.checklist_berkas] : [];
-                }
-                if (this.taxDoc && Number(this.taxDoc.id) === Number(updated.id)) {
-                    this.taxDoc = updated;
                 }
             },
 
@@ -1772,48 +1529,6 @@
                     this.notify('Terjadi kesalahan jaringan.', 'error');
                 } finally {
                     this.auditPdfUploading = false;
-                }
-            },
-
-            openTaxModal(doc) {
-                this.taxDoc = doc;
-                this.taxForm = {
-                    status_setor_pajak: doc.status_setor_pajak || 'sudah_disetor',
-                    ntpn_billing: doc.ntpn_billing || '',
-                    tanggal_setor_pajak: doc.tanggal_setor_pajak || new Date().toISOString().slice(0, 10),
-                };
-                if (this.taxForm.status_setor_pajak === 'belum_disetor' && !doc.ntpn_billing) {
-                    this.taxForm.status_setor_pajak = 'sudah_disetor';
-                }
-                this.taxModalOpen = true;
-            },
-
-            async submitTaxSetoran() {
-                if (!this.taxDoc) return;
-                this.taxSaving = true;
-                try {
-                    const url = setoranPajakUrlTemplate.replace('__ID__', String(this.taxDoc.id));
-                    const res = await fetch(url, {
-                        method: 'PATCH',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': this.csrfToken,
-                        },
-                        body: JSON.stringify(this.taxForm),
-                    });
-                    const json = await res.json().catch(() => ({}));
-                    if (res.ok && json.success && json.data) {
-                        this.syncUpdatedDoc(json.data);
-                        this.taxModalOpen = false;
-                        this.notify(json.message || 'Data setoran pajak berhasil diperbarui.');
-                    } else {
-                        this.notify(json.message || 'Gagal menyimpan setoran pajak.', 'error');
-                    }
-                } catch (e) {
-                    this.notify('Terjadi kesalahan jaringan.', 'error');
-                } finally {
-                    this.taxSaving = false;
                 }
             },
 
