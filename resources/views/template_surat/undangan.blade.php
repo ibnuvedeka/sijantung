@@ -683,8 +683,8 @@ Wakil Bupati Tapin.</textarea>
     </div>
 
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-<script src="https://npmcdn.com/flatpickr/dist/l10n/id.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/id.js" defer></script>
 
 <script>
 (() => {
@@ -938,46 +938,52 @@ Wakil Bupati Tapin.</textarea>
         filterSkpdList();
     }
 
+    let draftSaveTimer = null;
+
     function saveDraftLocal() {
         if (isRestoring) return;
-        try {
-            const draft = {
-                instansi: getVal('in_instansi'),
-                sifat: getVal('in_sifat'),
-                klasifikasiSelect: getVal('in_klasifikasi_select'),
-                klasifikasiManual: getVal('in_klasifikasi_manual'),
-                nomor: getVal('in_nomor'),
-                suffix: getVal('in_suffix'),
-                tglSurat: getVal('in_tgl_surat'),
-                perihal: getVal('in_perihal'),
-                tujuan: getVal('in_tujuan'),
-                tempatTujuan: getVal('in_tempat_tujuan'),
-                pembuka: getVal('in_pembuka'),
-                penutup: getVal('in_penutup'),
-                tglAcara: getVal('in_tgl_acara'),
-                waktu: getVal('in_waktu'),
-                tempatAcara: getVal('in_tempat_acara'),
-                acara: getVal('in_acara'),
-                ttdMode: getVal('in_ttd_mode'),
-                pejabatPreset: getVal('in_pejabat_preset'),
-                ttdJabatan: getVal('in_ttd_jabatan'),
-                ttdNama: getVal('in_ttd_nama'),
-                ttdPangkat: getVal('in_ttd_pangkat'),
-                ttdNip: getVal('in_ttd_nip'),
-                tembusan: getVal('in_tembusan'),
-                tembusanTouched,
-                lampiran: getVal('in_lampiran'),
-                formatLampiran,
-                checkedIds: Array.from(selectedIds),
-                customUndangan,
-            };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
-            const statusEl = document.getElementById('autosave-status');
-            if (statusEl) {
-                const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-                statusEl.textContent = `Draft lokal tersimpan otomatis (${jam})`;
-            }
-        } catch (e) {}
+        clearTimeout(draftSaveTimer);
+        draftSaveTimer = setTimeout(() => {
+            if (isRestoring) return;
+            try {
+                const draft = {
+                    instansi: getVal('in_instansi'),
+                    sifat: getVal('in_sifat'),
+                    klasifikasiSelect: getVal('in_klasifikasi_select'),
+                    klasifikasiManual: getVal('in_klasifikasi_manual'),
+                    nomor: getVal('in_nomor'),
+                    suffix: getVal('in_suffix'),
+                    tglSurat: getVal('in_tgl_surat'),
+                    perihal: getVal('in_perihal'),
+                    tujuan: getVal('in_tujuan'),
+                    tempatTujuan: getVal('in_tempat_tujuan'),
+                    pembuka: getVal('in_pembuka'),
+                    penutup: getVal('in_penutup'),
+                    tglAcara: getVal('in_tgl_acara'),
+                    waktu: getVal('in_waktu'),
+                    tempatAcara: getVal('in_tempat_acara'),
+                    acara: getVal('in_acara'),
+                    ttdMode: getVal('in_ttd_mode'),
+                    pejabatPreset: getVal('in_pejabat_preset'),
+                    ttdJabatan: getVal('in_ttd_jabatan'),
+                    ttdNama: getVal('in_ttd_nama'),
+                    ttdPangkat: getVal('in_ttd_pangkat'),
+                    ttdNip: getVal('in_ttd_nip'),
+                    tembusan: getVal('in_tembusan'),
+                    tembusanTouched,
+                    lampiran: getVal('in_lampiran'),
+                    formatLampiran,
+                    checkedIds: Array.from(selectedIds),
+                    customUndangan,
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+                const statusEl = document.getElementById('autosave-status');
+                if (statusEl) {
+                    const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+                    statusEl.textContent = `Draft lokal tersimpan otomatis (${jam})`;
+                }
+            } catch (e) {}
+        }, 400);
     }
 
     function restoreDraftLocal() {
@@ -1035,6 +1041,7 @@ Wakil Bupati Tapin.</textarea>
 
     function resetFormUndangan() {
         if (!confirm('Reset seluruh isian form surat undangan dan hapus draft lokal?')) return;
+        clearTimeout(draftSaveTimer);
         try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
         isRestoring = true;
         tembusanTouched = false;

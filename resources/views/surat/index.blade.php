@@ -36,9 +36,9 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800 bg-white dark:bg-[#0f172a]">
-                    @forelse($surats as $index => $item)
+                    @forelse($surats as $item)
                         <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
-                            <td class="py-3.5 px-4 text-slate-500 dark:text-slate-400">{{ $index + 1 }}</td>
+                            <td class="py-3.5 px-4 text-slate-500 dark:text-slate-400">{{ ($surats->firstItem() ?? 1) + $loop->index }}</td>
                             <td class="py-3.5 px-4 font-medium text-slate-900 dark:text-slate-100 whitespace-nowrap">{{ $item->nomor_surat }}</td>
                             <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300 max-w-xs truncate">{{ $item->perihal }}</td>
                             <td class="py-3.5 px-4 text-slate-500 dark:text-slate-400 whitespace-nowrap">{{ \Carbon\Carbon::parse($item->tanggal_surat)->format('d/m/Y') }}</td>
@@ -77,5 +77,11 @@
                 </tbody>
             </table>
         </div>
+
+        @if($surats->hasPages())
+            <div class="pt-2">
+                {{ $surats->links() }}
+            </div>
+        @endif
     </div>
 </x-app-layout>

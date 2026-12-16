@@ -12,20 +12,31 @@ class SuratController extends Controller
      */
     public function index(Request $request)
     {
-        // 1. Siapkan mesin pencari
-        $query = Surat::query();
+        // 1. Siapkan mesin pencari dengan kolom esensial saja
+        $query = Surat::select([
+            'id',
+            'nomor_surat',
+            'perihal',
+            'tanggal_surat',
+            'pengirim',
+            'status',
+            'file_pdf',
+            'created_at',
+        ]);
 
         // 2. Jika ada ketikan di kotak pencarian, saring datanya
-        if ($request->has('search')) {
-            $katakunci = $request->search;
-            $query->where('nomor_surat', 'LIKE', "%{$katakunci}%")
-                  ->orWhere('perihal', 'LIKE', "%{$katakunci}%")
-                  ->orWhere('pengirim', 'LIKE', "%{$katakunci}%");
+        if ($request->filled('search')) {
+            $katakunci = trim((string) $request->search);
+            $query->where(function ($q) use ($katakunci) {
+                $q->where('nomor_surat', 'LIKE', "%{$katakunci}%")
+                    ->orWhere('perihal', 'LIKE', "%{$katakunci}%")
+                    ->orWhere('pengirim', 'LIKE', "%{$katakunci}%");
+            });
         }
 
-        // 3. Ambil datanya (latest() agar data terbaru selalu muncul paling atas)
-        $surats = $query->latest()->get(); 
-        
+        // 3. Ambil datanya dengan pagination (latest() agar data terbaru muncul paling atas)
+        $surats = $query->latest()->paginate(25)->withQueryString();
+
         return view('surat.index', compact('surats'));
     }
 

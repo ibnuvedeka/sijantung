@@ -10,19 +10,44 @@ use App\Models\TransaksiKartuKendali;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class SpjTemplateController extends Controller
 {
     public function index(Request $request): View
     {
-        $spjDocuments = SpjDocument::with([
-            'transaksi',
-            'rka',
-            'creator:id,name',
-            'verifier:id,name',
+        $spjDocuments = SpjDocument::select([
+            'id',
+            'transaksi_id',
+            'rka_id',
+            'template_spj',
+            'nomor_spj',
+            'tanggal_spj',
+            'kode_rekening',
+            'sub_kegiatan',
+            'perihal',
+            'nama_penerima',
+            'total_bruto',
+            'total_pajak',
+            'total_bersih',
+            'status',
+            'is_locked',
+            'catatan_revisi',
+            'checklist_berkas',
+            'file_spj_final',
+            'created_by',
+            'verified_by',
+            'verified_at',
+            'created_at',
+            'updated_at',
         ])
+            ->with([
+                'transaksi:id,rka_id,tanggal,kode,uraian,template_spj,jumlah,sisa_akhir',
+                'rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa',
+                'creator:id,name',
+                'verifier:id,name',
+            ])
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->get();
@@ -34,7 +59,17 @@ class SpjTemplateController extends Controller
             ->values()
             ->all();
 
-        $pendingTransaksis = TransaksiKartuKendali::with('rka')
+        $pendingTransaksis = TransaksiKartuKendali::select([
+            'id',
+            'rka_id',
+            'tanggal',
+            'kode',
+            'uraian',
+            'template_spj',
+            'jumlah',
+            'sisa_akhir',
+        ])
+            ->with('rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa')
             ->when(! empty($documentedTrxIds), fn ($query) => $query->whereNotIn('id', $documentedTrxIds))
             ->orderByDesc('tanggal')
             ->orderByDesc('id')
@@ -117,24 +152,59 @@ class SpjTemplateController extends Controller
 
     private function buildSpjContext(Request $request): array
     {
-        $rkas = Rka::orderBy('tahun_anggaran', 'desc')
+        $rkas = Rka::select([
+            'id',
+            'tahun_anggaran',
+            'program',
+            'kegiatan',
+            'sub_kegiatan',
+            'sumber_dana',
+            'kode',
+            'nama',
+            'pagu',
+            'sisa',
+            'rincian_items',
+        ])
+            ->orderBy('tahun_anggaran', 'desc')
             ->orderBy('kegiatan')
             ->orderBy('sub_kegiatan')
             ->orderBy('kode')
             ->get();
 
-        $transaksis = TransaksiKartuKendali::with('rka')
+        $transaksis = TransaksiKartuKendali::select([
+            'id',
+            'rka_id',
+            'tanggal',
+            'kode',
+            'uraian',
+            'ssh_usage',
+            'template_spj',
+            'jumlah',
+            'sisa_akhir',
+            DB::raw('CASE WHEN spj_payload IS NOT NULL THEN 1 ELSE 0 END as has_spj_payload'),
+        ])
+            ->with('rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa')
             ->orderBy('tanggal', 'desc')
             ->orderBy('id', 'desc')
             ->get();
 
         $selectedSpjDocument = $request->filled('spj_id')
-            ? SpjDocument::with(['transaksi.rka', 'rka', 'creator:id,name', 'verifier:id,name'])
+            ? SpjDocument::with([
+                'transaksi.rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa,rincian_items',
+                'rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa,rincian_items',
+                'creator:id,name',
+                'verifier:id,name',
+            ])
                 ->find($request->integer('spj_id'))
             : null;
 
         if (! $selectedSpjDocument && $request->filled('transaksi_id')) {
-            $selectedSpjDocument = SpjDocument::with(['transaksi.rka', 'rka', 'creator:id,name', 'verifier:id,name'])
+            $selectedSpjDocument = SpjDocument::with([
+                'transaksi.rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa,rincian_items',
+                'rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa,rincian_items',
+                'creator:id,name',
+                'verifier:id,name',
+            ])
                 ->where('transaksi_id', $request->integer('transaksi_id'))
                 ->latest('id')
                 ->first();
@@ -142,12 +212,27 @@ class SpjTemplateController extends Controller
 
         $selectedTransaksi = $selectedSpjDocument?->transaksi
             ?? ($request->filled('transaksi_id')
-                ? TransaksiKartuKendali::with('rka')->find($request->integer('transaksi_id'))
+                ? TransaksiKartuKendali::with('rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa,rincian_items')
+                    ->find($request->integer('transaksi_id'))
                 : null);
 
         $selectedRka = $selectedSpjDocument?->rka
             ?? $selectedTransaksi?->rka
-            ?? ($request->filled('rka_id') ? Rka::find($request->integer('rka_id')) : null);
+            ?? ($request->filled('rka_id')
+                ? Rka::select([
+                    'id',
+                    'tahun_anggaran',
+                    'program',
+                    'kegiatan',
+                    'sub_kegiatan',
+                    'sumber_dana',
+                    'kode',
+                    'nama',
+                    'pagu',
+                    'sisa',
+                    'rincian_items',
+                ])->find($request->integer('rka_id'))
+                : null);
 
         $users = User::orderBy('name')->get(['id', 'name', 'username', 'role']);
 
@@ -170,26 +255,26 @@ class SpjTemplateController extends Controller
 
     private function loadRekananSpjs(): Collection
     {
-        if (! Schema::hasTable('rekanan_spjs')) {
+        try {
+            return RekananSpj::where('is_active', true)
+                ->orderBy('kategori')
+                ->orderBy('nama_rekanan')
+                ->get();
+        } catch (\Throwable) {
             return collect();
         }
-
-        return RekananSpj::where('is_active', true)
-            ->orderBy('kategori')
-            ->orderBy('nama_rekanan')
-            ->get();
     }
 
     private function loadPejabatSpjs(): Collection
     {
-        if (! Schema::hasTable('pejabat_spjs')) {
+        try {
+            return PejabatSpj::where('is_active', true)
+                ->orderByDesc('is_default')
+                ->orderBy('nama')
+                ->get();
+        } catch (\Throwable) {
             return collect();
         }
-
-        return PejabatSpj::where('is_active', true)
-            ->orderByDesc('is_default')
-            ->orderBy('nama')
-            ->get();
     }
 
     private function buildPejabatPresets(Collection $pejabatSpjs): array

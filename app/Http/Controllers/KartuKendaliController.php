@@ -9,7 +9,6 @@ use App\Models\TransaksiKartuKendali;
 use App\Services\SipdRkaPdfParser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 class KartuKendaliController extends Controller
 {
@@ -23,16 +22,30 @@ class KartuKendaliController extends Controller
             ->orderBy('kode')
             ->get();
 
-        $transaksis = TransaksiKartuKendali::orderBy('tanggal', 'asc')
+        $transaksis = TransaksiKartuKendali::select([
+            'id',
+            'rka_id',
+            'tanggal',
+            'kode',
+            'uraian',
+            'ssh_usage',
+            'template_spj',
+            'jumlah',
+            'sisa_akhir',
+            DB::raw('CASE WHEN spj_payload IS NOT NULL THEN 1 ELSE 0 END as has_spj_payload'),
+        ])
+            ->orderBy('tanggal', 'asc')
             ->orderBy('id', 'asc')
             ->get();
 
-        $spjDocsByTrx = Schema::hasTable('spj_documents')
-            ? SpjDocument::whereNotNull('transaksi_id')
+        try {
+            $spjDocsByTrx = SpjDocument::whereNotNull('transaksi_id')
                 ->orderBy('id', 'asc')
                 ->get(['id', 'transaksi_id', 'template_spj', 'status', 'total_bruto', 'nomor_spj', 'catatan_revisi'])
-                ->keyBy('transaksi_id')
-            : collect();
+                ->keyBy('transaksi_id');
+        } catch (\Throwable) {
+            $spjDocsByTrx = collect();
+        }
 
         $transaksis->each(function (TransaksiKartuKendali $trx) use ($spjDocsByTrx) {
             $doc = $spjDocsByTrx->get($trx->id);
@@ -1112,14 +1125,14 @@ class KartuKendaliController extends Controller
             ],
         ];
 
-        if (! Schema::hasTable('pejabat_spjs')) {
+        try {
+            $pejabats = PejabatSpj::where('is_active', true)
+                ->orderByDesc('is_default')
+                ->orderBy('nama')
+                ->get(['id', 'peran', 'nama', 'pangkat_golongan', 'nip', 'is_default']);
+        } catch (\Throwable) {
             return $fallback;
         }
-
-        $pejabats = PejabatSpj::where('is_active', true)
-            ->orderByDesc('is_default')
-            ->orderBy('nama')
-            ->get();
 
         $presets = [];
         foreach (['pa', 'pptk', 'bendahara'] as $peran) {

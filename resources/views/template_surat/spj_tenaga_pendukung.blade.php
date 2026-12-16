@@ -108,6 +108,7 @@
             const initialRkaId = @json($selectedRka?->id);
             const initialSpjDoc = @json($selectedSpjDocument ?? null);
             const saveSpjDocUrl = @json(route('spj_documents.save'));
+            const trxPayloadUrlTpl = @json(route('spj_documents.transaksiPayload', ['transaksi' => '__ID__']));
             const rawRekananSpjs = @json($rekananSpjs ?? []);
             const rawPejabatSpjs = @json($pejabatSpjs ?? []);
 
@@ -313,10 +314,34 @@
                     }
                 },
 
-                onTransaksiSelectChange() {
+                async onTransaksiSelectChange() {
                     if (!this.selectedTransaksiId) return;
                     const trx = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
-                    if (trx) this.applyTransaksi(trx);
+                    if (!trx) return;
+                    if (trx.has_spj_payload && !trx.spj_payload) {
+                        this.draftStatus = 'Memuat draft SPJ transaksi...';
+                        this.draftStatusType = 'success';
+                        try {
+                            const res = await fetch(trxPayloadUrlTpl.replace('__ID__', String(trx.id)), {
+                                headers: { 'Accept': 'application/json' },
+                            });
+                            const json = await res.json().catch(() => ({}));
+                            if (res.ok && json) {
+                                if (json.spj_payload && typeof json.spj_payload === 'object') {
+                                    trx.spj_payload = json.spj_payload;
+                                }
+                                if (json.spj_document) {
+                                    this.spjDocId = json.spj_document.id || null;
+                                    this.spjDocStatus = json.spj_document.status || '';
+                                    this.spjDocCatatanRevisi = json.spj_document.catatan_revisi || '';
+                                    this.spjDocVerifier = json.spj_document.verifier?.name || '';
+                                    this.isLocked = Boolean(json.spj_document.is_locked);
+                                    this.syncLockButtonUi();
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    this.applyTransaksi(trx);
                 },
 
                 get selectedTrxSshUsage() {
@@ -562,6 +587,7 @@
                             if (this.selectedTransaksiId) {
                                 const target = this.transaksis.find(t => Number(t.id) === Number(this.selectedTransaksiId));
                                 if (target) {
+                                    target.has_spj_payload = 1;
                                     target.spj_payload = json.data.payload;
                                     target.template_spj = json.data.template_spj;
                                 }
@@ -853,7 +879,7 @@
                     <option value="">-- Pilih Transaksi Kartu Kendali --</option>
                     <template x-for="trx in filteredTransaksis" :key="trx.id">
                         <option :value="String(trx.id)"
-                                x-text="`${trx.spj_payload ? '[Draft] ' : ''}[${trx.tanggal}] ${trx.kode || (trx.rka ? trx.rka.kode : '')} - ${(trx.uraian || '').slice(0, 48)} (Rp ${formatRupiah(trx.jumlah)})`"></option>
+                                x-text="`${(trx.has_spj_payload || trx.spj_payload) ? '[Draft] ' : ''}[${trx.tanggal}] ${trx.kode || (trx.rka ? trx.rka.kode : '')} - ${(trx.uraian || '').slice(0, 48)} (Rp ${formatRupiah(trx.jumlah)})`"></option>
                     </template>
                 </select>
                 <template x-if="draftStatus">
@@ -1172,10 +1198,10 @@
                         </div>
                     </div>
                     <div class="flex border-t border-black">
-                        <div class="w-1/2 p-3 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 py-3 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
                             <div><p>Mengetahui / Menyetujui :</p><p>Pengguna Anggaran,</p></div>
                             <div>
-                                <p class="font-bold underline decoration-1 underline-offset-2" x-text="signers.paNama || '-'"></p>
+                                <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9pt; letter-spacing: -0.15px; white-space: nowrap;" x-text="signers.paNama || '-'"></p>
                                 <template x-if="signers.paPangkat"><p x-text="signers.paPangkat"></p></template>
                                 <p x-text="formatNip(signers.paNip)"></p>
                             </div>
@@ -1266,20 +1292,20 @@
                     </tfoot>
                 </table>
 
-                <div class="grid grid-cols-3 gap-4 pt-4 text-center text-[9pt]">
+                <div class="grid gap-2 pt-4 text-center text-[9pt]" style="grid-template-columns: 1fr 1.55fr 1fr;">
                     <div>
                         <p>Mengetahui,</p><p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2" x-text="signers.pptkNama || '-'"></p>
+                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 8.5pt; white-space: nowrap;" x-text="signers.pptkNama || '-'"></p>
                         <p x-text="formatNip(signers.pptkNip)"></p>
                     </div>
                     <div>
                         <p>Menyetujui,</p><p class="mb-14">Pengguna Anggaran,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2" x-text="signers.paNama || '-'"></p>
+                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 8.2pt; letter-spacing: -0.2px; white-space: nowrap;" x-text="signers.paNama || '-'"></p>
                         <p x-text="formatNip(signers.paNip)"></p>
                     </div>
                     <div>
                         <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p><p class="mb-14">Bendahara Pengeluaran,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2" x-text="signers.bendaharaNama || '-'"></p>
+                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 8.5pt; white-space: nowrap;" x-text="signers.bendaharaNama || '-'"></p>
                         <p x-text="formatNip(signers.bendaharaNip)"></p>
                     </div>
                 </div>

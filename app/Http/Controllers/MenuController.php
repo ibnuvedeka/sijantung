@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Menu;
 use App\Models\Role;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class MenuController extends Controller
 {
@@ -49,6 +50,8 @@ class MenuController extends Controller
             $menu->roles()->sync($validated['roles']);
         }
 
+        $this->bumpMenuCacheVersion();
+
         return redirect()->route('menus.index')->with('success', 'Menu berhasil ditambahkan.');
     }
 
@@ -89,6 +92,7 @@ class MenuController extends Controller
         ]);
 
         $menu->roles()->sync($validated['roles'] ?? []);
+        $this->bumpMenuCacheVersion();
 
         return redirect()->route('menus.index')->with('success', 'Menu berhasil diperbarui.');
     }
@@ -96,6 +100,13 @@ class MenuController extends Controller
     public function destroy(Menu $menu)
     {
         $menu->delete();
+        $this->bumpMenuCacheVersion();
+
         return redirect()->route('menus.index')->with('success', 'Menu berhasil dihapus.');
+    }
+
+    private function bumpMenuCacheVersion(): void
+    {
+        Cache::forever('sijantung_menu_cache_ver', ((int) Cache::get('sijantung_menu_cache_ver', 1)) + 1);
     }
 }

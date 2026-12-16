@@ -62,22 +62,62 @@
     @php
         $sidebarMenus = collect();
         if (auth()->check()) {
-            $userRoleIds = auth()->user()->roles->pluck('id');
-            $sidebarMenus = \App\Models\Menu::whereNull('parent_id')
-                ->whereHas('roles', function($q) use ($userRoleIds) {
-                    $q->whereIn('roles.id', $userRoleIds);
-                })
-                ->with(['children' => function($q) use ($userRoleIds) {
-                    $q->whereHas('roles', function($qr) use ($userRoleIds) {
-                        $qr->whereIn('roles.id', $userRoleIds);
-                    })->with(['children' => function($qc) use ($userRoleIds) {
-                        $qc->whereHas('roles', function($qcr) use ($userRoleIds) {
-                            $qcr->whereIn('roles.id', $userRoleIds);
-                        })->orderBy('order');
-                    }])->orderBy('order');
-                }])
-                ->orderBy('order')
-                ->get();
+            $userRoleIds = auth()->user()->roles->pluck('id')->sort()->values();
+            if ($userRoleIds->isNotEmpty()) {
+                $menuCacheVer = \Illuminate\Support\Facades\Cache::get('sijantung_menu_cache_ver', 1);
+                $menuCacheKey = 'sijantung_sidebar_menus_v' . $menuCacheVer . '_' . $userRoleIds->implode('_');
+                $loadMenuTree = function () use ($userRoleIds): array {
+                    $serializeMenu = function ($item) use (&$serializeMenu): array {
+                        return [
+                            'id' => $item->id,
+                            'name' => $item->name,
+                            'path' => $item->path,
+                            'icon_name' => $item->icon_name,
+                            'order' => (int) $item->order,
+                            'children' => $item->relationLoaded('children')
+                                ? $item->children->map($serializeMenu)->values()->all()
+                                : [],
+                        ];
+                    };
+
+                    return \App\Models\Menu::whereNull('parent_id')
+                        ->whereHas('roles', function ($q) use ($userRoleIds) {
+                            $q->whereIn('roles.id', $userRoleIds);
+                        })
+                        ->with(['children' => function ($q) use ($userRoleIds) {
+                            $q->whereHas('roles', function ($qr) use ($userRoleIds) {
+                                $qr->whereIn('roles.id', $userRoleIds);
+                            })->with(['children' => function ($qc) use ($userRoleIds) {
+                                $qc->whereHas('roles', function ($qcr) use ($userRoleIds) {
+                                    $qcr->whereIn('roles.id', $userRoleIds);
+                                })->orderBy('order');
+                            }])->orderBy('order');
+                        }])
+                        ->orderBy('order')
+                        ->get()
+                        ->map($serializeMenu)
+                        ->values()
+                        ->all();
+                };
+
+                $cachedMenuTree = \Illuminate\Support\Facades\Cache::remember($menuCacheKey, 3600, $loadMenuTree);
+                if (!is_array($cachedMenuTree)) {
+                    $cachedMenuTree = $loadMenuTree();
+                    \Illuminate\Support\Facades\Cache::put($menuCacheKey, $cachedMenuTree, 3600);
+                }
+
+                $hydrateMenu = function (array $item) use (&$hydrateMenu): object {
+                    return (object) [
+                        'id' => $item['id'] ?? null,
+                        'name' => $item['name'] ?? '',
+                        'path' => $item['path'] ?? '#',
+                        'icon_name' => $item['icon_name'] ?? null,
+                        'order' => (int) ($item['order'] ?? 0),
+                        'children' => collect($item['children'] ?? [])->map($hydrateMenu),
+                    ];
+                };
+                $sidebarMenus = collect($cachedMenuTree)->map($hydrateMenu);
+            }
         }
     @endphp
 

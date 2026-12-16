@@ -262,7 +262,7 @@
                         </template>
                     </select>
 
-                    <input type="text" x-model="dashSearch" placeholder="Cari program, sub kegiatan, kode, uraian..."
+                    <input type="text" x-model.debounce.200ms="dashSearch" placeholder="Cari program, sub kegiatan, kode, uraian..."
                            class="sm:col-span-2 w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                 </div>
             </div>
@@ -574,7 +574,8 @@
         {{-- TAB 2: INPUT TRANSAKSI                                                --}}
         {{-- ===================================================================== --}}
         @if($canInputTransaksi)
-            <div x-show="activeTab === 'transaksi'" x-cloak class="no-print w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <template x-if="activeTab === 'transaksi'">
+            <div class="no-print w-full grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
                 {{-- Kolom Kiri: Form Input Transaksi & Simulasi Saldo --}}
                 <div class="w-full min-w-0 p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 space-y-4">
@@ -638,7 +639,7 @@
                                                    class="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 text-[#001F5B] focus:ring-[#001F5B]">
                                             <span>Sembunyikan rekening pagu/sisa Rp 0</span>
                                         </label>
-                                        <input type="text" x-model="trxRekeningSearch"
+                                        <input type="text" x-model.debounce.200ms="trxRekeningSearch"
                                                placeholder="Cari kode / nama rekening..."
                                                class="w-full sm:w-56 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-3 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                                     </div>
@@ -1005,13 +1006,15 @@
                 </div>
 
             </div>
+            </template>
         @endif
 
         {{-- ===================================================================== --}}
         {{-- TAB 3: MASTER RKA & IMPORT PDF SIPD                                   --}}
         {{-- ===================================================================== --}}
         @if($canManageRka)
-            <div x-show="activeTab === 'master'" x-cloak class="no-print space-y-6">
+            <template x-if="activeTab === 'master'">
+            <div class="no-print space-y-6">
 
                 {{-- Batch Upload Zone --}}
                 <div class="p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
@@ -1323,7 +1326,7 @@
                             </template>
                         </select>
 
-                        <input type="text" x-model="masterSearch" placeholder="Cari kata kunci..."
+                        <input type="text" x-model.debounce.200ms="masterSearch" placeholder="Cari kata kunci..."
                                class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-800 dark:text-slate-100 py-2.5 px-3.5 focus:outline-none focus:border-[#001F5B] dark:focus:border-[#FFC000]">
                     </div>
 
@@ -1426,12 +1429,14 @@
                     </div>
                 </div>
             </div>
+            </template>
         @endif
 
         {{-- ===================================================================== --}}
         {{-- TAB 4: CETAK LAPORAN                                                  --}}
         {{-- ===================================================================== --}}
-        <div x-show="activeTab === 'laporan'" x-cloak class="space-y-6">
+        <template x-if="activeTab === 'laporan'">
+        <div class="space-y-6">
             {{-- Filter Laporan & Pilihan Mode --}}
             <div class="no-print p-6 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
                 {{-- Segmented Mode Laporan --}}
@@ -1652,7 +1657,7 @@
                 <template x-if="lapMode === 'rekening' && selectedLapRka">
                     <div class="space-y-4 text-[10.5pt] leading-snug">
                         <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
-                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" class="w-16 h-auto">
+                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" loading="lazy" class="w-16 h-auto">
                             <div class="text-center flex-1">
                                 <h1 class="text-sm font-bold tracking-wide uppercase">PEMERINTAH KABUPATEN TAPIN</h1>
                                 <h2 class="text-base font-bold uppercase">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
@@ -1771,7 +1776,7 @@
                 <template x-if="lapMode === 'sub_kegiatan' && lapSubKegiatan && lapSubKegiatanRkas.length > 0">
                     <div class="space-y-4 text-[10pt] leading-snug">
                         <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
-                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" class="w-16 h-auto">
+                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" loading="lazy" class="w-16 h-auto">
                             <div class="text-center flex-1">
                                 <h1 class="text-sm font-bold tracking-wide uppercase">PEMERINTAH KABUPATEN TAPIN</h1>
                                 <h2 class="text-base font-bold uppercase">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
@@ -1885,7 +1890,7 @@
                 <template x-if="lapMode === 'semua' && lapFilteredRkas.length > 0">
                     <div class="space-y-4 text-[10pt] leading-snug">
                         <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
-                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" class="w-16 h-auto">
+                            <img src="{{ asset('images/logotapin.png') }}" alt="Logo Tapin" loading="lazy" class="w-16 h-auto">
                             <div class="text-center flex-1">
                                 <h1 class="text-sm font-bold tracking-wide uppercase">PEMERINTAH KABUPATEN TAPIN</h1>
                                 <h2 class="text-base font-bold uppercase">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
@@ -1991,6 +1996,7 @@
                 </template>
             </div>
         </div>
+        </template>
 
         {{-- ===================================================================== --}}
         {{-- MODALS                                                                --}}
@@ -2385,6 +2391,7 @@
 
             rkas: @json($rkas),
             transaksis: @json($transaksis),
+            _trxMap: new Map(),
             spjDocsByTrx: @json($spjDocsByTrx),
 
             toast: { show: false, type: 'success', message: '' },
@@ -2477,6 +2484,7 @@
             editForm: { id: null, rka_id: null, tanggal: '', uraian: '', template_spj: '', jumlah: 0 },
 
             init() {
+                this.rebuildTransaksiIndex();
                 try {
                     const saved = localStorage.getItem(SIGNERS_STORAGE_KEY);
                     if (saved) {
@@ -3070,7 +3078,7 @@
 
             hasSavedSpj(trx) {
                 if (this.getSpjDocForTrx(trx)) return true;
-                return !!(trx && trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0);
+                return !!(trx && (trx.has_spj_payload || (trx.spj_payload && typeof trx.spj_payload === 'object' && Object.keys(trx.spj_payload).length > 0)));
             },
 
             getSpjBadgeMeta(trx) {
@@ -3142,8 +3150,25 @@
                 );
             },
 
+            rebuildTransaksiIndex() {
+                const map = new Map();
+                for (const t of (this.transaksis || [])) {
+                    const key = Number(t.rka_id);
+                    let list = map.get(key);
+                    if (!list) {
+                        list = [];
+                        map.set(key, list);
+                    }
+                    list.push(t);
+                }
+                this._trxMap = map;
+            },
+
             getTransaksisForRka(rkaId) {
-                return this.transaksis.filter(t => Number(t.rka_id) === Number(rkaId));
+                if (!(this._trxMap instanceof Map)) {
+                    this.rebuildTransaksiIndex();
+                }
+                return this._trxMap.get(Number(rkaId)) || [];
             },
 
             getPersenSerapan(rka) {
@@ -3447,6 +3472,7 @@
                     if (Array.isArray(updatedRkaTransaksis)) {
                         const otherTrx = this.transaksis.filter(t => Number(t.rka_id) !== Number(updatedRka.id));
                         this.transaksis = [...otherTrx, ...updatedRkaTransaksis];
+                        this.rebuildTransaksiIndex();
                     }
                 }
             },
@@ -3890,6 +3916,7 @@
                     if (res.ok) {
                         this.rkas = this.rkas.filter(x => Number(x.id) !== Number(rka.id));
                         this.transaksis = this.transaksis.filter(t => Number(t.rka_id) !== Number(rka.id));
+                        this.rebuildTransaksiIndex();
                         this.expandedRkaIds = this.expandedRkaIds.filter(id => Number(id) !== Number(rka.id));
                         this.selectedMasterRkaIds = this.selectedMasterRkaIds.filter(id => Number(id) !== Number(rka.id));
                         this.notify(json.message || 'RKA berhasil dihapus.');
@@ -3931,6 +3958,7 @@
                         const deletedSet = new Set((json.deleted_ids || ids).map(Number));
                         this.rkas = this.rkas.filter(r => !deletedSet.has(Number(r.id)));
                         this.transaksis = this.transaksis.filter(t => !deletedSet.has(Number(t.rka_id)));
+                        this.rebuildTransaksiIndex();
                         this.expandedRkaIds = this.expandedRkaIds.filter(id => !deletedSet.has(Number(id)));
                         this.selectedMasterRkaIds = [];
                         this.notify(json.message || 'Data RKA terpilih berhasil dihapus.');
@@ -3965,6 +3993,7 @@
                     if (res.ok) {
                         this.rkas = [];
                         this.transaksis = [];
+                        this.rebuildTransaksiIndex();
                         this.expandedRkaIds = [];
                         this.selectedMasterRkaIds = [];
                         this.resetMasterFilters();

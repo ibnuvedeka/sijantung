@@ -68,6 +68,9 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/kartu-kendali', [KartuKendaliController::class, 'index'])->name('kartukendali.index');
         Route::get('/kartu-kendali/export-csv', [KartuKendaliController::class, 'exportCsv'])->name('kartukendali.exportCsv');
+        Route::get('/spj-documents/transaksi/{transaksi}/payload', [SpjDocumentController::class, 'transaksiPayload'])
+            ->whereNumber('transaksi')
+            ->name('spj_documents.transaksiPayload');
     });
 
     Route::middleware('permission:kelola kartu kendali|import rka sipd')->group(function () {

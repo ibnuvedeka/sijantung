@@ -6,6 +6,7 @@ use App\Models\Rka;
 use App\Models\Surat;
 use App\Models\TransaksiKartuKendali;
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\View\View;
 
@@ -28,29 +29,41 @@ class DashboardController extends Controller
         $startOfLastMonth = $now->copy()->subMonth()->startOfMonth();
         $endOfLastMonth = $now->copy()->subMonth()->endOfMonth();
 
-        // --- Surat ---
-        $totalSurat = Surat::count();
-        $suratBulanIni = Surat::where('created_at', '>=', $startOfMonth)->count();
-        $suratBulanLalu = Surat::whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        // --- Surat (1 query agregasi tunggal) ---
+        $suratStats = Surat::selectRaw(
+            'COUNT(*) as total, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as bulan_ini, SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as bulan_lalu',
+            [$startOfMonth, $startOfLastMonth, $endOfLastMonth]
+        )->first();
+        $totalSurat = (int) ($suratStats->total ?? 0);
+        $suratBulanIni = (int) ($suratStats->bulan_ini ?? 0);
+        $suratBulanLalu = (int) ($suratStats->bulan_lalu ?? 0);
         $suratPersen = $suratBulanLalu > 0
             ? round((($suratBulanIni - $suratBulanLalu) / $suratBulanLalu) * 100)
             : ($suratBulanIni > 0 ? 100 : 0);
 
-        // --- Users ---
-        $totalUsers = User::count();
-        $usersBulanIni = User::where('created_at', '>=', $startOfMonth)->count();
-        $usersBulanLalu = User::whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        // --- Users (1 query agregasi tunggal) ---
+        $userStats = User::selectRaw(
+            'COUNT(*) as total, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as bulan_ini, SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as bulan_lalu',
+            [$startOfMonth, $startOfLastMonth, $endOfLastMonth]
+        )->first();
+        $totalUsers = (int) ($userStats->total ?? 0);
+        $usersBulanIni = (int) ($userStats->bulan_ini ?? 0);
+        $usersBulanLalu = (int) ($userStats->bulan_lalu ?? 0);
         $usersPersen = $usersBulanLalu > 0
             ? round((($usersBulanIni - $usersBulanLalu) / $usersBulanLalu) * 100)
             : ($usersBulanIni > 0 ? 100 : 0);
 
-        // --- RKPD PDF files ---
+        // --- RKPD PDF files (cached 10 menit) ---
         $totalRkpd = $this->countRkpdPdfFiles();
 
-        // --- Transaksi SPJ ---
-        $totalTransaksi = TransaksiKartuKendali::count();
-        $trxBulanIni = TransaksiKartuKendali::where('created_at', '>=', $startOfMonth)->count();
-        $trxBulanLalu = TransaksiKartuKendali::whereBetween('created_at', [$startOfLastMonth, $endOfLastMonth])->count();
+        // --- Transaksi SPJ (1 query agregasi tunggal) ---
+        $trxStats = TransaksiKartuKendali::selectRaw(
+            'COUNT(*) as total, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as bulan_ini, SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as bulan_lalu',
+            [$startOfMonth, $startOfLastMonth, $endOfLastMonth]
+        )->first();
+        $totalTransaksi = (int) ($trxStats->total ?? 0);
+        $trxBulanIni = (int) ($trxStats->bulan_ini ?? 0);
+        $trxBulanLalu = (int) ($trxStats->bulan_lalu ?? 0);
         $trxPersen = $trxBulanLalu > 0
             ? round((($trxBulanIni - $trxBulanLalu) / $trxBulanLalu) * 100)
             : ($trxBulanIni > 0 ? 100 : 0);
@@ -156,17 +169,19 @@ class DashboardController extends Controller
 
     private function countRkpdPdfFiles(): int
     {
-        $rkpdPath = public_path('Dokumen RKPD');
-        $totalRkpd = 0;
+        return (int) Cache::remember('sijantung_total_rkpd_pdf', 600, function (): int {
+            $rkpdPath = public_path('Dokumen RKPD');
+            $totalRkpd = 0;
 
-        if (File::exists($rkpdPath)) {
-            foreach (File::allFiles($rkpdPath) as $file) {
-                if ($file->getExtension() === 'pdf') {
-                    $totalRkpd++;
+            if (File::exists($rkpdPath)) {
+                foreach (File::allFiles($rkpdPath) as $file) {
+                    if ($file->getExtension() === 'pdf') {
+                        $totalRkpd++;
+                    }
                 }
             }
-        }
 
-        return $totalRkpd;
+            return $totalRkpd;
+        });
     }
 }

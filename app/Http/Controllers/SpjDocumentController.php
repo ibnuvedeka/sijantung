@@ -14,6 +14,55 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SpjDocumentController extends Controller
 {
+    private const LEAN_RELATIONS = [
+        'transaksi:id,rka_id,tanggal,kode,uraian,template_spj,jumlah,sisa_akhir',
+        'rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa',
+        'creator:id,name',
+        'verifier:id,name',
+    ];
+
+    public function transaksiPayload(TransaksiKartuKendali $transaksi): JsonResponse
+    {
+        $doc = SpjDocument::with(['creator:id,name', 'verifier:id,name'])
+            ->where('transaksi_id', $transaksi->id)
+            ->latest('id')
+            ->first([
+                'id',
+                'transaksi_id',
+                'rka_id',
+                'template_spj',
+                'nomor_spj',
+                'tanggal_spj',
+                'status',
+                'is_locked',
+                'catatan_revisi',
+                'payload',
+                'created_by',
+                'verified_by',
+                'verified_at',
+            ]);
+
+        $payload = is_array($doc?->payload) && ! empty($doc->payload)
+            ? $doc->payload
+            : (is_array($transaksi->spj_payload) ? $transaksi->spj_payload : null);
+
+        return response()->json([
+            'success' => true,
+            'spj_payload' => $payload,
+            'spj_document' => $doc ? [
+                'id' => $doc->id,
+                'template_spj' => $doc->template_spj,
+                'status' => $doc->status,
+                'is_locked' => (bool) $doc->is_locked,
+                'catatan_revisi' => $doc->catatan_revisi,
+                'verifier' => $doc->verifier ? [
+                    'id' => $doc->verifier->id,
+                    'name' => $doc->verifier->name,
+                ] : null,
+            ] : null,
+        ]);
+    }
+
     public function save(Request $request): JsonResponse
     {
         // Normalisasi ID non-numerik (mis. preset_makan_minum) menjadi null sebelum validasi
@@ -140,7 +189,7 @@ class SpjDocumentController extends Controller
 
             return [
                 'locked' => false,
-                'doc' => $doc->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
+                'doc' => $doc->fresh(self::LEAN_RELATIONS),
             ];
         });
 
@@ -202,7 +251,7 @@ class SpjDocumentController extends Controller
             'message' => $status === 'valid'
                 ? 'Dokumen SPJ ditandai Selesai / Siap Serah dan otomatis dikunci.'
                 : 'Status kelengkapan dokumen SPJ berhasil diperbarui.',
-            'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
+            'data' => $spjDocument->fresh(self::LEAN_RELATIONS),
         ]);
     }
 
@@ -230,7 +279,7 @@ class SpjDocumentController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Dokumen SPJ berhasil dikunci kembali.',
-                'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
+                'data' => $spjDocument->fresh(self::LEAN_RELATIONS),
             ]);
         }
 
@@ -262,7 +311,7 @@ class SpjDocumentController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Kunci dokumen SPJ dibuka dan status diarahkan ke Perlu Perbaikan agar dapat diedit kembali.',
-            'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
+            'data' => $spjDocument->fresh(self::LEAN_RELATIONS),
         ]);
     }
 
@@ -293,7 +342,7 @@ class SpjDocumentController extends Controller
             'success' => true,
             'message' => 'PDF arsip SPJ final berhasil diunggah.',
             'file_url' => asset($relativePath),
-            'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
+            'data' => $spjDocument->fresh(self::LEAN_RELATIONS),
         ]);
     }
 
@@ -305,7 +354,7 @@ class SpjDocumentController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Arsip PDF SPJ final berhasil dihapus.',
-            'data' => $spjDocument->fresh(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']),
+            'data' => $spjDocument->fresh(self::LEAN_RELATIONS),
         ]);
     }
 
@@ -315,7 +364,30 @@ class SpjDocumentController extends Controller
         $statusFilter = trim((string) $request->query('status', ''));
         $search = trim((string) $request->query('search', ''));
 
-        $query = SpjDocument::with(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name'])
+        $query = SpjDocument::select([
+            'id',
+            'transaksi_id',
+            'rka_id',
+            'template_spj',
+            'nomor_spj',
+            'tanggal_spj',
+            'kode_rekening',
+            'sub_kegiatan',
+            'perihal',
+            'nama_penerima',
+            'total_bruto',
+            'total_pajak',
+            'total_bersih',
+            'status',
+            'is_locked',
+            'catatan_revisi',
+            'checklist_berkas',
+            'file_spj_final',
+            'created_by',
+            'verified_by',
+            'verified_at',
+        ])
+            ->with(self::LEAN_RELATIONS)
             ->orderByDesc('tanggal_spj')
             ->orderByDesc('id');
 
@@ -503,7 +575,7 @@ class SpjDocumentController extends Controller
             'verified_at' => null,
         ]);
 
-        $copy->load(['transaksi', 'rka', 'creator:id,name', 'verifier:id,name']);
+        $copy->load(self::LEAN_RELATIONS);
 
         return response()->json([
             'success' => true,

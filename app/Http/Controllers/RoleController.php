@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Role;
 use App\Models\Menu;
+use Illuminate\Support\Facades\Cache;
 use Spatie\Permission\Models\Permission;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -70,6 +71,7 @@ class RoleController extends Controller
         }
 
         $role->delete();
+        Cache::forever('sijantung_menu_cache_ver', ((int) Cache::get('sijantung_menu_cache_ver', 1)) + 1);
 
         return redirect()->route('roles.index')->with('success', 'Peran berhasil dihapus.');
     }
@@ -89,6 +91,7 @@ class RoleController extends Controller
     {
         $menuIds = $request->input('menus', []);
         $role->menus()->sync($menuIds);
+        Cache::forever('sijantung_menu_cache_ver', ((int) Cache::get('sijantung_menu_cache_ver', 1)) + 1);
 
         return redirect()->route('roles.index')->with('success', "Akses menu untuk peran {$role->name} berhasil diperbarui.");
     }
