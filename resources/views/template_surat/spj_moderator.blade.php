@@ -1,43 +1,22 @@
 <x-app-layout>
     <style>
-        @media print {
-            ::-webkit-scrollbar { display: none !important; }
-            * { scrollbar-width: none !important; }
-            body * { visibility: hidden; }
-            #print-area, #print-area * { visibility: visible; }
-            #print-area {
-                position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 0; box-shadow: none;
-                display: block !important;
-            }
-            .no-print { display: none !important; }
-            @page { size: A4 portrait; margin: 10mm 12mm; }
-            body {
-                margin: 0;
-                -webkit-print-color-adjust: exact !important;
-                print-color-adjust: exact !important;
-            }
-            .a4-container {
-                box-shadow: none !important;
-                margin: 0 !important;
-                width: 100% !important;
-                max-width: 210mm !important;
-                min-height: auto !important;
-                height: auto !important;
-                padding: 0 !important;
-            }
-            .page-break {
-                page-break-before: always;
-                break-before: page;
-            }
-            .preview-zoom-wrap {
-                zoom: 1 !important;
-                transform: none !important;
-            }
+        @page {
+            size: 215mm 330mm;
+            margin: 10mm 14mm;
+        }
+        @page f4-portrait {
+            size: 215mm 330mm;
+            margin: 10mm 14mm;
+        }
+        @page f4-landscape {
+            size: 330mm 215mm;
+            margin: 10mm 12mm;
         }
 
+        .f4-portrait,
         .a4-container {
-            width: 210mm;
-            min-height: 297mm;
+            width: 215mm;
+            min-height: 330mm;
             background: white;
             padding: 12mm 14mm;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
@@ -46,6 +25,103 @@
             font-family: 'Arial', sans-serif;
             font-size: 11pt;
             line-height: 1.4;
+            box-sizing: border-box;
+        }
+
+        .f4-landscape {
+            width: 330mm;
+            min-height: 215mm;
+            background: white;
+            padding: 10mm 12mm;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+            margin: 0 auto;
+            color: black;
+            font-family: 'Arial', sans-serif;
+            font-size: 10pt;
+            line-height: 1.35;
+            box-sizing: border-box;
+        }
+
+        @media print {
+            ::-webkit-scrollbar { display: none !important; }
+            * { scrollbar-width: none !important; }
+
+            html, body {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: auto !important;
+                height: auto !important;
+                overflow: visible !important;
+                background: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            /* Sembunyikan seluruh chrome layout, drawer mobile, & panel form tanpa merusak alur CSS Named Page */
+            aside, header, nav, .no-print, body > div.fixed {
+                display: none !important;
+            }
+
+            /* Lepaskan pembatas flex/scroll dari layouts/app.blade.php agar print multi-page & named page tidak terpotong */
+            body > div:not(.fixed),
+            body > div:not(.fixed) > div,
+            main,
+            main > div,
+            main > div > div,
+            main > div > div > div:not(.no-print),
+            #print-area {
+                display: block !important;
+                position: static !important;
+                width: auto !important;
+                max-width: none !important;
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+                border: none !important;
+                background: transparent !important;
+            }
+
+            .preview-zoom-wrap {
+                display: block !important;
+                zoom: 1 !important;
+                transform: none !important;
+                gap: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+
+            .f4-portrait,
+            .a4-container {
+                page: f4-portrait;
+                box-shadow: none !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: none !important;
+                min-height: auto !important;
+                height: auto !important;
+                padding: 0 !important;
+            }
+
+            .f4-landscape {
+                page: f4-landscape;
+                break-before: page !important;
+                page-break-before: always !important;
+                box-shadow: none !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: none !important;
+                min-height: auto !important;
+                height: auto !important;
+                padding: 0 !important;
+            }
+
+            .page-break {
+                break-before: page !important;
+                page-break-before: always !important;
+            }
         }
     </style>
 
@@ -144,12 +220,12 @@
                 previewZoom: (() => {
                     try {
                         const saved = parseFloat(localStorage.getItem('sijantung_spj_zoom'));
-                        if (!isNaN(saved) && saved >= 0.5 && saved <= 1.25) return saved;
+                        if (!isNaN(saved) && saved >= 0.45 && saved <= 1.25) return saved;
                     } catch (e) {}
-                    return 0.85;
+                    return 0.75;
                 })(),
                 setPreviewZoom(val) {
-                    const clamped = Math.min(1.25, Math.max(0.5, Math.round(Number(val) * 100) / 100));
+                    const clamped = Math.min(1.25, Math.max(0.45, Math.round(Number(val) * 100) / 100));
                     this.previewZoom = clamped;
                     try { localStorage.setItem('sijantung_spj_zoom', String(clamped)); } catch (e) {}
                 },
@@ -751,6 +827,11 @@
                     return new Intl.NumberFormat('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(angka) || 0);
                 },
 
+                formatRpDash(val) {
+                    const n = Math.round(Number(val) || 0);
+                    return n > 0 ? this.formatRupiah(n) : '-';
+                },
+
                 formatTanggal(dateStr) {
                     if (!dateStr) return '..........................';
                     const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -1181,15 +1262,19 @@
         <!-- PANEL KANAN: PRATINJAU A4 SIAP CETAK -->
         <div class="w-full lg:flex-1 min-w-0 flex flex-col items-center gap-4 pb-10 print:block print:gap-0 print:pb-0">
             <!-- Mini Zoom Toolbar (no-print) -->
-            <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
-                <div class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    <span>Pratinjau Kertas A4</span>
+            <div class="no-print w-full max-w-[330mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
+                <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <span>Pratinjau Kertas F4</span>
+                    <span class="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] text-[11px] font-semibold">Hal. 1 Portrait &bull; Lampiran Landscape</span>
                     <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] font-bold" x-text="Math.round(previewZoom * 100) + '%'"></span>
                 </div>
-                <div class="inline-flex items-center gap-1">
+                <div class="inline-flex flex-wrap items-center gap-1">
                     <span class="text-xs text-slate-500 dark:text-slate-400 mr-1">Zoom:</span>
                     <button type="button" @click="stepPreviewZoom(-0.1)" title="Perkecil Pratinjau"
                             class="px-2 py-1 rounded-md text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">&minus;</button>
+                    <button type="button" @click="setPreviewZoom(0.5)"
+                            :class="Math.abs(previewZoom - 0.5) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">50%</button>
                     <button type="button" @click="setPreviewZoom(0.6)"
                             :class="Math.abs(previewZoom - 0.6) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
                             class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">60%</button>
@@ -1211,7 +1296,7 @@
                 <div class="preview-zoom-wrap flex flex-col items-center gap-8 print:block print:gap-0" :style="'zoom: ' + previewZoom">
 
             <!-- HALAMAN 1: KUITANSI UTAMA -->
-            <div class="a4-container relative text-[11pt]">
+            <div class="f4-portrait relative text-[11pt]">
                 <div class="flex items-center gap-2.5 border-b-[2px] border-black pb-2 mb-3">
                     <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-14 h-auto shrink-0">
                     <div class="text-center flex-1 min-w-0 leading-none">
@@ -1267,7 +1352,7 @@
                     <h3 class="text-xl font-bold inline-block border-b-2 border-black tracking-widest uppercase">KUITANSI</h3>
                 </div>
 
-                <table class="w-full text-[10.5pt] mb-5 leading-normal">
+                <table class="w-full text-[10.5pt] mb-3 leading-normal">
                     <tr>
                         <td class="w-40 align-top">Sudah terima dari</td>
                         <td class="w-3 align-top">:</td>
@@ -1283,7 +1368,7 @@
                         <td class="align-top">:</td>
                         <td class="text-justify" x-text="keperluan || '-'"></td>
                     </tr>
-                    <tr><td colspan="3" class="h-2"></td></tr>
+                    <tr><td colspan="3" class="h-1.5"></td></tr>
                     <tr>
                         <td class="align-top">Nama Penerima</td>
                         <td class="align-top">:</td>
@@ -1294,20 +1379,9 @@
                         <td class="align-top">:</td>
                         <td x-text="penerimas.length === 1 ? ((penerimas[0].noRek || '-') + ' (' + (penerimas[0].bank || '-') + ')') : 'Sesuai Daftar Tanda Terima Terlampir'"></td>
                     </tr>
-                    <template x-if="totalPajak > 0">
-                        <tr>
-                            <td class="align-top">Rincian Pajak</td>
-                            <td class="align-top">:</td>
-                            <td class="text-[9.5pt]">
-                                Bruto Rp. <span x-text="formatRupiah(totalBruto)"></span> &bull;
-                                Pot. PPh Ps. 21 Rp. <span x-text="formatRupiah(totalPajak)"></span> &bull;
-                                Dibayar Bersih Rp. <span class="font-semibold" x-text="formatRupiah(totalBersih)"></span>
-                            </td>
-                        </tr>
-                    </template>
                 </table>
 
-                <div class="flex justify-between items-end mb-6">
+                <div class="flex justify-start">
                     <div class="flex items-center min-w-[250px] px-3 py-2.5"
                          style="background-color: #C5C6C6; border: 1px solid #000000; -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #212529;">
                         <span class="italic mr-2" style="font-size: 13pt;">Terbilang</span>
@@ -1315,9 +1389,86 @@
                         <span class="italic font-bold mr-1.5" style="font-size: 13pt;">Rp.</span>
                         <span class="italic font-bold" style="font-size: 13pt;" x-text="formatRupiah(totalBruto)"></span>
                     </div>
+                </div>
 
-                    <div class="border border-black p-2.5 w-60 text-xs text-center">
-                        <p class="mb-3 font-medium">Telah diperiksa oleh PPK-SKPD</p>
+                <div class="flex justify-between items-end gap-4 mt-3 mb-4">
+                    <div class="text-[10pt] leading-snug min-w-[270px]">
+                        <p class="mb-1">Potongan Pajak :</p>
+                        <table class="border-collapse text-[10pt] leading-snug">
+                            <tbody>
+                                <tr>
+                                    <td class="w-4 text-center">*</td>
+                                    <td class="w-32 pr-2">PPN</td>
+                                    <td class="w-3 text-center">:</td>
+                                    <td class="w-32 pl-2">
+                                        <div class="flex justify-between gap-2">
+                                            <span>Rp</span>
+                                            <span class="text-right" x-text="formatRpDash(buildRincianPajak().ppn)"></span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-center">*</td>
+                                    <td class="pr-2">PPh Pasal 21</td>
+                                    <td class="text-center">:</td>
+                                    <td class="pl-2">
+                                        <div class="flex justify-between gap-2">
+                                            <span>Rp</span>
+                                            <span class="text-right" x-text="formatRpDash(buildRincianPajak().pph21)"></span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-center">*</td>
+                                    <td class="pr-2">PPh Pasal 22</td>
+                                    <td class="text-center">:</td>
+                                    <td class="pl-2">
+                                        <div class="flex justify-between gap-2">
+                                            <span>Rp</span>
+                                            <span class="text-right" x-text="formatRpDash(buildRincianPajak().pph22)"></span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-center">*</td>
+                                    <td class="pr-2">PPh Pasal 23</td>
+                                    <td class="text-center">:</td>
+                                    <td class="pl-2">
+                                        <div class="flex justify-between gap-2">
+                                            <span>Rp</span>
+                                            <span class="text-right" x-text="formatRpDash(buildRincianPajak().pph23)"></span>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <template x-if="Number(buildRincianPajak().pb1 || 0) > 0">
+                                    <tr>
+                                        <td class="text-center">*</td>
+                                        <td class="pr-2">PB1 (Restoran)</td>
+                                        <td class="text-center">:</td>
+                                        <td class="pl-2">
+                                            <div class="flex justify-between gap-2">
+                                                <span>Rp</span>
+                                                <span class="text-right" x-text="formatRpDash(buildRincianPajak().pb1)"></span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr>
+                                    <td colspan="2" class="pt-2 pr-2 font-semibold uppercase">JUMLAH BERSIH</td>
+                                    <td class="pt-2 text-center font-semibold">:</td>
+                                    <td class="pt-2 pl-2 font-semibold">
+                                        <div class="flex justify-between gap-2">
+                                            <span>Rp</span>
+                                            <span class="text-right" x-text="formatRupiah(totalBersih)"></span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="border border-black p-2.5 w-60 text-[9.5pt] text-center shrink-0">
+                        <p class="mb-3">Telah diperiksa oleh PPK-SKPD</p>
                         <p class="text-left mb-5">Tanggal : .................................</p>
                         <p class="text-left">Paraf &nbsp; :</p>
                     </div>
@@ -1325,7 +1476,7 @@
 
                 <div class="border border-black w-full text-center text-[10pt]">
                     <div class="flex">
-                        <div class="w-1/2 p-3 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
                             <div>
                                 <p>Mengetahui</p>
                                 <p>Pejabat Pelaksana Teknis Kegiatan,</p>
@@ -1335,7 +1486,7 @@
                                 <p x-text="formatNip(signers.pptkNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-3 flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2.5 flex flex-col justify-between" style="min-height: 155px;">
                             <div>
                                 <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
                                 <p>Yang Menerima :</p>
@@ -1350,7 +1501,7 @@
                         </div>
                     </div>
                     <div class="flex border-t border-black">
-                        <div class="w-1/2 py-3 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 py-2.5 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
                             <div>
                                 <p>Mengetahui / Menyetujui :</p>
                                 <p>Pengguna Anggaran,</p>
@@ -1363,7 +1514,7 @@
                                 <p x-text="formatNip(signers.paNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-3 flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2.5 flex flex-col justify-between" style="min-height: 155px;">
                             <div>
                                 <p>Lunas Dibayar Tanggal : ............................ {{ date('Y') }}</p>
                                 <p>Bendahara Pengeluaran</p>
@@ -1379,23 +1530,20 @@
             </div>
 
             <!-- HALAMAN 2: DAFTAR TANDA TERIMA HONORARIUM MODERATOR / MC -->
-            <div class="a4-container relative mt-10 print:mt-0 page-break text-[9.5pt]">
-                <div class="text-center font-bold underline underline-offset-2 mb-4 mt-1 text-sm uppercase tracking-wide">
-                    DAFTAR TANDA TERIMA HONORARIUM MODERATOR / PEMBAWA ACARA
+            <div class="f4-landscape relative mt-10 print:mt-0 page-break text-[9.5pt]">
+                <div class="text-center font-bold mb-3 mt-0.5 leading-snug">
+                    <div class="text-[10.5pt] uppercase">TANDA TERIMA BELANJA HONORARIUM NARASUMBER ATAU PEMBAHAS, MODERATOR, PEMBAWA ACARA, DAN PANITIA</div>
+                    <div class="text-[10.5pt] uppercase">UNTUK MODERATOR / PEMBAWA ACARA</div>
+                    <div class="text-[10pt] mt-0.5" x-text="namaAcara || selectedSubKegiatan || '-'"></div>
                 </div>
 
-                <table class="w-full mb-3 text-[9pt] leading-tight">
+                <table class="w-full mb-2.5 text-[8.5pt] leading-tight">
                     <tr>
-                        <td class="w-36 align-top font-semibold">Nama Acara / Kegiatan</td>
-                        <td class="w-3 align-top">:</td>
-                        <td colspan="4" class="align-top" x-text="namaAcara || '-'"></td>
-                    </tr>
-                    <tr>
-                        <td class="align-top font-semibold">Tanggal Pelaksanaan</td>
-                        <td class="align-top">:</td>
+                        <td class="w-32 align-top font-semibold">Tanggal Pelaksanaan</td>
+                        <td class="w-2 align-top">:</td>
                         <td class="align-top" x-text="formatTanggal(tglAcara)"></td>
-                        <td class="w-28 align-top font-semibold">Tempat</td>
-                        <td class="w-3 align-top">:</td>
+                        <td class="w-20 align-top font-semibold">Tempat</td>
+                        <td class="w-2 align-top">:</td>
                         <td class="align-top" x-text="tempatAcara || '-'"></td>
                     </tr>
                     <tr>
@@ -1407,96 +1555,123 @@
                         </td>
                     </tr>
                     <tr>
-                        <td class="align-top font-semibold">Sub Kegiatan</td>
+                        <td class="align-top font-semibold">Sub Kegiatan / Rek.</td>
                         <td class="align-top">:</td>
-                        <td colspan="4" class="align-top" x-text="selectedSubKegiatan || '-'"></td>
-                    </tr>
-                    <tr>
-                        <td class="align-top font-semibold">Kode Rekening</td>
-                        <td class="align-top">:</td>
-                        <td colspan="4" class="align-top" x-text="kodeRekening + ' - ' + rekBelanja"></td>
+                        <td colspan="4" class="align-top" x-text="(selectedSubKegiatan || '-') + ' (' + kodeRekening + ')'"></td>
                     </tr>
                 </table>
 
-                <table class="w-full border-collapse border border-black mb-4 text-[8.5pt]">
+                <table class="w-full border-collapse border border-black mb-4 text-[9pt] leading-tight" style="table-layout: fixed;">
                     <thead>
-                        <tr class="bg-gray-100/70 text-center">
-                            <th class="border border-black p-1.5 w-7">No</th>
-                            <th class="border border-black p-1.5">Nama &amp; Gelar / NIP-NIK</th>
-                            <th class="border border-black p-1.5 w-28">Peran &amp; Instansi</th>
-                            <th class="border border-black p-1.5 w-28">Bank &amp; No. Rekening</th>
-                            <th class="border border-black p-1.5 w-20">Vol (OK) &amp; Satuan</th>
-                            <th class="border border-black p-1.5 w-22">Jumlah Bruto (Rp)</th>
-                            <th class="border border-black p-1.5 w-20">PPh Ps. 21</th>
-                            <th class="border border-black p-1.5 w-22">Jumlah Bersih (Rp)</th>
-                            <th class="border border-black p-1.5 w-20">Tanda Tangan</th>
+                        <tr class="text-center bg-white">
+                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" style="width: 3%;">No.</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 12.5%;">N A M A</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">INSTANSI/JABATAN</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 7.5%;">HONORARIUM</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 9.5%;">HONOR PER KEGIATAN</th>
+                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" style="width: 4.5%;">JUMLAH KEGIATAN</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">JUMLAH</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 8.5%;">PPh (21)</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">JUMLAH DITERIMA</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 16.5%;">NOMOR REKENING / NAMA BANK</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 6.5%;">Tanda Tangan</th>
                         </tr>
                     </thead>
                     <tbody>
                         <template x-for="(p, idx) in penerimas" :key="'mod-row-' + idx">
                             <tr>
-                                <td class="border border-black p-1.5 text-center align-top" x-text="(idx + 1) + '.'"></td>
-                                <td class="border border-black p-1.5 align-top leading-snug">
-                                    <div class="font-bold" x-text="p.nama || '-'"></div>
-                                    <div class="text-[8pt]" x-text="'NIP/NIK: ' + (p.nipNik || '-')"></div>
+                                <td class="border border-black px-1 py-1 text-center align-top" x-text="(idx + 1) + '.'"></td>
+                                <td class="border border-black px-1 py-1 align-top break-words font-semibold" x-text="p.nama || '-'"></td>
+                                <td class="border border-black px-1 py-1 align-top break-words" x-text="p.instansi || '-'"></td>
+                                <td class="border border-black px-1 py-1 text-center align-top break-words uppercase font-medium" x-text="p.peran || 'MODERATOR'"></td>
+                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap">
+                                    <div class="flex justify-between gap-0.5">
+                                        <span>Rp</span>
+                                        <span class="text-right" x-text="formatRupiah(p.honorSatuan)"></span>
+                                    </div>
                                 </td>
-                                <td class="border border-black p-1.5 align-top leading-snug">
-                                    <div class="font-semibold" x-text="p.peran || 'Moderator'"></div>
-                                    <div class="text-[8pt]" x-text="p.instansi || '-'"></div>
+                                <td class="border border-black px-1 py-1 text-center align-top" x-text="Number(p.volume) || 0"></td>
+                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap font-medium">
+                                    <div class="flex justify-between gap-0.5">
+                                        <span>Rp</span>
+                                        <span class="text-right" x-text="formatRupiah(calcBruto(p))"></span>
+                                    </div>
                                 </td>
-                                <td class="border border-black p-1.5 align-top leading-snug">
-                                    <div class="font-medium" x-text="p.bank || '-'"></div>
-                                    <div x-text="p.noRek || '-'"></div>
+                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap">
+                                    <div class="flex justify-between gap-0.5">
+                                        <span>Rp</span>
+                                        <span class="text-right" x-text="formatRpDash(calcPajak(p))"></span>
+                                    </div>
                                 </td>
-                                <td class="border border-black p-1.5 text-center align-top leading-snug">
-                                    <div x-text="(Number(p.volume) || 0) + ' OK'"></div>
-                                    <div class="text-[8pt]" x-text="'@ Rp ' + formatRupiah(p.honorSatuan)"></div>
+                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap font-bold">
+                                    <div class="flex justify-between gap-0.5">
+                                        <span>Rp</span>
+                                        <span class="text-right" x-text="formatRupiah(calcBersih(p))"></span>
+                                    </div>
                                 </td>
-                                <td class="border border-black p-1.5 text-right align-top font-medium whitespace-nowrap" x-text="formatRupiah(calcBruto(p))"></td>
-                                <td class="border border-black p-1.5 text-right align-top leading-snug whitespace-nowrap">
-                                    <div x-text="formatRupiah(calcPajak(p))"></div>
-                                    <div class="text-[7.5pt]" x-text="'(' + (Number(p.tarifPph) || 0) + '%)'"></div>
+                                <td class="border border-black px-1 py-1 align-top">
+                                    <table class="w-full border-collapse text-[8pt] leading-tight">
+                                        <tr><td class="w-12 align-top whitespace-nowrap">No. Rek</td><td class="w-2 align-top">:</td><td class="align-top break-all" x-text="p.noRek || '-'"></td></tr>
+                                        <tr><td class="align-top whitespace-nowrap">Bank</td><td class="align-top">:</td><td class="align-top break-words" x-text="p.bank || '-'"></td></tr>
+                                        <tr><td class="align-top whitespace-nowrap">a.n.</td><td class="align-top">:</td><td class="align-top break-words" x-text="p.nama || '-'"></td></tr>
+                                        <tr><td class="align-top whitespace-nowrap">NPWP</td><td class="align-top">:</td><td class="align-top break-all" x-text="p.npwp || '-'"></td></tr>
+                                        <tr><td class="align-top whitespace-nowrap">NIK</td><td class="align-top">:</td><td class="align-top break-all" x-text="p.nipNik || '-'"></td></tr>
+                                    </table>
                                 </td>
-                                <td class="border border-black p-1.5 text-right align-top font-bold whitespace-nowrap" x-text="formatRupiah(calcBersih(p))"></td>
-                                <td class="border border-black p-1.5 align-bottom text-[8pt]" style="height: 48px;">
-                                    <span x-text="(idx + 1) + '. ................'"></span>
+                                <td class="border border-black px-1 py-1 align-top text-left" style="height: 52px;">
+                                    <span x-text="(idx + 1) + '.'"></span>
                                 </td>
                             </tr>
                         </template>
                     </tbody>
                     <tfoot>
-                        <tr class="font-bold bg-gray-100/70">
-                            <td colspan="5" class="border border-black p-1.5 text-right uppercase">TOTAL</td>
-                            <td class="border border-black p-1.5 text-right whitespace-nowrap" x-text="formatRupiah(totalBruto)"></td>
-                            <td class="border border-black p-1.5 text-right whitespace-nowrap" x-text="formatRupiah(totalPajak)"></td>
-                            <td class="border border-black p-1.5 text-right whitespace-nowrap" x-text="formatRupiah(totalBersih)"></td>
-                            <td class="border border-black p-1.5"></td>
+                        <tr class="font-bold">
+                            <td colspan="6" class="border border-black px-1.5 py-1 text-center uppercase">TOTAL</td>
+                            <td class="border border-black px-1 py-1 whitespace-nowrap">
+                                <div class="flex justify-between gap-0.5">
+                                    <span>Rp</span>
+                                    <span class="text-right" x-text="formatRupiah(totalBruto)"></span>
+                                </div>
+                            </td>
+                            <td class="border border-black px-1 py-1 whitespace-nowrap">
+                                <div class="flex justify-between gap-0.5">
+                                    <span>Rp</span>
+                                    <span class="text-right" x-text="formatRpDash(totalPajak)"></span>
+                                </div>
+                            </td>
+                            <td class="border border-black px-1 py-1 whitespace-nowrap">
+                                <div class="flex justify-between gap-0.5">
+                                    <span>Rp</span>
+                                    <span class="text-right" x-text="formatRupiah(totalBersih)"></span>
+                                </div>
+                            </td>
+                            <td colspan="2" class="border border-black px-1 py-1"></td>
                         </tr>
                         <tr>
-                            <td colspan="9" class="border border-black p-1.5 text-left italic">
+                            <td colspan="11" class="border border-black px-1.5 py-1 text-left italic">
                                 Terbilang (Bruto) : <span class="font-semibold" x-text="totalBrutoTerbilang"></span>
                             </td>
                         </tr>
                     </tfoot>
                 </table>
 
-                <div class="grid gap-2 pt-4 text-center text-[9pt]" style="grid-template-columns: 1fr 1.55fr 1fr;">
+                <div class="grid gap-2 pt-4 text-center text-[9.5pt]" style="grid-template-columns: 1fr 1.55fr 1fr;">
                     <div>
                         <p>Mengetahui,</p>
                         <p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 8.5pt; white-space: nowrap;" x-text="signers.pptkNama || '-'"></p>
+                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.pptkNama || '-'"></p>
                         <p x-text="formatNip(signers.pptkNip)"></p>
                     </div>
                     <div>
                         <p>Menyetujui,</p>
                         <p class="mb-14">Pengguna Anggaran,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 8.2pt; letter-spacing: -0.2px; white-space: nowrap;" x-text="signers.paNama || '-'"></p>
+                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.paNama || '-'"></p>
                         <p x-text="formatNip(signers.paNip)"></p>
                     </div>
                     <div>
                         <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
                         <p class="mb-14">Bendahara Pengeluaran,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 8.5pt; white-space: nowrap;" x-text="signers.bendaharaNama || '-'"></p>
+                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.bendaharaNama || '-'"></p>
                         <p x-text="formatNip(signers.bendaharaNip)"></p>
                     </div>
                 </div>

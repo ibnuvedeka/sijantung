@@ -76,7 +76,7 @@ class SpjTemplateController extends Controller
             ->get();
 
         $requestedTab = (string) $request->query('tab', 'templates');
-        $initialTab = $requestedTab === 'riwayat' ? 'riwayat' : 'templates';
+        $initialTab = in_array($requestedTab, ['templates', 'riwayat', 'master'], true) ? $requestedTab : 'templates';
         $templateLabels = SpjDocument::TEMPLATE_LABELS;
         $checklistTemplates = SpjDocument::checklistTemplates();
         $templateRoutes = collect(SpjDocument::TEMPLATE_ROUTES)

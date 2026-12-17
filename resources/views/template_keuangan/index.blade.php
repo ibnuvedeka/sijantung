@@ -8,7 +8,7 @@
         $rekananCategories = \App\Models\RekananSpj::KATEGORI_LIST;
         $rekananGolongans = \App\Models\RekananSpj::GOLONGAN_LIST;
         $pejabatPeranLabels = \App\Models\PejabatSpj::PERAN_LABELS;
-        $startTab = $initialTab ?? (request()->query('tab') === 'riwayat' ? 'riwayat' : 'templates');
+        $startTab = $initialTab ?? (in_array(request()->query('tab'), ['templates', 'riwayat', 'master'], true) ? request()->query('tab') : 'templates');
         $labels = $templateLabels ?? \App\Models\SpjDocument::TEMPLATE_LABELS;
         $checklistMap = $checklistTemplates ?? \App\Models\SpjDocument::checklistTemplates();
         $routes = $templateRoutes ?? collect(\App\Models\SpjDocument::TEMPLATE_ROUTES)->map(fn ($r) => route($r))->all();
@@ -113,10 +113,6 @@
                 Template &amp; Monitoring SPJ
             </h2>
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-master-spj-modal'))"
-                        class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] shadow-xs transition-colors">
-                    Kelola Master Rekanan &amp; Pejabat
-                </button>
                 <a href="{{ route('kartukendali.index') }}" wire:navigate
                    class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">
                     Kartu Kendali &rarr;
@@ -125,7 +121,7 @@
         </div>
     </x-slot>
 
-    <div x-data="templateKeuanganApp()" @open-master-spj-modal.window="openMasterModal()" class="space-y-6">
+    <div x-data="templateKeuanganApp()" class="space-y-6">
 
         {{-- Toast Notification --}}
         <div x-show="toast.show" x-cloak
@@ -137,7 +133,7 @@
             <button type="button" @click="toast.show = false" class="opacity-70 hover:opacity-100 text-lg font-bold leading-none">&times;</button>
         </div>
 
-        {{-- 2 Main Tabs --}}
+        {{-- 3 Main Tabs --}}
         <div class="flex flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs w-fit">
             <button type="button" @click="switchTab('templates')"
                     class="px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors"
@@ -161,6 +157,18 @@
                         ? 'bg-white/20 text-white dark:bg-[#001F5B]/20 dark:text-[#001F5B]'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
                       x-text="documents.length"></span>
+            </button>
+            <button type="button" @click="switchTab('master')"
+                    class="px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors flex items-center gap-2"
+                    :class="activeTab === 'master'
+                        ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
+                <span>Kelola Master Rekanan &amp; Pejabat</span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-bold"
+                      :class="activeTab === 'master'
+                        ? 'bg-white/20 text-white dark:bg-[#001F5B]/20 dark:text-[#001F5B]'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
+                      x-text="rekanans.length + pejabats.length"></span>
             </button>
         </div>
 
@@ -764,40 +772,35 @@
             </div>
         </div>
 
-        {{-- Modal CRUD Master Rekanan & Pejabat Penandatangan SPJ --}}
-        <div x-show="masterModalOpen" x-cloak
-             @keydown.escape.window="masterModalOpen = false"
-             class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-3 sm:p-6">
-            <div @click.outside="masterModalOpen = false"
-                 class="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-2xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-                <div class="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70">
-                    <div>
-                        <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Master Rekanan / Penerima &amp; Pejabat Penandatangan SPJ</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Kelola database penyedia, penerima honorarium (beserta status NPWP untuk auto-tarif pajak), dan pejabat PA/PPTK/Bendahara.</p>
-                    </div>
-                    <button type="button" @click="masterModalOpen = false"
-                            class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-800 text-xl leading-none">&times;</button>
-                </div>
+        {{-- ===================================================================== --}}
+        {{-- TAB 3: KELOLA MASTER REKANAN & PEJABAT PENANDATANGAN SPJ              --}}
+        {{-- ===================================================================== --}}
+        <div x-show="activeTab === 'master'" x-cloak
+             class="rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70">
+                <h3 class="text-base font-bold text-[#001F5B] dark:text-[#FFC000]">Master Rekanan / Penerima &amp; Pejabat Penandatangan SPJ</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Kelola database penyedia, penerima honorarium (beserta status NPWP untuk auto-tarif pajak), dan pejabat PA/PPTK/Bendahara.</p>
+            </div>
 
-                {{-- Sub-tab Selector --}}
-                <div class="px-5 pt-3 pb-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 bg-white dark:bg-[#0f172a]">
-                    <button type="button" @click="masterTab = 'rekanan'"
-                            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
-                            :class="masterTab === 'rekanan'
-                                ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
-                        Master Rekanan / Penerima (<span x-text="rekanans.length"></span>)
-                    </button>
-                    <button type="button" @click="masterTab = 'pejabat'"
-                            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
-                            :class="masterTab === 'pejabat'
-                                ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
-                                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
-                        Pejabat Penandatangan PA / PPTK / Bendahara (<span x-text="pejabats.length"></span>)
-                    </button>
-                </div>
+            {{-- Sub-tab Selector --}}
+            <div class="px-5 pt-3 pb-2 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 bg-white dark:bg-[#0f172a]">
+                <button type="button" @click="masterTab = 'rekanan'"
+                        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                        :class="masterTab === 'rekanan'
+                            ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
+                    Master Rekanan / Penerima (<span x-text="rekanans.length"></span>)
+                </button>
+                <button type="button" @click="masterTab = 'pejabat'"
+                        class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors"
+                        :class="masterTab === 'pejabat'
+                            ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]'
+                            : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'">
+                    Pejabat Penandatangan PA / PPTK / Bendahara (<span x-text="pejabats.length"></span>)
+                </button>
+            </div>
 
-                <div class="p-5 overflow-y-auto space-y-5">
+            <div class="p-5 space-y-5">
                     {{-- SUB-TAB 1: MASTER REKANAN / PENERIMA --}}
                     <div x-show="masterTab === 'rekanan'" class="space-y-4">
                         @if($canMutateSpj)
@@ -1072,7 +1075,6 @@
                         </div>
                     </div>
                 </div>
-            </div>
         </div>
     </div>
 
@@ -1121,7 +1123,6 @@
                 checklist_berkas: [],
             },
 
-            masterModalOpen: false,
             masterTab: 'rekanan',
             rekanans: @json($rekananList),
             pejabats: @json($pejabatList),
@@ -1160,10 +1161,11 @@
             },
 
             switchTab(tab) {
-                this.activeTab = tab === 'riwayat' ? 'riwayat' : 'templates';
+                this.activeTab = ['templates', 'riwayat', 'master'].includes(tab) ? tab : 'templates';
                 try {
                     const url = new URL(window.location.href);
                     if (this.activeTab === 'riwayat') url.searchParams.set('tab', 'riwayat');
+                    else if (this.activeTab === 'master') url.searchParams.set('tab', 'master');
                     else url.searchParams.delete('tab');
                     window.history.replaceState({}, '', url.toString());
                 } catch (e) {}
@@ -1584,7 +1586,7 @@
 
             openMasterModal(tab = 'rekanan') {
                 this.masterTab = tab;
-                this.masterModalOpen = true;
+                this.switchTab('master');
             },
 
             get filteredRekanans() {
