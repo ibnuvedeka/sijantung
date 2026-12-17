@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Surat;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 class SuratController extends Controller
 {
@@ -74,8 +76,11 @@ class SuratController extends Controller
 
         if ($request->hasFile('file_pdf')) {
             $file = $request->file('file_pdf');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $file->move(public_path('uploads/surat'), $filename);
+            $uploadDir = public_path('uploads/surat');
+            File::ensureDirectoryExists($uploadDir);
+            $safeName = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+            $filename = time() . '_' . ($safeName !== '' ? $safeName : 'surat') . '.pdf';
+            $file->move($uploadDir, $filename);
             $data['file_pdf'] = 'uploads/surat/' . $filename;
         }
 
@@ -119,7 +124,7 @@ class SuratController extends Controller
     // 3. Fungsi Update (Menyimpan Perubahan)
     public function update(Request $request, string $id)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nomor_surat' => 'required|string|max:255',
             'perihal' => 'required|string|max:255',
             'tanggal_surat' => 'required|date',
@@ -129,7 +134,13 @@ class SuratController extends Controller
         ]);
 
         $surat = Surat::findOrFail($id);
-        $data = $request->all();
+        $data = [
+            'nomor_surat' => trim($validated['nomor_surat']),
+            'perihal' => trim($validated['perihal']),
+            'tanggal_surat' => $validated['tanggal_surat'],
+            'pengirim' => trim($validated['pengirim']),
+            'status' => $validated['status'],
+        ];
 
         if ($request->hasFile('file_pdf')) {
             // Hapus file lama jika ada
@@ -137,8 +148,11 @@ class SuratController extends Controller
                 unlink(public_path($surat->file_pdf));
             }
             $file = $request->file('file_pdf');
-            $filename = time() . '_' . $file->getClientOriginalName();
-            $file->move(public_path('uploads/surat'), $filename);
+            $uploadDir = public_path('uploads/surat');
+            File::ensureDirectoryExists($uploadDir);
+            $safeName = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
+            $filename = time() . '_' . ($safeName !== '' ? $safeName : 'surat') . '.pdf';
+            $file->move($uploadDir, $filename);
             $data['file_pdf'] = 'uploads/surat/' . $filename;
         }
 

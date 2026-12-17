@@ -361,10 +361,10 @@
                                                                                   :class="getRkaSpjCompliance(rka, dashFilterPeriode).valid === getRkaSpjCompliance(rka, dashFilterPeriode).total
                                                                                     ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                                                                                     : 'bg-blue-50 dark:bg-blue-950/50 text-[#001F5B] dark:text-blue-300 border-blue-200 dark:border-blue-800'"
-                                                                                  x-text="getRkaSpjCompliance(rka, dashFilterPeriode).valid + '/' + getRkaSpjCompliance(rka, dashFilterPeriode).total + ' SPJ Valid'"></span>
+                                                                                  x-text="getRkaSpjCompliance(rka, dashFilterPeriode).valid + '/' + getRkaSpjCompliance(rka, dashFilterPeriode).total + ' SPJ Selesai'"></span>
                                                                             <template x-if="getRkaSpjCompliance(rka, dashFilterPeriode).revisi > 0">
                                                                                 <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
-                                                                                      x-text="getRkaSpjCompliance(rka, dashFilterPeriode).revisi + ' Revisi'"></span>
+                                                                                      x-text="getRkaSpjCompliance(rka, dashFilterPeriode).revisi + ' Perlu Perbaikan'"></span>
                                                                             </template>
                                                                             <template x-if="getRkaSpjCompliance(rka, dashFilterPeriode).belum > 0">
                                                                                 <span class="px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-[#FFC000] border border-amber-200 dark:border-amber-800"
@@ -1822,7 +1822,7 @@
                                     <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Real. Kumulatif</th>
                                     <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Sisa Pagu</th>
                                     <th class="border border-black py-1.5 px-1.5 w-14 text-right">% Serap</th>
-                                    <th class="border border-black py-1.5 px-1.5 w-20 text-center">SPJ Valid</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-20 text-center">SPJ Selesai</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -1918,7 +1918,7 @@
                                     <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Real. Kumulatif</th>
                                     <th class="border border-black py-1.5 px-1.5 text-right whitespace-nowrap">Sisa Pagu</th>
                                     <th class="border border-black py-1.5 px-1.5 w-14 text-right">% Serap</th>
-                                    <th class="border border-black py-1.5 px-1.5 w-20 text-center">SPJ Valid</th>
+                                    <th class="border border-black py-1.5 px-1.5 w-20 text-center">SPJ Selesai</th>
                                 </tr>
                             </thead>
                             <template x-for="(grp, gIdx) in lapGroupedRkas" :key="'lgrp-' + grp.key">
@@ -2018,12 +2018,12 @@
                             ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
                             : 'bg-amber-50 dark:bg-amber-950/30 border-amber-300 dark:border-amber-800 text-amber-800 dark:text-amber-200'">
                         <div class="font-bold flex items-center gap-1.5">
-                            <span x-text="getSpjDocForTrx(editForm).status === 'valid' ? 'Peringatan Guardrail: SPJ Berstatus VALID!' : 'Perhatian: Transaksi Terhubung ke Dokumen SPJ'"></span>
+                            <span x-text="getSpjDocForTrx(editForm).status === 'valid' ? 'Peringatan Guardrail: SPJ Berstatus Selesai / Siap Serah!' : 'Perhatian: Transaksi Terhubung ke Dokumen SPJ'"></span>
                         </div>
                         <p>
                             Dokumen SPJ <strong x-text="getSpjDocForTrx(editForm).nomor_spj || ('#' + getSpjDocForTrx(editForm).id)"></strong>
-                            saat ini berstatus <strong class="uppercase" x-text="getSpjDocForTrx(editForm).status"></strong>.
-                            Mengubah nominal transaksi akan otomatis mengubah status SPJ menjadi <strong>Perlu Revisi</strong> beserta catatan penyesuaian.
+                            saat ini berstatus <strong x-text="getSpjBadgeMeta(editForm).label"></strong>.
+                            Mengubah nominal transaksi akan otomatis mengubah status SPJ menjadi <strong>Perlu Perbaikan</strong> beserta catatan penyesuaian.
                         </p>
                     </div>
                 </template>
@@ -2634,12 +2634,12 @@
             getSpjPrintStatusLabel(trx) {
                 const doc = this.getSpjDocForTrx(trx);
                 if (doc) {
-                    if (doc.status === 'valid') return 'SPJ Valid';
-                    if (doc.status === 'revisi') return 'Revisi';
-                    if (doc.status === 'menunggu_periksa') return 'Menunggu';
-                    return 'Draft SPJ';
+                    if (doc.status === 'valid') return 'Selesai';
+                    if (doc.status === 'revisi') return 'Perlu Perbaikan';
+                    if (doc.status === 'menunggu_periksa') return 'Cek Internal';
+                    return 'Draft';
                 }
-                return this.hasSavedSpj(trx) ? 'Draft SPJ' : 'Belum SPJ';
+                return this.hasSavedSpj(trx) ? 'Draft' : 'Belum SPJ';
             },
 
             getSshVolumeStats(rka, itemIndex, includeCurrentDraft = true) {
@@ -3086,24 +3086,24 @@
                 const st = doc?.status || 'draft';
                 if (st === 'valid') {
                     return {
-                        label: 'SPJ Valid',
+                        label: 'Selesai / Siap Serah',
                         badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
                     };
                 }
                 if (st === 'revisi') {
                     return {
-                        label: 'SPJ Revisi',
+                        label: 'Perlu Perbaikan',
                         badgeClass: 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800',
                     };
                 }
                 if (st === 'menunggu_periksa') {
                     return {
-                        label: 'SPJ Menunggu Periksa',
+                        label: 'Cek Internal',
                         badgeClass: 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-[#FFC000] border-amber-200 dark:border-amber-800',
                     };
                 }
                 return {
-                    label: doc ? 'SPJ Draft' : 'SPJ Tersimpan',
+                    label: doc ? 'Draft' : 'SPJ Tersimpan',
                     badgeClass: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
                 };
             },
@@ -3576,7 +3576,7 @@
                     const json = await res.json().catch(() => ({}));
                     if (res.status === 409 && json.requires_confirmation) {
                         this.editSaving = false;
-                        if (confirm(json.message || 'Transaksi memiliki SPJ VALID. Ubah nominal dan set SPJ menjadi Perlu Revisi?')) {
+                        if (confirm(json.message || 'Transaksi memiliki SPJ berstatus Selesai / Siap Serah. Ubah nominal dan set SPJ menjadi Perlu Perbaikan?')) {
                             return await this.submitEditTransaksi(true);
                         }
                         return;
@@ -3592,7 +3592,7 @@
                         this.editModalOpen = false;
                         this.notify(
                             json.spj_auto_revisi
-                                ? 'Transaksi diperbarui & status SPJ terkait otomatis berubah menjadi Perlu Revisi.'
+                                ? 'Transaksi diperbarui & status SPJ terkait otomatis berubah menjadi Perlu Perbaikan.'
                                 : 'Transaksi berhasil diperbarui.'
                         );
                     } else {
@@ -3624,7 +3624,7 @@
                     });
                     const json = await res.json().catch(() => ({}));
                     if (res.status === 409 && json.requires_confirmation) {
-                        if (confirm(json.message || 'Transaksi memiliki SPJ VALID. Yakin hapus?')) {
+                        if (confirm(json.message || 'Transaksi memiliki SPJ berstatus Selesai / Siap Serah. Yakin hapus?')) {
                             return await this.deleteTransaksi(trx, true);
                         }
                         return;

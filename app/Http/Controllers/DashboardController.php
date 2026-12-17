@@ -162,11 +162,6 @@ class DashboardController extends Controller
         return view('rkpd.preview', compact('pdfFiles'));
     }
 
-    public function halamanRahasia(): string
-    {
-        return 'Selamat datang, Tuan Developer! Hanya Anda yang bisa melihat ini.';
-    }
-
     private function countRkpdPdfFiles(): int
     {
         return (int) Cache::remember('sijantung_total_rkpd_pdf', 600, function (): int {

@@ -346,46 +346,6 @@ class KartuKendaliController extends Controller
         ]);
     }
 
-    public function saveSpjDraft(Request $request, $id)
-    {
-        $validated = $request->validate([
-            'template_spj' => 'nullable|string|max:50|in:' . self::VALID_SPJ_TEMPLATES,
-            'spj_payload' => 'required|array',
-        ], [
-            'template_spj.in' => 'Jenis template SPJ tidak valid.',
-            'spj_payload.required' => 'Data draft SPJ wajib diisi.',
-            'spj_payload.array' => 'Format data draft SPJ tidak valid.',
-        ]);
-
-        $transaksi = TransaksiKartuKendali::findOrFail($id);
-        $cleanPayload = $this->sanitizeSpjPayload($validated['spj_payload']);
-
-        if (! is_array($cleanPayload)) {
-            $cleanPayload = [];
-        }
-
-        $cleanPayload['_saved_at'] = now()->toIso8601String();
-        if (! empty($validated['template_spj'])) {
-            $cleanPayload['_template'] = $validated['template_spj'];
-        }
-
-        $updateData = [
-            'spj_payload' => $cleanPayload,
-        ];
-
-        if (! empty($validated['template_spj'])) {
-            $updateData['template_spj'] = $validated['template_spj'];
-        }
-
-        $transaksi->update($updateData);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Draft SPJ berhasil disimpan.',
-            'data' => $transaksi->fresh(),
-        ]);
-    }
-
     public function exportCsv(Request $request)
     {
         $periodeTipe = strtolower(trim((string) $request->input('periode_tipe', 'semua')));
@@ -1013,37 +973,6 @@ class KartuKendaliController extends Controller
         }
 
         return preg_replace('/\s+/', ' ', trim($clean, " \t\n\r\0\x0B|-:"));
-    }
-
-    /**
-     * Recursively strip base64 image blobs so spj_payload JSON stays compact in database.
-     */
-    private function sanitizeSpjPayload(mixed $value): mixed
-    {
-        if (is_array($value)) {
-            $sanitized = [];
-            foreach ($value as $key => $item) {
-                if (is_string($key) && preg_match('/^(?:foto|fotos|fotoPreviews|lampiranFoto|buktiFoto|dokumentasiFotos|images?|base64)$/i', $key)) {
-                    continue;
-                }
-
-                $cleaned = $this->sanitizeSpjPayload($item);
-                if ($cleaned !== '__STRIPPED_BINARY__') {
-                    $sanitized[$key] = $cleaned;
-                }
-            }
-
-            return $sanitized;
-        }
-
-        if (is_string($value)) {
-            $trimmed = ltrim($value);
-            if (str_starts_with($trimmed, 'data:image/') || str_starts_with($trimmed, 'data:application/')) {
-                return '__STRIPPED_BINARY__';
-            }
-        }
-
-        return $value;
     }
 
     /**

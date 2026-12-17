@@ -1,24 +1,24 @@
 <x-app-layout>
     <style>
         @page {
-            size: 215mm 330mm;
-            margin: 10mm 14mm;
+            size: A4 portrait;
+            margin: 0mm;
         }
-        @page f4-portrait {
-            size: 215mm 330mm;
-            margin: 10mm 14mm;
+        @page a4-portrait {
+            size: A4 portrait;
+            margin: 0mm;
         }
-        @page f4-landscape {
-            size: 330mm 215mm;
-            margin: 10mm 12mm;
+        @page a4-landscape {
+            size: A4 landscape;
+            margin: 0mm;
         }
 
         .f4-portrait,
         .a4-container {
-            width: 215mm;
-            min-height: 330mm;
+            width: 210mm;
+            min-height: 297mm;
             background: white;
-            padding: 12mm 14mm;
+            padding: 6mm 8mm;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
             margin: 0 auto;
             color: black;
@@ -29,10 +29,10 @@
         }
 
         .f4-landscape {
-            width: 330mm;
-            min-height: 215mm;
+            width: 297mm;
+            min-height: 210mm;
             background: white;
-            padding: 10mm 12mm;
+            padding: 6mm 8mm;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
             margin: 0 auto;
             color: black;
@@ -49,7 +49,7 @@
             html, body {
                 margin: 0 !important;
                 padding: 0 !important;
-                width: auto !important;
+                width: 100% !important;
                 height: auto !important;
                 overflow: visible !important;
                 background: white !important;
@@ -88,6 +88,7 @@
                 display: block !important;
                 zoom: 1 !important;
                 transform: none !important;
+                width: 100% !important;
                 gap: 0 !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -95,27 +96,29 @@
 
             .f4-portrait,
             .a4-container {
-                page: f4-portrait;
+                page: a4-portrait;
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 100% !important;
-                max-width: none !important;
+                width: 210mm !important;
+                max-width: 100% !important;
                 min-height: auto !important;
                 height: auto !important;
-                padding: 0 !important;
+                padding: 5mm 8mm 6mm 8mm !important;
+                box-sizing: border-box !important;
             }
 
             .f4-landscape {
-                page: f4-landscape;
+                page: a4-landscape;
                 break-before: page !important;
                 page-break-before: always !important;
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 100% !important;
-                max-width: none !important;
+                width: 297mm !important;
+                max-width: 100% !important;
                 min-height: auto !important;
                 height: auto !important;
-                padding: 0 !important;
+                padding: 6mm 8mm 6mm 8mm !important;
+                box-sizing: border-box !important;
             }
 
             .page-break {
@@ -293,6 +296,25 @@
                 init() {
                     window.__activeSpjSaveDraft = () => this.simpanDraftSpj(false);
                     window.__activeSpjCetak = () => this.simpanDanCetak();
+                    if (window.__activeSpjBeforePrint) {
+                        window.removeEventListener('beforeprint', window.__activeSpjBeforePrint);
+                    }
+                    if (window.__activeSpjAfterPrint) {
+                        window.removeEventListener('afterprint', window.__activeSpjAfterPrint);
+                    }
+                    this._savedZoomBeforePrint = null;
+                    window.__activeSpjBeforePrint = () => {
+                        this._savedZoomBeforePrint = this.previewZoom;
+                        this.previewZoom = 1;
+                    };
+                    window.__activeSpjAfterPrint = () => {
+                        if (this._savedZoomBeforePrint !== null) {
+                            this.previewZoom = this._savedZoomBeforePrint;
+                            this._savedZoomBeforePrint = null;
+                        }
+                    };
+                    window.addEventListener('beforeprint', window.__activeSpjBeforePrint);
+                    window.addEventListener('afterprint', window.__activeSpjAfterPrint);
                     this.syncLockButtonUi();
 
                     if (initialSpjDoc) {
@@ -1262,10 +1284,10 @@
         <!-- PANEL KANAN: PRATINJAU A4 SIAP CETAK -->
         <div class="w-full lg:flex-1 min-w-0 flex flex-col items-center gap-4 pb-10 print:block print:gap-0 print:pb-0">
             <!-- Mini Zoom Toolbar (no-print) -->
-            <div class="no-print w-full max-w-[330mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div class="no-print w-full max-w-[297mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    <span>Pratinjau Kertas F4</span>
-                    <span class="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] text-[11px] font-semibold">Hal. 1 Portrait &bull; Lampiran Landscape</span>
+                    <span>Pratinjau Kertas A4</span>
+                    <span class="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] text-[11px] font-semibold">Hal. 1 A4 Portrait &bull; Lampiran A4 Landscape</span>
                     <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] font-bold" x-text="Math.round(previewZoom * 100) + '%'"></span>
                 </div>
                 <div class="inline-flex flex-wrap items-center gap-1">
@@ -1315,7 +1337,7 @@
                     </div>
                 </div>
 
-                <table class="w-full text-[10pt] mb-4 leading-tight">
+                <table class="w-full text-[10pt] mb-2.5 leading-tight">
                     <tr>
                         <td class="w-28 align-top">Program</td>
                         <td class="w-3 align-top">:</td>
@@ -1348,7 +1370,7 @@
                     </tr>
                 </table>
 
-                <div class="text-center mb-5">
+                <div class="text-center mb-3">
                     <h3 class="text-xl font-bold inline-block border-b-2 border-black tracking-widest uppercase">KUITANSI</h3>
                 </div>
 
@@ -1476,7 +1498,7 @@
 
                 <div class="border border-black w-full text-center text-[10pt]">
                     <div class="flex">
-                        <div class="w-1/2 p-2.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2 border-r border-black flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Mengetahui</p>
                                 <p>Pejabat Pelaksana Teknis Kegiatan,</p>
@@ -1486,7 +1508,7 @@
                                 <p x-text="formatNip(signers.pptkNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-2.5 flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2 flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
                                 <p>Yang Menerima :</p>
@@ -1501,7 +1523,7 @@
                         </div>
                     </div>
                     <div class="flex border-t border-black">
-                        <div class="w-1/2 py-2.5 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 py-2 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Mengetahui / Menyetujui :</p>
                                 <p>Pengguna Anggaran,</p>
@@ -1514,7 +1536,7 @@
                                 <p x-text="formatNip(signers.paNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-2.5 flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2 flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Lunas Dibayar Tanggal : ............................ {{ date('Y') }}</p>
                                 <p>Bendahara Pengeluaran</p>

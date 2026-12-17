@@ -1,20 +1,20 @@
 <x-app-layout>
     <style>
         @page {
-            size: 215mm 330mm;
-            margin: 10mm 14mm;
+            size: A4 portrait;
+            margin: 0mm;
         }
-        @page f4-portrait {
-            size: 215mm 330mm;
-            margin: 10mm 14mm;
+        @page a4-portrait {
+            size: A4 portrait;
+            margin: 0mm;
         }
 
         .f4-portrait,
         .a4-container {
-            width: 215mm;
-            min-height: 330mm;
+            width: 210mm;
+            min-height: 297mm;
             background: white;
-            padding: 12mm 14mm;
+            padding: 6mm 8mm;
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
             margin: 0 auto;
             color: black;
@@ -31,7 +31,7 @@
             html, body {
                 margin: 0 !important;
                 padding: 0 !important;
-                width: auto !important;
+                width: 100% !important;
                 height: auto !important;
                 overflow: visible !important;
                 background: white !important;
@@ -70,6 +70,7 @@
                 display: block !important;
                 zoom: 1 !important;
                 transform: none !important;
+                width: 100% !important;
                 gap: 0 !important;
                 margin: 0 !important;
                 padding: 0 !important;
@@ -77,14 +78,15 @@
 
             .f4-portrait,
             .a4-container {
-                page: f4-portrait;
+                page: a4-portrait;
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 100% !important;
-                max-width: none !important;
+                width: 210mm !important;
+                max-width: 100% !important;
                 min-height: auto !important;
                 height: auto !important;
-                padding: 0 !important;
+                padding: 5mm 8mm 6mm 8mm !important;
+                box-sizing: border-box !important;
             }
 
             .page-break {
@@ -270,6 +272,25 @@
                 init() {
                     window.__activeSpjSaveDraft = () => this.simpanDraftSpj(false);
                     window.__activeSpjCetak = () => this.simpanDanCetak();
+                    if (window.__activeSpjBeforePrint) {
+                        window.removeEventListener('beforeprint', window.__activeSpjBeforePrint);
+                    }
+                    if (window.__activeSpjAfterPrint) {
+                        window.removeEventListener('afterprint', window.__activeSpjAfterPrint);
+                    }
+                    this._savedZoomBeforePrint = null;
+                    window.__activeSpjBeforePrint = () => {
+                        this._savedZoomBeforePrint = this.previewZoom;
+                        this.previewZoom = 1;
+                    };
+                    window.__activeSpjAfterPrint = () => {
+                        if (this._savedZoomBeforePrint !== null) {
+                            this.previewZoom = this._savedZoomBeforePrint;
+                            this._savedZoomBeforePrint = null;
+                        }
+                    };
+                    window.addEventListener('beforeprint', window.__activeSpjBeforePrint);
+                    window.addEventListener('afterprint', window.__activeSpjAfterPrint);
                     this.syncLockButtonUi();
 
                     if (initialSpjDoc) {
@@ -1418,7 +1439,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
-                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tata Letak Cetak (F4 Portrait)</label>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tata Letak Cetak (A4 Portrait)</label>
                             <select x-model="photoLayout"
                                     class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 py-1.5 pl-3.5 pr-10">
                                 <option value="2_col_4">2 Kolom (4 Foto / Hal)</option>
@@ -1447,7 +1468,7 @@
                     <div class="flex flex-col items-center justify-center gap-1 text-[#001F5B] dark:text-[#FFC000]">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                         <span class="text-xs font-semibold">+ Pilih atau Tarik Foto Kegiatan ke Sini</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung banyak foto sekaligus (otomatis dibagi per lembar F4 Portrait)</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung banyak foto sekaligus (otomatis dibagi per lembar A4 Portrait)</span>
                     </div>
                 </div>
 
@@ -1486,10 +1507,10 @@
         <!-- PANEL KANAN: PRATINJAU A4 SIAP CETAK -->
         <div class="w-full lg:flex-1 min-w-0 flex flex-col items-center gap-4 pb-10 print:block print:gap-0 print:pb-0">
             <!-- Mini Zoom Toolbar (no-print) -->
-            <div class="no-print w-full max-w-[215mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
+            <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
                 <div class="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    <span>Pratinjau Kertas F4</span>
-                    <span class="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] text-[11px] font-semibold">F4 Portrait (215 &times; 330 mm)</span>
+                    <span>Pratinjau Kertas A4</span>
+                    <span class="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] text-[11px] font-semibold">A4 Portrait (210 &times; 297 mm)</span>
                     <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] font-bold" x-text="Math.round(previewZoom * 100) + '%'"></span>
                 </div>
                 <div class="inline-flex flex-wrap items-center gap-1">
@@ -1539,7 +1560,7 @@
                     </div>
                 </div>
 
-                <table class="w-full text-[10pt] mb-4 leading-tight">
+                <table class="w-full text-[10pt] mb-2.5 leading-tight">
                     <tr>
                         <td class="w-28 align-top">Program</td>
                         <td class="w-3 align-top">:</td>
@@ -1572,7 +1593,7 @@
                     </tr>
                 </table>
 
-                <div class="text-center mb-5">
+                <div class="text-center mb-3">
                     <h3 class="text-xl font-bold inline-block border-b-2 border-black tracking-widest uppercase">KUITANSI</h3>
                 </div>
 
@@ -1739,7 +1760,7 @@
 
                 <div class="border border-black w-full text-center text-[10pt]">
                     <div class="flex">
-                        <div class="w-1/2 p-2.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2 border-r border-black flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Mengetahui</p>
                                 <p>Pejabat Pelaksana Teknis Kegiatan,</p>
@@ -1749,7 +1770,7 @@
                                 <p x-text="formatNip(signers.pptkNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-2.5 flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2 flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
                                 <p>Yang Menerima :</p>
@@ -1762,7 +1783,7 @@
                         </div>
                     </div>
                     <div class="flex border-t border-black">
-                        <div class="w-1/2 py-2.5 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 py-2 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Mengetahui / Menyetujui :</p>
                                 <p>Pengguna Anggaran,</p>
@@ -1775,7 +1796,7 @@
                                 <p x-text="formatNip(signers.paNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-2.5 flex flex-col justify-between" style="min-height: 155px;">
+                        <div class="w-1/2 p-2 flex flex-col justify-between" style="min-height: 122px;">
                             <div>
                                 <p>Lunas Dibayar Tanggal : ............................ {{ date('Y') }}</p>
                                 <p>Bendahara Pengeluaran</p>
@@ -1790,7 +1811,7 @@
                 </div>
             </div>
 
-            <!-- HALAMAN LAMPIRAN: DOKUMENTASI FOTO KEGIATAN DINAMIS (F4 PORTRAIT) -->
+            <!-- HALAMAN LAMPIRAN: DOKUMENTASI FOTO KEGIATAN DINAMIS (A4 PORTRAIT) -->
             <template x-for="(pagePhotos, pIdx) in photoPages" :key="'photo-page-' + pIdx">
                 <div class="f4-portrait relative mt-10 print:mt-0 page-break text-[10pt] flex flex-col">
                     <div class="text-center border-b-2 border-black pb-2 mb-3">
@@ -1809,7 +1830,7 @@
                         <template x-for="(img, iIdx) in pagePhotos" :key="img.id">
                             <div class="border border-black bg-white flex flex-col overflow-hidden" style="break-inside: avoid;">
                                 <div class="w-full bg-white flex items-center justify-center overflow-hidden p-1.5"
-                                     :style="photoLayout === '1_col_2' ? 'height: 112mm;' : (photoLayout === '2_col_6' ? 'height: 70mm;' : 'height: 108mm;')">
+                                     :style="photoLayout === '1_col_2' ? 'height: 98mm;' : (photoLayout === '2_col_6' ? 'height: 62mm;' : 'height: 95mm;')">
                                     <img :src="img.url"
                                          :class="photoFitMode === 'contain' ? 'w-full h-full object-contain' : 'w-full h-full object-cover'"
                                          alt="Dokumentasi Kegiatan">
@@ -1828,8 +1849,8 @@
             </div>
 
             <template x-if="spjImages.length === 0">
-                <div class="no-print w-full max-w-[215mm] rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 px-4 py-3 text-center text-xs text-slate-500 dark:text-slate-400">
-                    Unggah foto kegiatan melalui panel kiri jika ingin melampirkan halaman Dokumentasi Foto siap cetak (F4 Portrait).
+                <div class="no-print w-full max-w-[210mm] rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 px-4 py-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Unggah foto kegiatan melalui panel kiri jika ingin melampirkan halaman Dokumentasi Foto siap cetak (A4 Portrait).
                 </div>
             </template>
         </div>

@@ -587,8 +587,25 @@ class SpjDocumentController extends Controller
 
     public function destroy(SpjDocument $spjDocument): JsonResponse
     {
-        $this->deleteStoredFinalPdfFile($spjDocument->file_spj_final);
-        $spjDocument->delete();
+        $transaksiId = $spjDocument->transaksi_id;
+        $fileSpjFinal = $spjDocument->file_spj_final;
+
+        DB::transaction(function () use ($spjDocument, $transaksiId, $fileSpjFinal): void {
+            $this->deleteStoredFinalPdfFile($fileSpjFinal);
+            $spjDocument->delete();
+
+            if (! empty($transaksiId)) {
+                $hasOtherSpj = SpjDocument::query()
+                    ->where('transaksi_id', $transaksiId)
+                    ->exists();
+
+                if (! $hasOtherSpj) {
+                    TransaksiKartuKendali::whereKey($transaksiId)->update([
+                        'spj_payload' => null,
+                    ]);
+                }
+            }
+        });
 
         return response()->json([
             'success' => true,

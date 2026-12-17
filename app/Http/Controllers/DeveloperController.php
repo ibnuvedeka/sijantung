@@ -15,7 +15,7 @@ class DeveloperController extends Controller
     public function clearCache()
     {
         // Hanya developer yang bisa akses via middleware, tapi kita pastikan lagi jika perlu.
-        if (Auth::user()->role !== 'developer') {
+        if (! Auth::user()->hasRole('developer')) {
             abort(403);
         }
 
@@ -29,8 +29,12 @@ class DeveloperController extends Controller
      */
     public function generateDummyData()
     {
-        if (Auth::user()->role !== 'developer') {
+        if (! Auth::user()->hasRole('developer')) {
             abort(403);
+        }
+
+        if (! app()->isLocal()) {
+            abort(403, 'Fitur data dummy hanya aktif pada lingkungan lokal.');
         }
 
         // Generate 5 user dummy
@@ -46,7 +50,7 @@ class DeveloperController extends Controller
      */
     public function impersonate($id)
     {
-        if (Auth::user()->role !== 'developer') {
+        if (! Auth::user()->hasRole('developer')) {
             abort(403);
         }
 

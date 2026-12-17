@@ -7,7 +7,6 @@ use App\Http\Controllers\KartuKendaliController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PejabatSpjController;
 use App\Http\Controllers\PermissionController;
-use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\RekananSpjController;
 use App\Http\Controllers\RkpdController;
 use App\Http\Controllers\RoleController;
@@ -26,10 +25,6 @@ Route::get('/dashboard', [DashboardController::class, 'index'])
     ->name('dashboard');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
-
     // Rute untuk fitur CRUD Surat & Template Surat Administrasi
     Route::middleware('permission:kelola surat')->group(function () {
         Route::get('/surat/next-number', [SuratController::class, 'nextNumber'])->name('surat.nextNumber');
@@ -87,9 +82,6 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('permission:kelola kartu kendali|input transaksi kartu kendali')->group(function () {
         Route::post('/kartu-kendali', [KartuKendaliController::class, 'store'])->name('kartukendali.store');
-        Route::post('/kartu-kendali/{id}/spj-draft', [KartuKendaliController::class, 'saveSpjDraft'])
-            ->whereNumber('id')
-            ->name('kartukendali.spj.saveDraft');
         Route::put('/kartu-kendali/{id}', [KartuKendaliController::class, 'update'])
             ->whereNumber('id')
             ->name('kartukendali.update');
@@ -140,7 +132,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/password', [AccountSettingController::class, 'password'])->name('settings.password');
     Route::put('/settings/password', [AccountSettingController::class, 'updatePassword'])->name('settings.password.update');
     Route::get('/settings/theme', [AccountSettingController::class, 'theme'])->name('settings.theme');
-    Route::post('/settings/theme', [AccountSettingController::class, 'updateTheme'])->name('settings.theme.update');
 
     // Rute Developer
     Route::middleware('role:Admin|developer')->group(function () {
@@ -159,7 +150,3 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/auth.php';
-
-// Override closure route dari auth.php agar php artisan route:cache dapat dijalankan bersih
-Route::get('/halaman-rahasia', [DashboardController::class, 'halamanRahasia'])
-    ->middleware(['auth', 'role:Admin|developer']);

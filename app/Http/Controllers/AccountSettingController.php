@@ -70,9 +70,4 @@ class AccountSettingController extends Controller
     {
         return view('settings.theme');
     }
-
-    public function updateTheme(Request $request)
-    {
-        return response()->json(['status' => 'success', 'message' => 'Preferensi tema berhasil disimpan.']);
-    }
 }
