@@ -28,6 +28,27 @@
             box-sizing: border-box;
         }
 
+        .f4-portrait.kuitansi-page {
+            display: flex;
+            flex-direction: column;
+            min-height: 297mm;
+        }
+
+        .kuitansi-ttd-box {
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .kuitansi-ttd-row {
+            flex: 1 1 0%;
+            display: flex;
+        }
+
+        .kuitansi-ttd-cell {
+            min-height: 145px;
+        }
+
         .f4-landscape {
             width: 297mm;
             min-height: 210mm;
@@ -105,6 +126,32 @@
                 height: auto !important;
                 padding: 5mm 8mm 6mm 8mm !important;
                 box-sizing: border-box !important;
+            }
+
+            .f4-portrait.kuitansi-page {
+                display: flex !important;
+                flex-direction: column !important;
+                min-height: 295mm !important;
+                height: auto !important;
+            }
+
+            .kuitansi-ttd-box {
+                flex: 1 1 auto !important;
+                display: flex !important;
+                flex-direction: column !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            .kuitansi-ttd-row {
+                flex: 1 1 0% !important;
+                display: flex !important;
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+
+            .kuitansi-ttd-cell {
+                min-height: 145px !important;
             }
 
             .f4-landscape {
@@ -342,6 +389,12 @@
                         }
                         this.draftStatus = `Dokumen SPJ #${initialSpjDoc.id} dimuat.`;
                         this.draftStatusType = 'success';
+                        this.$nextTick(() => {
+                            const sel = this.$el.querySelector('select[x-model="selectedTransaksiId"]');
+                            if (sel && this.selectedTransaksiId) {
+                                sel.value = String(this.selectedTransaksiId);
+                            }
+                        });
                         return;
                     }
 
@@ -349,6 +402,13 @@
                         const trx = this.transaksis.find(t => Number(t.id) === Number(initialTrxId));
                         if (trx) {
                             this.applyTransaksi(trx);
+                            if (!this.selectedTransaksiId) this.selectedTransaksiId = String(trx.id);
+                            this.$nextTick(() => {
+                                const sel = this.$el.querySelector('select[x-model="selectedTransaksiId"]');
+                                if (sel && this.selectedTransaksiId) {
+                                    sel.value = String(this.selectedTransaksiId);
+                                }
+                            });
                             return;
                         }
                     }
@@ -1143,6 +1203,7 @@
                     <option value="">-- Pilih Transaksi Kartu Kendali --</option>
                     <template x-for="trx in filteredTransaksis" :key="trx.id">
                         <option :value="String(trx.id)"
+                                :selected="String(trx.id) === String(selectedTransaksiId)"
                                 x-text="`${(trx.has_spj_payload || trx.spj_payload) ? '[Draft] ' : ''}[${trx.tanggal}] ${trx.kode || (trx.rka ? trx.rka.kode : '')} - ${(trx.uraian || '').slice(0, 48)} (Rp ${formatRupiah(trx.jumlah)})`"></option>
                     </template>
                 </select>
@@ -1506,7 +1567,7 @@
                 <div class="preview-zoom-wrap flex flex-col items-center gap-8 print:block print:gap-0" :style="'zoom: ' + previewZoom">
 
             <!-- HALAMAN 1: KUITANSI UTAMA -->
-            <div class="f4-portrait relative text-[11pt]">
+            <div class="f4-portrait kuitansi-page relative text-[11pt]">
                 <div class="flex items-center gap-2.5 border-b-[2px] border-black pb-2 mb-3">
                     <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-14 h-auto shrink-0">
                     <div class="text-center flex-1 min-w-0 leading-none">
@@ -1686,16 +1747,16 @@
                     </div>
                 </div>
 
-                <div class="border border-black w-full text-center text-[10pt]">
-                    <div class="flex">
-                        <div class="w-1/2 p-2 border-r border-black flex flex-col justify-between" style="min-height: 122px;">
+                <div class="kuitansi-ttd-box border border-black w-full text-center text-[10pt]">
+                    <div class="kuitansi-ttd-row flex">
+                        <div class="kuitansi-ttd-cell w-1/2 py-3 px-2 border-r border-black flex flex-col justify-between">
                             <div><p>Mengetahui</p><p>Pejabat Pelaksana Teknis Kegiatan,</p></div>
                             <div>
                                 <p class="font-bold underline decoration-1 underline-offset-2" x-text="signers.pptkNama || '-'"></p>
                                 <p x-text="formatNip(signers.pptkNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-2 flex flex-col justify-between" style="min-height: 122px;">
+                        <div class="kuitansi-ttd-cell w-1/2 py-3 px-2 flex flex-col justify-between">
                             <div>
                                 <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
                                 <p>Yang Menerima :</p>
@@ -1707,8 +1768,8 @@
                             </div>
                         </div>
                     </div>
-                    <div class="flex border-t border-black">
-                        <div class="w-1/2 py-2 px-1.5 border-r border-black flex flex-col justify-between" style="min-height: 122px;">
+                    <div class="kuitansi-ttd-row flex border-t border-black">
+                        <div class="kuitansi-ttd-cell w-1/2 py-3 px-1.5 border-r border-black flex flex-col justify-between">
                             <div><p>Mengetahui / Menyetujui :</p><p>Pengguna Anggaran,</p></div>
                             <div>
                                 <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9pt; letter-spacing: -0.15px; white-space: nowrap;" x-text="signers.paNama || '-'"></p>
@@ -1716,7 +1777,7 @@
                                 <p x-text="formatNip(signers.paNip)"></p>
                             </div>
                         </div>
-                        <div class="w-1/2 p-2 flex flex-col justify-between" style="min-height: 122px;">
+                        <div class="kuitansi-ttd-cell w-1/2 py-3 px-2 flex flex-col justify-between">
                             <div>
                                 <p>Lunas Dibayar Tanggal : ............................ {{ date('Y') }}</p>
                                 <p>Bendahara Pengeluaran</p><p>BAPPELITBANG KAB. TAPIN,</p>

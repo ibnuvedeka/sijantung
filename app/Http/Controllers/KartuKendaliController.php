@@ -187,9 +187,10 @@ class KartuKendaliController extends Controller
                 return ['error' => 'Saldo tidak mencukupi untuk perubahan ini! Maksimal: Rp ' . number_format($availableBalance, 0, ',', '.')];
             }
 
-            $spjDocs = Schema::hasTable('spj_documents')
-                ? SpjDocument::where('transaksi_id', $transaksi->id)->orderBy('id', 'asc')->lockForUpdate()->get()
-                : collect();
+            $spjDocs = SpjDocument::where('transaksi_id', $transaksi->id)
+                ->orderBy('id', 'asc')
+                ->lockForUpdate()
+                ->get();
 
             $latestSpj = $spjDocs->last();
             $nominalChanged = abs($oldJumlah - $newJumlah) >= 0.01;
@@ -287,9 +288,9 @@ class KartuKendaliController extends Controller
             $transaksi = TransaksiKartuKendali::lockForUpdate()->findOrFail($id);
             $rka = Rka::lockForUpdate()->findOrFail($transaksi->rka_id);
 
-            $spjDocs = Schema::hasTable('spj_documents')
-                ? SpjDocument::where('transaksi_id', $transaksi->id)->lockForUpdate()->get()
-                : collect();
+            $spjDocs = SpjDocument::where('transaksi_id', $transaksi->id)
+                ->lockForUpdate()
+                ->get();
 
             $hasValidSpj = $spjDocs->contains(fn (SpjDocument $doc) => $doc->status === 'valid');
 
@@ -343,6 +344,17 @@ class KartuKendaliController extends Controller
             'rka' => $result['rka'],
             'rka_transaksis' => $result['rka_transaksis'],
             'spj_auto_revisi' => $result['spj_auto_revisi'],
+        ]);
+    }
+
+    public function markWithoutSpj(int $id)
+    {
+        $transaksi = TransaksiKartuKendali::findOrFail($id);
+        $transaksi->update(['template_spj' => null]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Transaksi ditandai tanpa SPJ dan dikeluarkan dari daftar tunggu.',
         ]);
     }
 

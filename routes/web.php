@@ -85,6 +85,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/kartu-kendali/{id}', [KartuKendaliController::class, 'update'])
             ->whereNumber('id')
             ->name('kartukendali.update');
+        Route::patch('/kartu-kendali/{id}/without-spj', [KartuKendaliController::class, 'markWithoutSpj'])
+            ->whereNumber('id')
+            ->name('kartukendali.withoutSpj');
         Route::delete('/kartu-kendali/{id}', [KartuKendaliController::class, 'destroy'])
             ->whereNumber('id')
             ->name('kartukendali.destroy');

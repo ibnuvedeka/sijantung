@@ -43,7 +43,7 @@ class SpjTemplateController extends Controller
             'updated_at',
         ])
             ->with([
-                'transaksi:id,rka_id,tanggal,kode,uraian,template_spj,jumlah,sisa_akhir',
+                'transaksi:id,rka_id,tanggal,kode,uraian,ssh_usage,template_spj,jumlah,sisa_akhir',
                 'rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa',
                 'creator:id,name',
                 'verifier:id,name',
@@ -65,11 +65,14 @@ class SpjTemplateController extends Controller
             'tanggal',
             'kode',
             'uraian',
+            'ssh_usage',
             'template_spj',
             'jumlah',
             'sisa_akhir',
         ])
             ->with('rka:id,tahun_anggaran,program,kegiatan,sub_kegiatan,kode,nama,pagu,sisa')
+            ->whereNotNull('template_spj')
+            ->where('template_spj', '!=', '')
             ->when(! empty($documentedTrxIds), fn ($query) => $query->whereNotIn('id', $documentedTrxIds))
             ->orderByDesc('tanggal')
             ->orderByDesc('id')

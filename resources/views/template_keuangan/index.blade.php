@@ -224,7 +224,7 @@
                     <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
-                    <span>Semua transaksi Kartu Kendali sudah memiliki dokumen SPJ.</span>
+                    <span>Semua transaksi Kartu Kendali yang memerlukan SPJ sudah memiliki arsip SPJ.</span>
                 </div>
             </template>
 
@@ -269,7 +269,7 @@
                                         <th class="py-2.5 px-3">Uraian Singkat</th>
                                         <th class="py-2.5 px-3 text-right w-36">Nominal Realisasi</th>
                                         <th class="py-2.5 px-3 w-48">Rekomendasi Template</th>
-                                        <th class="py-2.5 px-3 text-right w-32">Aksi</th>
+                                        <th class="py-2.5 px-3 text-right w-48">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -295,11 +295,20 @@
                                                       x-text="templateLabels[detectSpjTemplateForPendingTrx(trx)] || detectSpjTemplateForPendingTrx(trx)"></span>
                                             </td>
                                             <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                                                <a :href="getCreateSpjFromTrxUrl(trx)" wire:navigate
-                                                   class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] shadow-xs transition-colors">
-                                                    <span>Buat SPJ</span>
-                                                    <span>&rarr;</span>
-                                                </a>
+                                                <div class="inline-flex items-center justify-end gap-1.5">
+                                                    <a :href="getCreateSpjFromTrxUrl(trx)" wire:navigate
+                                                       class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#001F5B] hover:bg-[#001744] text-white dark:bg-[#FFC000] dark:hover:bg-[#e6ad00] dark:text-[#001F5B] shadow-xs transition-colors">
+                                                        <span>Buat SPJ</span>
+                                                        <span>&rarr;</span>
+                                                    </a>
+                                                    @if($canMutateSpj)
+                                                        <button type="button" @click="dismissPendingTrx(trx)"
+                                                                title="Tandai transaksi ini tidak memerlukan dokumen SPJ (data Kartu Kendali tidak dihapus)"
+                                                                class="inline-flex items-center px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-800 dark:hover:text-white transition-colors">
+                                                            Tanpa SPJ
+                                                        </button>
+                                                    @endif
+                                                </div>
                                             </td>
                                         </tr>
                                     </template>
@@ -1088,6 +1097,7 @@
         const publicAssetBase = @json(rtrim(asset(''), '/') . '/');
         const duplicateUrlTemplate = @json(route('spj_documents.duplicate', ['spjDocument' => '__ID__']));
         const deleteUrlTemplate = @json(route('spj_documents.destroy', ['spjDocument' => '__ID__']));
+        const markWithoutSpjUrlTemplate = @json(route('kartukendali.withoutSpj', ['id' => '__ID__']));
         const rekananStoreUrl = @json(route('master_spj.rekanan.store'));
         const rekananUpdateUrlTpl = @json(route('master_spj.rekanan.update', ['rekananSpj' => '__ID__']));
         const rekananDeleteUrlTpl = @json(route('master_spj.rekanan.destroy', ['rekananSpj' => '__ID__']));
@@ -1106,7 +1116,7 @@
             templateRoutes: @json($routes),
             documents: @json($docs),
             pendingTransaksis: @json($pendingTrxList),
-            pendingPanelOpen: true,
+            pendingPanelOpen: false,
 
             filterTemplate: '',
             filterStatus: '',
@@ -1561,6 +1571,30 @@
                 }
             },
 
+            async dismissPendingTrx(trx) {
+                if (!trx || !trx.id) return;
+                if (!confirm(`Tandai transaksi "${trx.uraian || trx.kode || ('#' + trx.id)}" sebagai tanpa SPJ? Data realisasi dan saldo Kartu Kendali tidak akan dihapus.`)) return;
+                try {
+                    const url = markWithoutSpjUrlTemplate.replace('__ID__', String(trx.id));
+                    const res = await fetch(url, {
+                        method: 'PATCH',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': this.csrfToken,
+                        },
+                    });
+                    const json = await res.json().catch(() => ({}));
+                    if (res.ok && json.success) {
+                        this.pendingTransaksis = this.pendingTransaksis.filter(t => Number(t.id) !== Number(trx.id));
+                        this.notify(json.message || 'Transaksi ditandai tanpa SPJ dan dikeluarkan dari daftar tunggu.');
+                    } else {
+                        this.notify(json.message || 'Gagal menandai transaksi tanpa SPJ.', 'error');
+                    }
+                } catch (e) {
+                    this.notify('Terjadi kesalahan jaringan.', 'error');
+                }
+            },
+
             async deleteDoc(doc) {
                 if (!confirm(`Hapus arsip dokumen SPJ "${doc.nomor_spj || '(Tanpa Nomor)'}"? Transaksi Kartu Kendali asalnya tidak akan terhapus.`)) return;
                 try {
@@ -1575,6 +1609,21 @@
                     const json = await res.json().catch(() => ({}));
                     if (res.ok && json.success) {
                         this.documents = this.documents.filter(d => Number(d.id) !== Number(doc.id));
+                        if (doc.transaksi && doc.transaksi.template_spj && String(doc.transaksi.template_spj).trim() !== '') {
+                            const trxId = Number(doc.transaksi_id || doc.transaksi.id);
+                            const stillDocumented = this.documents.some(d => Number(d.transaksi_id) === trxId);
+                            const alreadyPending = this.pendingTransaksis.some(t => Number(t.id) === trxId);
+                            if (!stillDocumented && !alreadyPending) {
+                                const restoredTrx = {
+                                    ...doc.transaksi,
+                                    rka: doc.rka || doc.transaksi.rka || null,
+                                };
+                                this.pendingTransaksis = [restoredTrx, ...this.pendingTransaksis].sort((a, b) => {
+                                    const dateCmp = String(b.tanggal || '').localeCompare(String(a.tanggal || ''));
+                                    return dateCmp !== 0 ? dateCmp : (Number(b.id) - Number(a.id));
+                                });
+                            }
+                        }
                         this.notify(json.message || 'Arsip dokumen SPJ berhasil dihapus.');
                     } else {
                         this.notify(json.message || 'Gagal menghapus dokumen SPJ.', 'error');
