@@ -63,6 +63,19 @@
             box-sizing: border-box;
         }
 
+        .lampiran-table {
+            width: 100%;
+            max-width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+        .lampiran-table th,
+        .lampiran-table td {
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            box-sizing: border-box;
+        }
+
         @media print {
             ::-webkit-scrollbar { display: none !important; }
             * { scrollbar-width: none !important; }
@@ -160,11 +173,11 @@
                 page-break-before: always !important;
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 297mm !important;
+                width: 100% !important;
                 max-width: 100% !important;
                 min-height: auto !important;
                 height: auto !important;
-                padding: 6mm 8mm 6mm 8mm !important;
+                padding: 6mm 7mm 6mm 7mm !important;
                 box-sizing: border-box !important;
             }
 
@@ -309,6 +322,7 @@
                         nama: 'Rina Kusuma, S.Sos., M.A.',
                         instansi: 'Bappelitbang Kabupaten Tapin',
                         nipNik: '198807122014032002',
+                        npwp: '',
                         bank: 'Bank Kalsel',
                         noRek: '0060328011223',
                         volume: 1,
@@ -332,6 +346,8 @@
 
                 printing: false,
                 savingDraft: false,
+                showRekeningInTandaTerima: false,
+                showAllSignersInTandaTerima: false,
                 draftStatus: '',
                 draftStatusType: 'success',
                 spjDocId: initialSpjDoc?.id || null,
@@ -534,6 +550,7 @@
                             nama: '',
                             instansi: '',
                             nipNik: '',
+                            npwp: '',
                             bank: 'Bank Kalsel',
                             noRek: '',
                             volume: vol,
@@ -593,6 +610,7 @@
                             nama: 'Nama Moderator',
                             instansi: '-',
                             nipNik: '-',
+                            npwp: '',
                             bank: 'Bank Kalsel',
                             noRek: '-',
                             tarifPph: this.defaultTarifPph,
@@ -623,6 +641,8 @@
                         tglKuitansi: this.tglKuitansi,
                         defaultTarifPph: Number(this.defaultTarifPph) || 0,
                         keperluan: this.keperluan,
+                        showRekeningInTandaTerima: Boolean(this.showRekeningInTandaTerima),
+                        showAllSignersInTandaTerima: Boolean(this.showAllSignersInTandaTerima),
                         penerimas: (this.penerimas || []).map(row => ({ ...row })),
                         signers: { ...this.signers },
                     };
@@ -640,12 +660,19 @@
                             this[k] = p[k];
                         }
                     });
+                    if (typeof p.showRekeningInTandaTerima === 'boolean') {
+                        this.showRekeningInTandaTerima = p.showRekeningInTandaTerima;
+                    }
+                    if (typeof p.showAllSignersInTandaTerima === 'boolean') {
+                        this.showAllSignersInTandaTerima = p.showAllSignersInTandaTerima;
+                    }
                     if (Array.isArray(p.penerimas) && p.penerimas.length > 0) {
                         this.penerimas = p.penerimas.map(row => ({
                             peran: row.peran ?? 'Moderator',
                             nama: row.nama ?? '',
                             instansi: row.instansi ?? '',
                             nipNik: row.nipNik ?? '',
+                            npwp: row.npwp ?? '',
                             bank: row.bank ?? 'Bank Kalsel',
                             noRek: row.noRek ?? '',
                             volume: Number(row.volume) || 1,
@@ -795,6 +822,7 @@
                         nama: '',
                         instansi: '',
                         nipNik: '',
+                        npwp: '',
                         bank: 'Bank Kalsel',
                         noRek: '',
                         volume: 1,
@@ -864,6 +892,7 @@
                     row.nama = r.nama_pimpinan || r.nama_rekanan || row.nama;
                     row.instansi = r.jabatan_instansi || r.nama_rekanan || row.instansi;
                     row.nipNik = r.nik_nip || '';
+                    row.npwp = r.npwp || '';
                     row.bank = r.nama_bank || 'Bank Kalsel';
                     row.noRek = r.nomor_rekening || '';
                     row.tarifPph = this.calcPph21FromMaster(r);
@@ -1173,6 +1202,17 @@
                     </div>
                 </div>
 
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" x-model="showRekeningInTandaTerima" class="rounded border-slate-300 text-[#001F5B] focus:ring-0">
+                        <span>Tampilkan kolom Rekening / Bank / NPWP / NIK di Tanda Terima</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input type="checkbox" x-model="showAllSignersInTandaTerima" class="rounded border-slate-300 text-[#001F5B] focus:ring-0">
+                        <span>Tampilkan 3 Pejabat (PPTK, PA, Bendahara) di Tanda Terima</span>
+                    </label>
+                </div>
+
                 <div class="space-y-3">
                     <template x-for="(p, idx) in penerimas" :key="idx">
                         <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 space-y-2.5">
@@ -1213,6 +1253,11 @@
                                 <div>
                                     <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">NIP / NIK</label>
                                     <input type="text" x-model="p.nipNik" placeholder="NIP / NIK"
+                                           class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">NPWP</label>
+                                    <input type="text" x-model="p.npwp" placeholder="NPWP"
                                            class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
                                 </div>
                                 <div>
@@ -1435,7 +1480,7 @@
                     <h3 class="text-xl font-bold inline-block border-b-2 border-black tracking-widest uppercase">KUITANSI</h3>
                 </div>
 
-                <table class="w-full text-[10.5pt] mb-3 leading-normal">
+                <table class="w-full text-[10.5pt] mb-2.5 leading-snug">
                     <tr>
                         <td class="w-40 align-top">Sudah terima dari</td>
                         <td class="w-3 align-top">:</td>
@@ -1449,18 +1494,67 @@
                     <tr>
                         <td class="align-top">Untuk keperluan</td>
                         <td class="align-top">:</td>
-                        <td class="text-justify" x-text="keperluan || '-'"></td>
+                        <td class="align-top">
+                            <div class="text-justify" x-text="keperluan || '-'"></div>
+                            <template x-if="penerimas && penerimas.length > 0">
+                                <table class="w-full mt-1 text-[10pt] leading-snug border-collapse">
+                                    <tbody>
+                                        <template x-for="(p, idx) in penerimas" :key="'kw-mod-' + idx">
+                                            <tr :class="idx === penerimas.length - 1 ? 'border-b border-black' : ''">
+                                                <td class="w-3 align-top py-0.5">-</td>
+                                                <td class="align-top py-0.5 pr-2">
+                                                    <span x-text="(p.peran || 'Moderator') + (penerimas.length === 1 ? ' 1 orang' : (' ' + (idx + 1) + ' (' + (p.nama || '-') + ')'))"></span>
+                                                    <span x-text="' (' + formatRupiah(p.honorSatuan) + '*' + (Number(p.volume) || 0) + ' kegiatan)'"></span>
+                                                </td>
+                                                <td class="w-32 align-top py-0.5 whitespace-nowrap">
+                                                    <div class="flex justify-between gap-2">
+                                                        <span>Rp</span>
+                                                        <span class="text-right" x-text="formatRupiah(calcBruto(p))"></span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr>
+                                            <td colspan="2" class="text-center pt-0.5">Jumlah</td>
+                                            <td class="w-32 pt-0.5 whitespace-nowrap">
+                                                <div class="flex justify-between gap-2">
+                                                    <span>Rp</span>
+                                                    <span class="text-right" x-text="formatRupiah(totalBruto)"></span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </template>
+                        </td>
                     </tr>
-                    <tr><td colspan="3" class="h-1.5"></td></tr>
+                    <tr><td colspan="3" class="h-1"></td></tr>
                     <tr>
-                        <td class="align-top">Nama Penerima</td>
+                        <td class="align-top">Nama Rekening</td>
                         <td class="align-top">:</td>
                         <td x-text="penerimas.length === 1 ? (penerimas[0].nama || '-') : (penerimas.length + ' Orang (Daftar Tanda Terima Terlampir)')"></td>
                     </tr>
                     <tr>
                         <td class="align-top">Nomor Rekening</td>
                         <td class="align-top">:</td>
-                        <td x-text="penerimas.length === 1 ? ((penerimas[0].noRek || '-') + ' (' + (penerimas[0].bank || '-') + ')') : 'Sesuai Daftar Tanda Terima Terlampir'"></td>
+                        <td x-text="penerimas.length === 1 ? (penerimas[0].noRek || '-') : 'Terlampir'"></td>
+                    </tr>
+                    <tr>
+                        <td class="align-top">Nama Bank</td>
+                        <td class="align-top">:</td>
+                        <td x-text="penerimas.length === 1 ? (penerimas[0].bank || '-') : 'Terlampir'"></td>
+                    </tr>
+                    <tr>
+                        <td class="align-top">NPWP</td>
+                        <td class="align-top">:</td>
+                        <td x-text="penerimas.length === 1 ? (penerimas[0].npwp || '-') : 'Terlampir'"></td>
+                    </tr>
+                    <tr>
+                        <td class="align-top">NIK</td>
+                        <td class="align-top">:</td>
+                        <td x-text="penerimas.length === 1 ? (penerimas[0].nipNik || '-') : 'Terlampir'"></td>
                     </tr>
                 </table>
 
@@ -1537,12 +1631,12 @@
                                     </tr>
                                 </template>
                                 <tr>
-                                    <td colspan="2" class="pt-2 pr-2 font-semibold uppercase">JUMLAH BERSIH</td>
-                                    <td class="pt-2 text-center font-semibold">:</td>
-                                    <td class="pt-2 pl-2 font-semibold">
+                                    <td colspan="2" class="pt-2 pr-2 font-bold uppercase">JUMLAH BERSIH</td>
+                                    <td class="pt-2 text-center font-bold">:</td>
+                                    <td class="pt-2 pl-2 font-bold">
                                         <div class="flex justify-between gap-2">
                                             <span>Rp</span>
-                                            <span class="text-right" x-text="formatRupiah(totalBersih)"></span>
+                                            <span class="text-right font-bold" x-text="formatRupiah(totalBersih)"></span>
                                         </div>
                                     </td>
                                 </tr>
@@ -1573,7 +1667,6 @@
                             <div>
                                 <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
                                 <p>Yang Menerima :</p>
-                                <p class="text-[9pt]" x-text="penerimas.length === 1 ? (penerimas[0].peran || 'Moderator / MC') : 'Daftar Penerima Terlampir'"></p>
                             </div>
                             <div>
                                 <p class="font-bold underline decoration-1 underline-offset-2" x-text="penerimas.length === 1 ? (penerimas[0].nama || '-') : 'Daftar Penerima Terlampir'"></p>
@@ -1614,94 +1707,76 @@
 
             <!-- HALAMAN 2: DAFTAR TANDA TERIMA HONORARIUM MODERATOR / MC -->
             <div class="f4-landscape relative mt-10 print:mt-0 page-break text-[9.5pt]">
-                <div class="text-center font-bold mb-3 mt-0.5 leading-snug">
+                <div class="text-center font-bold mb-4 mt-0.5 leading-snug">
                     <div class="text-[10.5pt] uppercase">TANDA TERIMA BELANJA HONORARIUM NARASUMBER ATAU PEMBAHAS, MODERATOR, PEMBAWA ACARA, DAN PANITIA</div>
                     <div class="text-[10.5pt] uppercase">UNTUK MODERATOR / PEMBAWA ACARA</div>
-                    <div class="text-[10pt] mt-0.5" x-text="namaAcara || selectedSubKegiatan || '-'"></div>
+                    <div class="text-[10pt] mt-0.5"
+                         x-text="((namaAcara || selectedSubKegiatan || '-').trim().toLowerCase().startsWith('kegiatan ') ? (namaAcara || selectedSubKegiatan || '-') : ('Kegiatan ' + (namaAcara || selectedSubKegiatan || '-')))"></div>
                 </div>
 
-                <table class="w-full mb-2.5 text-[8.5pt] leading-tight">
-                    <tr>
-                        <td class="w-32 align-top font-semibold">Tanggal Pelaksanaan</td>
-                        <td class="w-2 align-top">:</td>
-                        <td class="align-top" x-text="formatTanggal(tglAcara)"></td>
-                        <td class="w-20 align-top font-semibold">Tempat</td>
-                        <td class="w-2 align-top">:</td>
-                        <td class="align-top" x-text="tempatAcara || '-'"></td>
-                    </tr>
-                    <tr>
-                        <td class="align-top font-semibold">Surat Tugas / Penunjukan</td>
-                        <td class="align-top">:</td>
-                        <td colspan="4" class="align-top">
-                            Nomor <span class="font-medium" x-text="noSuratTugas || '-'"></span>,
-                            Tanggal <span x-text="formatTanggal(tglSuratTugas)"></span>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="align-top font-semibold">Sub Kegiatan / Rek.</td>
-                        <td class="align-top">:</td>
-                        <td colspan="4" class="align-top" x-text="(selectedSubKegiatan || '-') + ' (' + kodeRekening + ')'"></td>
-                    </tr>
-                </table>
-
-                <table class="w-full border-collapse border border-black mb-4 text-[9pt] leading-tight" style="table-layout: fixed;">
+                <table class="lampiran-table border border-black mb-4"
+                       :class="showRekeningInTandaTerima ? 'text-[8pt] leading-tight' : 'text-[8.5pt] leading-snug'">
                     <thead>
                         <tr class="text-center bg-white">
-                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" style="width: 3%;">No.</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 12.5%;">N A M A</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">INSTANSI/JABATAN</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 7.5%;">HONORARIUM</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 9.5%;">HONOR PER KEGIATAN</th>
-                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" style="width: 4.5%;">JUMLAH KEGIATAN</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">JUMLAH</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 8.5%;">PPh (21)</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">JUMLAH DITERIMA</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 16.5%;">NOMOR REKENING / NAMA BANK</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 6.5%;">Tanda Tangan</th>
+                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 3.5%;' : 'width: 3.5%;'">No.</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 11.5%;' : 'width: 17%;'">N A M A</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 11%;' : 'width: 17.5%;'">INSTANSI / JABATAN</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 9.5%;' : 'width: 10.5%;'">HONORARIUM</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 8.5%;' : 'width: 9.5%;'">HONOR PER KEGIATAN</th>
+                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 7%;' : 'width: 7%;'">JUMLAH KEGIATAN</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 8.5%;' : 'width: 9.5%;'">JUMLAH</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 8%;' : 'width: 8.5%;'">PPh (21)</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 9%;' : 'width: 9.5%;'">JUMLAH DITERIMA</th>
+                            <template x-if="showRekeningInTandaTerima">
+                                <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 16.5%;">NOMOR REKENING / NAMA BANK</th>
+                            </template>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 7%;' : 'width: 7.5%;'">Tanda Tangan</th>
                         </tr>
                     </thead>
                     <tbody>
                         <template x-for="(p, idx) in penerimas" :key="'mod-row-' + idx">
                             <tr>
-                                <td class="border border-black px-1 py-1 text-center align-top" x-text="(idx + 1) + '.'"></td>
-                                <td class="border border-black px-1 py-1 align-top break-words font-semibold" x-text="p.nama || '-'"></td>
-                                <td class="border border-black px-1 py-1 align-top break-words" x-text="p.instansi || '-'"></td>
-                                <td class="border border-black px-1 py-1 text-center align-top break-words uppercase font-medium" x-text="p.peran || 'MODERATOR'"></td>
-                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap">
+                                <td class="border border-black px-1 py-1.5 text-center align-middle" x-text="(idx + 1) + '.'"></td>
+                                <td class="border border-black px-1.5 py-1.5 align-middle break-words" x-text="p.nama || '-'"></td>
+                                <td class="border border-black px-1.5 py-1.5 text-center align-middle break-words" x-text="p.instansi || '-'"></td>
+                                <td class="border border-black px-1 py-1.5 text-center align-middle uppercase text-[8pt]" style="overflow-wrap: normal;" x-text="p.peran || 'MODERATOR'"></td>
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
                                     <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRupiah(p.honorSatuan)"></span>
                                     </div>
                                 </td>
-                                <td class="border border-black px-1 py-1 text-center align-top" x-text="Number(p.volume) || 0"></td>
-                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap font-medium">
+                                <td class="border border-black px-1 py-1.5 text-center align-middle" x-text="Number(p.volume) || 0"></td>
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
                                     <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRupiah(calcBruto(p))"></span>
                                     </div>
                                 </td>
-                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap">
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
                                     <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRpDash(calcPajak(p))"></span>
                                     </div>
                                 </td>
-                                <td class="border border-black px-1 py-1 align-top whitespace-nowrap font-bold">
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
                                     <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRupiah(calcBersih(p))"></span>
                                     </div>
                                 </td>
-                                <td class="border border-black px-1 py-1 align-top">
-                                    <table class="w-full border-collapse text-[8pt] leading-tight">
-                                        <tr><td class="w-12 align-top whitespace-nowrap">No. Rek</td><td class="w-2 align-top">:</td><td class="align-top break-all" x-text="p.noRek || '-'"></td></tr>
-                                        <tr><td class="align-top whitespace-nowrap">Bank</td><td class="align-top">:</td><td class="align-top break-words" x-text="p.bank || '-'"></td></tr>
-                                        <tr><td class="align-top whitespace-nowrap">a.n.</td><td class="align-top">:</td><td class="align-top break-words" x-text="p.nama || '-'"></td></tr>
-                                        <tr><td class="align-top whitespace-nowrap">NPWP</td><td class="align-top">:</td><td class="align-top break-all" x-text="p.npwp || '-'"></td></tr>
-                                        <tr><td class="align-top whitespace-nowrap">NIK</td><td class="align-top">:</td><td class="align-top break-all" x-text="p.nipNik || '-'"></td></tr>
-                                    </table>
-                                </td>
-                                <td class="border border-black px-1 py-1 align-top text-left" style="height: 52px;">
+                                <template x-if="showRekeningInTandaTerima">
+                                    <td class="border border-black px-1 py-1 align-top">
+                                        <table class="w-full border-collapse text-[7.5pt] leading-tight">
+                                            <tr><td class="w-11 align-top whitespace-nowrap">No. Rek</td><td class="w-2 align-top">:</td><td class="align-top break-all" x-text="p.noRek || '-'"></td></tr>
+                                            <tr><td class="align-top whitespace-nowrap">Bank</td><td class="align-top">:</td><td class="align-top break-words" x-text="p.bank || '-'"></td></tr>
+                                            <tr><td class="align-top whitespace-nowrap">a.n.</td><td class="align-top">:</td><td class="align-top break-words" x-text="p.nama || '-'"></td></tr>
+                                            <tr><td class="align-top whitespace-nowrap">NPWP</td><td class="align-top">:</td><td class="align-top break-all" x-text="p.npwp || '-'"></td></tr>
+                                            <tr><td class="align-top whitespace-nowrap">NIK</td><td class="align-top">:</td><td class="align-top break-all" x-text="p.nipNik || '-'"></td></tr>
+                                        </table>
+                                    </td>
+                                </template>
+                                <td class="border border-black px-1.5 py-1.5 align-middle text-left" style="height: 54px; min-height: 54px;">
                                     <span x-text="(idx + 1) + '.'"></span>
                                 </td>
                             </tr>
@@ -1709,55 +1784,63 @@
                     </tbody>
                     <tfoot>
                         <tr class="font-bold">
-                            <td colspan="6" class="border border-black px-1.5 py-1 text-center uppercase">TOTAL</td>
-                            <td class="border border-black px-1 py-1 whitespace-nowrap">
+                            <td colspan="6" class="border border-black px-1.5 py-1.5 text-center uppercase">TOTAL</td>
+                            <td class="border border-black px-1 py-1.5 whitespace-nowrap">
                                 <div class="flex justify-between gap-0.5">
                                     <span>Rp</span>
                                     <span class="text-right" x-text="formatRupiah(totalBruto)"></span>
                                 </div>
                             </td>
-                            <td class="border border-black px-1 py-1 whitespace-nowrap">
+                            <td class="border border-black px-1 py-1.5 whitespace-nowrap">
                                 <div class="flex justify-between gap-0.5">
                                     <span>Rp</span>
                                     <span class="text-right" x-text="formatRpDash(totalPajak)"></span>
                                 </div>
                             </td>
-                            <td class="border border-black px-1 py-1 whitespace-nowrap">
+                            <td class="border border-black px-1 py-1.5 whitespace-nowrap">
                                 <div class="flex justify-between gap-0.5">
                                     <span>Rp</span>
                                     <span class="text-right" x-text="formatRupiah(totalBersih)"></span>
                                 </div>
                             </td>
-                            <td colspan="2" class="border border-black px-1 py-1"></td>
-                        </tr>
-                        <tr>
-                            <td colspan="11" class="border border-black px-1.5 py-1 text-left italic">
-                                Terbilang (Bruto) : <span class="font-semibold" x-text="totalBrutoTerbilang"></span>
-                            </td>
+                            <td :colspan="showRekeningInTandaTerima ? 2 : 1" class="border border-black px-1 py-1.5"></td>
                         </tr>
                     </tfoot>
                 </table>
 
-                <div class="grid gap-2 pt-4 text-center text-[9.5pt]" style="grid-template-columns: 1fr 1.55fr 1fr;">
-                    <div>
-                        <p>Mengetahui,</p>
-                        <p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.pptkNama || '-'"></p>
-                        <p x-text="formatNip(signers.pptkNip)"></p>
+                <template x-if="!showAllSignersInTandaTerima">
+                    <div class="pt-4">
+                        <div class="w-72 ml-16 text-center text-[10pt]">
+                            <p>Mengetahui :</p>
+                            <p class="mb-14">PPTK</p>
+                            <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" x-text="signers.pptkNama || '-'"></p>
+                            <p x-text="formatNip(signers.pptkNip)"></p>
+                        </div>
                     </div>
-                    <div>
-                        <p>Menyetujui,</p>
-                        <p class="mb-14">Pengguna Anggaran,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.paNama || '-'"></p>
-                        <p x-text="formatNip(signers.paNip)"></p>
+                </template>
+
+                <template x-if="showAllSignersInTandaTerima">
+                    <div class="grid gap-2 pt-4 text-center text-[9.5pt]" style="grid-template-columns: 1fr 1.55fr 1fr;">
+                        <div>
+                            <p>Mengetahui,</p>
+                            <p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
+                            <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.pptkNama || '-'"></p>
+                            <p x-text="formatNip(signers.pptkNip)"></p>
+                        </div>
+                        <div>
+                            <p>Menyetujui,</p>
+                            <p class="mb-14">Pengguna Anggaran,</p>
+                            <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.paNama || '-'"></p>
+                            <p x-text="formatNip(signers.paNip)"></p>
+                        </div>
+                        <div>
+                            <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
+                            <p class="mb-14">Bendahara Pengeluaran,</p>
+                            <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.bendaharaNama || '-'"></p>
+                            <p x-text="formatNip(signers.bendaharaNip)"></p>
+                        </div>
                     </div>
-                    <div>
-                        <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
-                        <p class="mb-14">Bendahara Pengeluaran,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2 whitespace-nowrap" style="font-size: 9.5pt; white-space: nowrap;" x-text="signers.bendaharaNama || '-'"></p>
-                        <p x-text="formatNip(signers.bendaharaNip)"></p>
-                    </div>
-                </div>
+                </template>
             </div>
                 </div>
             </div>

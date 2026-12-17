@@ -63,6 +63,19 @@
             box-sizing: border-box;
         }
 
+        .lampiran-table {
+            width: 100%;
+            max-width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+        .lampiran-table th,
+        .lampiran-table td {
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            box-sizing: border-box;
+        }
+
         @media print {
             ::-webkit-scrollbar { display: none !important; }
             * { scrollbar-width: none !important; }
@@ -160,11 +173,11 @@
                 page-break-before: always !important;
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 297mm !important;
+                width: 100% !important;
                 max-width: 100% !important;
                 min-height: auto !important;
                 height: auto !important;
-                padding: 6mm 8mm 6mm 8mm !important;
+                padding: 6mm 7mm 6mm 7mm !important;
                 box-sizing: border-box !important;
             }
 
@@ -1770,24 +1783,23 @@
                          x-text="((judulKegiatan || selectedSubKegiatan || '-').trim().toLowerCase().startsWith('kegiatan ') ? (judulKegiatan || selectedSubKegiatan || '-') : ('Kegiatan ' + (judulKegiatan || selectedSubKegiatan || '-')))"></div>
                 </div>
 
-                <table class="w-full border-collapse border border-black mb-4"
-                       :class="showRekeningInTandaTerima ? 'text-[9pt] leading-tight' : 'text-[9.5pt] leading-snug'"
-                       style="table-layout: fixed;">
+                <table class="lampiran-table border border-black mb-4"
+                       :class="showRekeningInTandaTerima ? 'text-[8pt] leading-tight' : 'text-[8.5pt] leading-snug'">
                     <thead>
                         <tr class="text-center bg-white">
-                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 3%;' : 'width: 3.5%;'">No.</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 12.5%;' : 'width: 17%;'">N A M A</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 10.5%;' : 'width: 18%;'">INSTANSI/JABATAN</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 7.5%;' : 'width: 10%;'">HONORARIUM</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 9.5%;' : 'width: 9.5%;'">HONOR PER JAM</th>
-                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 4.5%;' : 'width: 6%;'">JUMLAH JAM</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 10.5%;' : 'width: 10%;'">JUMLAH</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 8.5%;' : 'width: 8%;'">PPh (21)</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 10.5%;' : 'width: 10%;'">JUMLAH DITERIMA</th>
+                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 3.5%;' : 'width: 3.5%;'">No.</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 11.5%;' : 'width: 17%;'">N A M A</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 11%;' : 'width: 17.5%;'">INSTANSI / JABATAN</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 9.5%;' : 'width: 10.5%;'">HONORARIUM</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 8.5%;' : 'width: 9.5%;'">HONOR PER JAM</th>
+                            <th class="border border-black px-0.5 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 7%;' : 'width: 7%;'">JUMLAH JAM</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 8.5%;' : 'width: 9.5%;'">JUMLAH</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 8%;' : 'width: 8.5%;'">PPh (21)</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 9%;' : 'width: 9.5%;'">JUMLAH DITERIMA</th>
                             <template x-if="showRekeningInTandaTerima">
                                 <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 16.5%;">NOMOR REKENING / NAMA BANK</th>
                             </template>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 6.5%;' : 'width: 8%;'">Tanda Tangan</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" :style="showRekeningInTandaTerima ? 'width: 7%;' : 'width: 7.5%;'">Tanda Tangan</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -1796,36 +1808,36 @@
                                 <td class="border border-black px-1 py-1.5 text-center align-middle" x-text="(idx + 1) + '.'"></td>
                                 <td class="border border-black px-1.5 py-1.5 align-middle break-words" x-text="ns.nama || '-'"></td>
                                 <td class="border border-black px-1.5 py-1.5 text-center align-middle break-words" x-text="ns.instansi || '-'"></td>
-                                <td class="border border-black px-1 py-1.5 text-center align-middle break-words uppercase" x-text="jenisPeran || 'NARASUMBER'"></td>
-                                <td class="border border-black px-1.5 py-1.5 align-middle whitespace-nowrap">
-                                    <div class="flex justify-between gap-1">
+                                <td class="border border-black px-1 py-1.5 text-center align-middle uppercase text-[8pt]" style="overflow-wrap: normal;" x-text="jenisPeran || 'NARASUMBER'"></td>
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
+                                    <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRupiah(ns.honorSatuan)"></span>
                                     </div>
                                 </td>
                                 <td class="border border-black px-1 py-1.5 text-center align-middle" x-text="Number(ns.volume) || 0"></td>
-                                <td class="border border-black px-1.5 py-1.5 align-middle whitespace-nowrap">
-                                    <div class="flex justify-between gap-1">
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
+                                    <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRupiah(calcBruto(ns))"></span>
                                     </div>
                                 </td>
-                                <td class="border border-black px-1.5 py-1.5 align-middle whitespace-nowrap">
-                                    <div class="flex justify-between gap-1">
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
+                                    <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRpDash(calcPajak(ns))"></span>
                                     </div>
                                 </td>
-                                <td class="border border-black px-1.5 py-1.5 align-middle whitespace-nowrap">
-                                    <div class="flex justify-between gap-1">
+                                <td class="border border-black px-1 py-1.5 align-middle whitespace-nowrap">
+                                    <div class="flex justify-between gap-0.5">
                                         <span>Rp</span>
                                         <span class="text-right" x-text="formatRupiah(calcBersih(ns))"></span>
                                     </div>
                                 </td>
                                 <template x-if="showRekeningInTandaTerima">
                                     <td class="border border-black px-1 py-1 align-top">
-                                        <table class="w-full border-collapse text-[8pt] leading-tight">
-                                            <tr><td class="w-12 align-top whitespace-nowrap">No. Rek</td><td class="w-2 align-top">:</td><td class="align-top break-all" x-text="ns.noRek || '-'"></td></tr>
+                                        <table class="w-full border-collapse text-[7.5pt] leading-tight">
+                                            <tr><td class="w-11 align-top whitespace-nowrap">No. Rek</td><td class="w-2 align-top">:</td><td class="align-top break-all" x-text="ns.noRek || '-'"></td></tr>
                                             <tr><td class="align-top whitespace-nowrap">Bank</td><td class="align-top">:</td><td class="align-top break-words" x-text="ns.bank || '-'"></td></tr>
                                             <tr><td class="align-top whitespace-nowrap">a.n.</td><td class="align-top">:</td><td class="align-top break-words" x-text="ns.nama || '-'"></td></tr>
                                             <tr><td class="align-top whitespace-nowrap">NPWP</td><td class="align-top">:</td><td class="align-top break-all" x-text="ns.npwp || '-'"></td></tr>

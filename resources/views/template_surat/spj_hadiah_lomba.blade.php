@@ -63,6 +63,19 @@
             box-sizing: border-box;
         }
 
+        .lampiran-table {
+            width: 100%;
+            max-width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+        .lampiran-table th,
+        .lampiran-table td {
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            box-sizing: border-box;
+        }
+
         @media print {
             ::-webkit-scrollbar { display: none !important; }
             * { scrollbar-width: none !important; }
@@ -160,11 +173,11 @@
                 page-break-before: always !important;
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 297mm !important;
+                width: 100% !important;
                 max-width: 100% !important;
                 min-height: auto !important;
                 height: auto !important;
-                padding: 6mm 8mm 6mm 8mm !important;
+                padding: 6mm 7mm 6mm 7mm !important;
                 box-sizing: border-box !important;
             }
 
@@ -1625,17 +1638,17 @@
                     <tr><td class="align-top font-semibold">Sub Kegiatan / Rek.</td><td class="align-top">:</td><td colspan="4" class="align-top" x-text="(selectedSubKegiatan || '-') + ' (' + kodeRekening + ')'"></td></tr>
                 </table>
 
-                <table class="w-full border-collapse border border-black mb-4 text-[9pt] leading-tight" style="table-layout: fixed;">
+                <table class="lampiran-table border border-black mb-4 text-[8.5pt] leading-snug">
                     <thead>
                         <tr class="text-center bg-white">
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 4%;">No.</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 14%;">N A M A</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 13%;">INSTANSI/KATEGORI</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 9.5%;">PERINGKAT</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 11%;">JUMLAH</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10%;">PAJAK (PPh)</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 11%;">JUMLAH DITERIMA</th>
-                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 19.5%;">NOMOR REKENING / NAMA BANK</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 3.5%;">No.</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 14.5%;">N A M A</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 13.5%;">INSTANSI / KATEGORI</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10%;">PERINGKAT</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">JUMLAH</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 9.5%;">PAJAK (PPh)</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 10.5%;">JUMLAH DITERIMA</th>
+                            <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 20%;">NOMOR REKENING / NAMA BANK</th>
                             <th class="border border-black px-1 py-1.5 font-bold uppercase" style="width: 8%;">Tanda Tangan</th>
                         </tr>
                     </thead>
@@ -1668,8 +1681,8 @@
                                     </div>
                                 </td>
                                 <td class="border border-black px-1 py-1 align-top">
-                                    <table class="w-full border-collapse text-[8pt] leading-tight">
-                                        <tr><td class="w-12 align-top whitespace-nowrap">No. Rek</td><td class="w-2 align-top">:</td><td class="align-top break-all" x-text="pm.noRek || '-'"></td></tr>
+                                    <table class="w-full border-collapse text-[7.5pt] leading-tight">
+                                        <tr><td class="w-11 align-top whitespace-nowrap">No. Rek</td><td class="w-2 align-top">:</td><td class="align-top break-all" x-text="pm.noRek || '-'"></td></tr>
                                         <tr><td class="align-top whitespace-nowrap">Bank</td><td class="align-top">:</td><td class="align-top break-words" x-text="pm.bank || '-'"></td></tr>
                                         <tr><td class="align-top whitespace-nowrap">a.n.</td><td class="align-top">:</td><td class="align-top break-words" x-text="pm.nama || '-'"></td></tr>
                                         <tr><td class="align-top whitespace-nowrap">NPWP</td><td class="align-top">:</td><td class="align-top break-all" x-text="pm.npwp || '-'"></td></tr>

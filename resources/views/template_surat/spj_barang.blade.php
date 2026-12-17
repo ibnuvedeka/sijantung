@@ -63,6 +63,19 @@
             box-sizing: border-box;
         }
 
+        .lampiran-table {
+            width: 100%;
+            max-width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+        .lampiran-table th,
+        .lampiran-table td {
+            overflow-wrap: break-word;
+            word-wrap: break-word;
+            box-sizing: border-box;
+        }
+
         @media print {
             ::-webkit-scrollbar { display: none !important; }
             * { scrollbar-width: none !important; }
@@ -160,11 +173,11 @@
                 page-break-before: always !important;
                 box-shadow: none !important;
                 margin: 0 !important;
-                width: 297mm !important;
+                width: 100% !important;
                 max-width: 100% !important;
                 min-height: auto !important;
                 height: auto !important;
-                padding: 6mm 8mm 6mm 8mm !important;
+                padding: 6mm 7mm 6mm 7mm !important;
                 box-sizing: border-box !important;
             }
 
@@ -1749,29 +1762,29 @@
                     Pada hari ini tanggal <span class="font-semibold" x-text="formatTanggal(tglBast)"></span>, Penyedia Barang <span class="font-semibold" x-text="namaPenyedia"></span> telah menyerahkan hasil pekerjaan pengadaan barang dalam keadaan baik dan lengkap sesuai Surat Pesanan/Kontrak kepada Pejabat Pelaksana Teknis Kegiatan Bappelitbang Kabupaten Tapin dengan rincian sebagai berikut:
                 </p>
 
-                <table class="w-full border-collapse border border-black mb-3 text-[9pt]">
+                <table class="lampiran-table border border-black mb-3 text-[9pt]">
                     <thead>
                         <tr class="bg-gray-100/70 text-center">
-                            <th class="border border-black p-1.5 w-8">No</th>
-                            <th class="border border-black p-1.5">Uraian Barang &amp; Spesifikasi</th>
-                            <th class="border border-black p-1.5 w-16">Vol</th>
-                            <th class="border border-black p-1.5 w-20">Satuan</th>
-                            <th class="border border-black p-1.5 w-28">Harga Satuan (Rp)</th>
-                            <th class="border border-black p-1.5 w-28">Jumlah (Rp)</th>
+                            <th class="border border-black p-1.5" style="width: 5%;">No</th>
+                            <th class="border border-black p-1.5" style="width: 45%;">Uraian Barang &amp; Spesifikasi</th>
+                            <th class="border border-black p-1.5" style="width: 8%;">Vol</th>
+                            <th class="border border-black p-1.5" style="width: 10%;">Satuan</th>
+                            <th class="border border-black p-1.5" style="width: 16%;">Harga Satuan (Rp)</th>
+                            <th class="border border-black p-1.5" style="width: 16%;">Jumlah (Rp)</th>
                         </tr>
                     </thead>
                     <tbody>
                         <template x-for="(item, idx) in items" :key="idx">
                             <tr>
                                 <td class="border border-black p-1 text-center align-top" x-text="idx + 1"></td>
-                                <td class="border border-black p-1 text-left align-top">
+                                <td class="border border-black p-1 text-left align-top break-words">
                                     <div class="font-semibold" x-text="item.uraian || '-'"></div>
                                     <div class="text-[8pt]" x-show="item.spesifikasi" x-text="item.spesifikasi"></div>
                                 </td>
                                 <td class="border border-black p-1 text-center align-top" x-text="Number(item.volume) || 0"></td>
-                                <td class="border border-black p-1 text-center align-top" x-text="item.satuan || 'Buah'"></td>
-                                <td class="border border-black p-1 text-right align-top" x-text="'Rp. ' + formatRupiah(item.harga)"></td>
-                                <td class="border border-black p-1 text-right align-top font-medium" x-text="'Rp. ' + formatRupiah((Number(item.volume) || 0) * (Number(item.harga) || 0))"></td>
+                                <td class="border border-black p-1 text-center align-top break-words" x-text="item.satuan || 'Buah'"></td>
+                                <td class="border border-black p-1 text-right align-top whitespace-nowrap" x-text="'Rp. ' + formatRupiah(item.harga)"></td>
+                                <td class="border border-black p-1 text-right align-top font-medium whitespace-nowrap" x-text="'Rp. ' + formatRupiah((Number(item.volume) || 0) * (Number(item.harga) || 0))"></td>
                             </tr>
                         </template>
                     </tbody>
