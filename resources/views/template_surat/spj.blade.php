@@ -29,6 +29,10 @@
                 page-break-before: always;
                 break-before: page;
             }
+            .preview-zoom-wrap {
+                zoom: 1 !important;
+                transform: none !important;
+            }
         }
 
         .a4-container {
@@ -175,6 +179,25 @@
 
                 spjImages: [],
                 imageGridCols: 2,
+                judulLampiranFoto: 'DOKUMENTASI KEGIATAN',
+                photoLayout: '2_col_4',
+                photoFitMode: 'cover',
+                isDraggingPhoto: false,
+                previewZoom: (() => {
+                    try {
+                        const saved = parseFloat(localStorage.getItem('sijantung_spj_zoom'));
+                        if (!isNaN(saved) && saved >= 0.5 && saved <= 1.25) return saved;
+                    } catch (e) {}
+                    return 0.85;
+                })(),
+                setPreviewZoom(val) {
+                    const clamped = Math.min(1.25, Math.max(0.5, Math.round(Number(val) * 100) / 100));
+                    this.previewZoom = clamped;
+                    try { localStorage.setItem('sijantung_spj_zoom', String(clamped)); } catch (e) {}
+                },
+                stepPreviewZoom(delta) {
+                    this.setPreviewZoom((Number(this.previewZoom) || 1) + delta);
+                },
 
                 signers: {
                     pptkPreset: 'preset',
@@ -444,6 +467,9 @@
                         tarifPpn: Number(this.tarifPpn) || 0,
                         tarifPph22: Number(this.tarifPph22) || 0,
                         imageGridCols: Number(this.imageGridCols) || 2,
+                        judulLampiranFoto: this.judulLampiranFoto || 'DOKUMENTASI KEGIATAN',
+                        photoLayout: this.photoLayout || '2_col_4',
+                        photoFitMode: this.photoFitMode || 'cover',
                         signers: { ...this.signers },
                     };
                 },
@@ -455,6 +481,7 @@
                         'rekBelanja', 'kodeRekening', 'namaPenyedia', 'namaPemilik', 'namaBank',
                         'nomorRek', 'noNota', 'tglKuitansi', 'keperluan', 'taxMode',
                         'tarifPb1', 'tarifPph23', 'tarifPpn', 'tarifPph22', 'imageGridCols',
+                        'judulLampiranFoto', 'photoLayout', 'photoFitMode',
                     ];
                     fields.forEach(k => {
                         if (p[k] !== undefined && p[k] !== null) {
@@ -701,26 +728,60 @@
                     this.items.splice(index, 1);
                 },
 
-                handleImageUpload(event) {
-                    const files = event.target?.files;
+                processImageFiles(files) {
                     if (!files || !files.length) return;
                     Array.from(files).forEach(file => {
-                        if (!file.type.startsWith('image/')) return;
+                        if (!file.type || !file.type.startsWith('image/')) return;
                         const reader = new FileReader();
                         reader.onload = (e) => {
                             this.spjImages.push({
                                 id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                                 url: e.target.result,
-                                caption: file.name.replace(/\.[^/.]+$/, '') || 'Dokumentasi SPJ',
+                                caption: file.name.replace(/\.[^/.]+$/, '') || 'Dokumentasi Kegiatan',
                             });
                         };
                         reader.readAsDataURL(file);
                     });
-                    event.target.value = '';
+                },
+
+                handleImageUpload(event) {
+                    this.processImageFiles(event.target?.files);
+                    if (event.target) event.target.value = '';
+                },
+
+                handleImageDrop(event) {
+                    this.isDraggingPhoto = false;
+                    this.processImageFiles(event.dataTransfer?.files);
+                },
+
+                moveImage(index, delta) {
+                    const target = index + delta;
+                    if (target < 0 || target >= this.spjImages.length) return;
+                    const list = [...this.spjImages];
+                    const [moved] = list.splice(index, 1);
+                    list.splice(target, 0, moved);
+                    this.spjImages = list;
                 },
 
                 removeImage(id) {
                     this.spjImages = this.spjImages.filter(img => img.id !== id);
+                },
+
+                clearAllImages() {
+                    if (this.spjImages.length === 0) return;
+                    if (!confirm('Hapus semua foto dokumentasi yang sudah diunggah?')) return;
+                    this.spjImages = [];
+                },
+
+                get photoPages() {
+                    const imgs = this.spjImages || [];
+                    if (imgs.length === 0) return [];
+                    const perPage = this.photoLayout === '1_col_2' ? 2 : (this.photoLayout === '2_col_6' ? 6 : 4);
+                    const pages = [];
+                    for (let i = 0; i < imgs.length; i += perPage) {
+                        pages.push(imgs.slice(i, i + perPage));
+                    }
+                    return pages;
                 },
 
                 applyTaxPreset(preset) {
@@ -1292,38 +1353,78 @@
 
             <!-- 7. Foto Lampiran SPJ -->
             <div class="space-y-3">
-                <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Foto Lampiran SPJ (Nota / Dokumentasi)</h4>
-                <input type="file" x-ref="imgUpload" accept="image/*" multiple class="hidden" @change="handleImageUpload($event)">
-                <button type="button" @click="$refs.imgUpload.click()"
-                        class="w-full py-2 px-3 rounded-lg text-sm font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[#001F5B] dark:text-[#FFC000] border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 transition-colors">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                    <span>+ Tambah Gambar Lampiran</span>
-                </button>
-                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                    <span>Grid Lampiran:</span>
-                    <div class="flex items-center gap-1.5">
-                        <button type="button" @click="imageGridCols = 1"
-                                class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
-                                :class="imageGridCols === 1 ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'">
-                            1 Kolom
-                        </button>
-                        <button type="button" @click="imageGridCols = 2"
-                                class="px-2.5 py-1 rounded-md text-xs font-semibold transition-colors"
-                                :class="imageGridCols === 2 ? 'bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'">
-                            2 Kolom
-                        </button>
+                <div class="flex items-center justify-between gap-2">
+                    <h4 class="font-bold text-xs text-[#001F5B] dark:text-[#FFC000] uppercase tracking-wider">Foto Dokumentasi Kegiatan (Halaman Cetak Lampiran)</h4>
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                          x-text="spjImages.length + ' Foto'"></span>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Judul Lembar Foto</label>
+                        <input type="text" x-model="judulLampiranFoto" placeholder="DOKUMENTASI KEGIATAN"
+                               class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 py-1.5 px-2.5">
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tata Letak Cetak</label>
+                            <select x-model="photoLayout"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 py-1.5 pl-3.5 pr-10">
+                                <option value="2_col_4">2 Kolom (4 Foto / Halaman)</option>
+                                <option value="2_col_6">2 Kolom (6 Foto / Halaman)</option>
+                                <option value="1_col_2">1 Kolom Besar (2 Foto / Halaman)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Mode Bingkai Foto</label>
+                            <select x-model="photoFitMode"
+                                    class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 py-1.5 pl-3.5 pr-10">
+                                <option value="cover">Penuh Rapi (Crop)</option>
+                                <option value="contain">Utuh Tanpa Terpotong</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
+
+                <input type="file" x-ref="imgUpload" accept="image/*" multiple class="hidden" @change="handleImageUpload($event)">
+                <div @click="$refs.imgUpload.click()"
+                     @dragover.prevent="isDraggingPhoto = true"
+                     @dragleave.prevent="isDraggingPhoto = false"
+                     @drop.prevent="handleImageDrop($event)"
+                     :class="isDraggingPhoto ? 'border-[#001F5B] dark:border-[#FFC000] bg-blue-50/80 dark:bg-slate-800' : 'border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800/80'"
+                     class="w-full py-3 px-3 rounded-xl border-2 border-dashed cursor-pointer text-center transition-colors">
+                    <div class="flex flex-col items-center justify-center gap-1 text-[#001F5B] dark:text-[#FFC000]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span class="text-xs font-semibold">+ Pilih atau Tarik Foto Kegiatan ke Sini</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung banyak foto sekaligus (otomatis dibagi per halaman A4)</span>
+                    </div>
+                </div>
+
                 <div class="space-y-2">
+                    <div class="flex items-center justify-between" x-show="spjImages.length > 0">
+                        <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400"
+                              x-text="photoPages.length + ' halaman lampiran foto siap cetak'"></span>
+                        <button type="button" @click="clearAllImages()"
+                                class="text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline">
+                            Hapus Semua Foto
+                        </button>
+                    </div>
                     <template x-if="spjImages.length === 0">
-                        <p class="text-xs text-slate-400 dark:text-slate-500 italic">Belum ada foto nota atau dokumentasi diunggah.</p>
+                        <p class="text-xs text-slate-400 dark:text-slate-500 italic">Belum ada foto kegiatan diunggah. Jika kosong, cetak PDF hanya 1 lembar Kuitansi.</p>
                     </template>
-                    <template x-for="img in spjImages" :key="img.id">
+                    <template x-for="(img, idx) in spjImages" :key="img.id">
                         <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                             <img :src="img.url" class="w-10 h-10 object-cover rounded shrink-0 border border-slate-300 dark:border-slate-700" alt="Preview">
                             <input type="text" x-model="img.caption" placeholder="Keterangan foto"
                                    class="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-100 py-1 px-2">
-                            <button type="button" @click="removeImage(img.id)" class="text-rose-500 hover:text-rose-700 p-1 shrink-0">
+                            <div class="flex flex-col gap-0.5 shrink-0">
+                                <button type="button" @click="moveImage(idx, -1)" :disabled="idx === 0" title="Geser ke atas"
+                                        class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed">&#9650;</button>
+                                <button type="button" @click="moveImage(idx, 1)" :disabled="idx === spjImages.length - 1" title="Geser ke bawah"
+                                        class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700 disabled:opacity-35 disabled:cursor-not-allowed">&#9660;</button>
+                            </div>
+                            <button type="button" @click="removeImage(img.id)" title="Hapus foto" class="text-rose-500 hover:text-rose-700 p-1 shrink-0">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                             </button>
                         </div>
@@ -1333,20 +1434,56 @@
         </div>
 
         <!-- PANEL KANAN: PRATINJAU A4 SIAP CETAK -->
-        <div class="w-full lg:flex-1 overflow-x-auto flex flex-col items-center gap-8 pb-10 print:block print:gap-0 print:pb-0" id="print-area">
+        <div class="w-full lg:flex-1 min-w-0 flex flex-col items-center gap-4 pb-10 print:block print:gap-0 print:pb-0">
+            <!-- Mini Zoom Toolbar (no-print) -->
+            <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
+                <div class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <span>Pratinjau Kertas A4</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] font-bold" x-text="Math.round(previewZoom * 100) + '%'"></span>
+                </div>
+                <div class="inline-flex items-center gap-1">
+                    <span class="text-xs text-slate-500 dark:text-slate-400 mr-1">Zoom:</span>
+                    <button type="button" @click="stepPreviewZoom(-0.1)" title="Perkecil Pratinjau"
+                            class="px-2 py-1 rounded-md text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">&minus;</button>
+                    <button type="button" @click="setPreviewZoom(0.6)"
+                            :class="Math.abs(previewZoom - 0.6) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">60%</button>
+                    <button type="button" @click="setPreviewZoom(0.75)"
+                            :class="Math.abs(previewZoom - 0.75) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">75%</button>
+                    <button type="button" @click="setPreviewZoom(0.9)"
+                            :class="Math.abs(previewZoom - 0.9) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">90%</button>
+                    <button type="button" @click="setPreviewZoom(1)"
+                            :class="Math.abs(previewZoom - 1) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">100%</button>
+                    <button type="button" @click="stepPreviewZoom(0.1)" title="Perbesar Pratinjau"
+                            class="px-2 py-1 rounded-md text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">+</button>
+                </div>
+            </div>
+
+            <div class="w-full overflow-x-auto flex flex-col items-center gap-8 print:block print:gap-0 print:pb-0" id="print-area">
+                <div class="preview-zoom-wrap flex flex-col items-center gap-8 print:block print:gap-0" :style="'zoom: ' + previewZoom">
 
             <!-- HALAMAN 1: KUITANSI UTAMA -->
             <div class="a4-container relative text-[11pt]">
-                <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
-                    <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-16 h-auto">
-                    <div class="text-center flex-1">
-                        <h1 class="text-lg font-bold tracking-wide">PEMERINTAH KABUPATEN TAPIN</h1>
-                        <h2 class="text-xl font-bold uppercase leading-tight">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
-                        <p class="text-[9.5pt]">Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114</p>
+                <div class="flex items-center gap-2.5 border-b-[2px] border-black pb-2 mb-3">
+                    <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-14 h-auto shrink-0">
+                    <div class="text-center flex-1 min-w-0 leading-none">
+                        <h1 class="font-bold uppercase text-[#212529]"
+                            style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; letter-spacing: 2px; line-height: 1.2;">
+                            PEMERINTAH KABUPATEN TAPIN
+                        </h1>
+                        <h2 class="font-bold uppercase text-[#212529] whitespace-nowrap"
+                            style="font-family: 'Times New Roman', Times, serif; font-size: 11.8pt; display: inline-block; transform: scaleY(1.55); transform-origin: center; margin: 5px 0 6px 0; letter-spacing: -0.2px; line-height: 1;">
+                            BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN
+                        </h2>
+                        <p class="font-bold text-[#212529]"
+                           style="font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.25;">
+                            Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114
+                        </p>
                     </div>
-                    <div class="w-16"></div>
                 </div>
-                <div class="border-b-[1.5px] border-black mb-4"></div>
 
                 <table class="w-full text-[10pt] mb-4 leading-tight">
                     <tr>
@@ -1442,10 +1579,12 @@
                 </table>
 
                 <div class="flex justify-between items-end mb-6">
-                    <div class="border-[2px] border-black bg-gray-100/70 p-2.5 flex items-center min-w-[240px]">
-                        <span class="italic font-bold text-base mr-3">Terbilang</span>
-                        <span class="font-bold text-base italic">: Rp.</span>
-                        <span class="font-bold text-base ml-4" x-text="formatRupiah(totalBruto)"></span>
+                    <div class="flex items-center min-w-[250px] px-3 py-2.5"
+                         style="background-color: #C5C6C6; border: 1px solid #000000; -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #212529;">
+                        <span class="italic mr-2" style="font-size: 13pt;">Terbilang</span>
+                        <span class="italic font-bold mr-2" style="font-size: 13pt;">:</span>
+                        <span class="italic font-bold mr-1.5" style="font-size: 13pt;">Rp.</span>
+                        <span class="italic font-bold" style="font-size: 13pt;" x-text="formatRupiah(totalBruto)"></span>
                     </div>
 
                     <div class="border border-black p-2.5 w-60 text-xs text-center">
@@ -1508,132 +1647,48 @@
                 </div>
             </div>
 
-            <!-- HALAMAN 2: SATU LAMPIRAN (RINCIAN BELANJA + DOKUMENTASI/NOTA) -->
-            <div class="a4-container relative mt-10 print:mt-0 page-break text-[10pt]">
-                <div class="text-center font-bold underline underline-offset-2 mb-4 mt-2 text-sm uppercase tracking-wide">
-                    RINCIAN BELANJA MAKANAN DAN MINUMAN
-                </div>
-
-                <table class="w-full mb-3 text-[9.5pt] leading-tight">
-                    <tr>
-                        <td class="w-24 align-top">Kegiatan</td>
-                        <td class="w-2 align-top">:</td>
-                        <td x-text="selectedKegiatan || '-'"></td>
-                        <td class="w-24 align-top">No. Nota</td>
-                        <td class="w-2 align-top">:</td>
-                        <td class="w-40 align-top font-medium" x-text="noNota || '-'"></td>
-                    </tr>
-                    <tr>
-                        <td class="align-top">Sub Kegiatan</td>
-                        <td class="align-top">:</td>
-                        <td x-text="selectedSubKegiatan || '-'"></td>
-                        <td class="align-top">Tanggal</td>
-                        <td class="align-top">:</td>
-                        <td class="align-top" x-text="formatTanggal(tglKuitansi)"></td>
-                    </tr>
-                    <tr>
-                        <td class="align-top">Kode Rekening</td>
-                        <td class="align-top">:</td>
-                        <td colspan="4" x-text="kodeRekening + ' - ' + rekBelanja"></td>
-                    </tr>
-                </table>
-
-                <table class="w-full border-collapse border border-black mb-3 text-center text-[9.5pt]">
-                    <thead>
-                        <tr class="bg-gray-100/70">
-                            <th class="border border-black p-1.5 w-8">No</th>
-                            <th class="border border-black p-1.5">Uraian Rincian Belanja</th>
-                            <th class="border border-black p-1.5 w-16">Volume</th>
-                            <th class="border border-black p-1.5 w-16">Satuan</th>
-                            <th class="border border-black p-1.5 w-28">Harga Satuan (Rp.)</th>
-                            <th class="border border-black p-1.5 w-28">Jumlah (Rp.)</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <template x-for="(item, idx) in items" :key="idx">
-                            <tr>
-                                <td class="border border-black p-1 text-center" x-text="idx + 1"></td>
-                                <td class="border border-black p-1 text-left" x-text="item.uraian || '-'"></td>
-                                <td class="border border-black p-1 text-center" x-text="Number(item.volume) || 0"></td>
-                                <td class="border border-black p-1 text-center" x-text="item.satuan || 'Kotak'"></td>
-                                <td class="border border-black p-1 text-right" x-text="'Rp. ' + formatRupiah(item.harga)"></td>
-                                <td class="border border-black p-1 text-right font-medium" x-text="'Rp. ' + formatRupiah((Number(item.volume) || 0) * (Number(item.harga) || 0))"></td>
-                            </tr>
-                        </template>
-                    </tbody>
-                    <tfoot>
-                        <tr x-show="totalPajakDipungut > 0 || taxMode === 'exclude'">
-                            <td colspan="5" class="border border-black p-1.5 text-left">Dasar Pengenaan Pajak (DPP)</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiDpp)"></td>
-                        </tr>
-                        <tr x-show="nilaiPb1 > 0">
-                            <td colspan="5" class="border border-black p-1.5 text-left">Pajak Daerah Restoran / PB1 (<span x-text="tarifPb1"></span>%)</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPb1)"></td>
-                        </tr>
-                        <tr x-show="nilaiPpn > 0">
-                            <td colspan="5" class="border border-black p-1.5 text-left">PPN (<span x-text="tarifPpn"></span>%)</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPpn)"></td>
-                        </tr>
-                        <tr x-show="nilaiPph23 > 0">
-                            <td colspan="5" class="border border-black p-1.5 text-left">Potongan PPh Pasal 23 (<span x-text="tarifPph23"></span>%)</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPph23)"></td>
-                        </tr>
-                        <tr x-show="nilaiPph22 > 0">
-                            <td colspan="5" class="border border-black p-1.5 text-left">Potongan PPh Pasal 22 (<span x-text="tarifPph22"></span>%)</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(nilaiPph22)"></td>
-                        </tr>
-                        <tr class="font-bold bg-gray-50/50">
-                            <td colspan="5" class="border border-black p-1.5 text-left">Total Biaya Belanja Makanan dan Minuman (Bruto)</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(totalBruto)"></td>
-                        </tr>
-                        <tr x-show="totalPajakDipungut > 0" class="font-bold">
-                            <td colspan="5" class="border border-black p-1.5 text-left">Jumlah Bersih Diterima Penyedia</td>
-                            <td class="border border-black p-1.5 text-right" x-text="'Rp. ' + formatRupiah(totalBersih)"></td>
-                        </tr>
-                        <tr>
-                            <td colspan="6" class="border border-black p-1.5 text-left italic">Terbilang : <span class="font-semibold" x-text="totalBrutoTerbilang"></span></td>
-                        </tr>
-                    </tfoot>
-                </table>
-
-                <div class="flex justify-between items-start mb-3 text-[9.5pt]">
-                    <div class="w-64 text-center">
-                        <p>Mengetahui</p>
-                        <p class="mb-14">Pejabat Pelaksana Teknis Kegiatan,</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2" x-text="signers.pptkNama || '-'"></p>
-                        <p x-text="formatNip(signers.pptkNip)"></p>
-                    </div>
-                    <div class="w-64 text-center">
-                        <p>Rantau, <span x-text="formatTanggal(tglKuitansi)"></span></p>
-                        <p class="mb-14">Yang Menerima :</p>
-                        <p class="font-bold underline decoration-1 underline-offset-2" x-text="namaPemilik || '-'"></p>
-                        <p class="font-medium" x-text="namaPenyedia || '-'"></p>
-                    </div>
-                </div>
-
-                <div class="border-t border-black/40 pt-2 mt-2">
-                    <div class="text-center font-bold text-[9.5pt] mb-2 uppercase tracking-wide">
-                        LAMPIRAN DOKUMENTASI / NOTA PENDUKUNG
-                    </div>
-                    <template x-if="spjImages.length === 0">
-                        <div class="border border-dashed border-gray-400 p-2 text-center text-[9pt] text-gray-500 italic">
-                            (Foto nota belanja atau dokumentasi kegiatan dapat ditambahkan melalui menu Tambah Gambar di panel samping)
-                        </div>
-                    </template>
-                    <template x-if="spjImages.length > 0">
-                        <div :class="imageGridCols === 1 ? 'grid grid-cols-1 max-w-xs mx-auto gap-2.5 mt-2' : 'grid grid-cols-2 gap-2.5 mt-2'">
-                            <template x-for="img in spjImages" :key="img.id">
-                                <div class="border border-black p-1 text-center bg-white flex flex-col items-center justify-between">
-                                    <div class="w-full flex items-center justify-center overflow-hidden mb-1" :style="'max-height:' + (imageGridCols === 1 ? '160px' : '130px')">
-                                        <img :src="img.url" class="max-h-32 max-w-full object-contain" alt="Dokumentasi">
-                                    </div>
-                                    <p class="text-[8.5pt] font-semibold text-black leading-tight border-t border-black/30 pt-0.5 w-full text-center truncate" x-text="img.caption || 'Dokumentasi'"></p>
-                                </div>
+            <!-- HALAMAN LAMPIRAN: DOKUMENTASI FOTO KEGIATAN DINAMIS -->
+            <template x-for="(pagePhotos, pIdx) in photoPages" :key="'photo-page-' + pIdx">
+                <div class="a4-container relative mt-10 print:mt-0 page-break text-[10pt] flex flex-col">
+                    <div class="text-center border-b-2 border-black pb-2 mb-3">
+                        <h3 class="text-sm font-bold uppercase tracking-wider" x-text="judulLampiranFoto || 'DOKUMENTASI KEGIATAN'"></h3>
+                        <p class="text-[9.5pt] mt-0.5 font-medium" x-text="keperluan || selectedSubKegiatan || '-'"></p>
+                        <p class="text-[8.5pt] text-gray-700 mt-0.5">
+                            Tanggal: <span x-text="formatTanggal(tglKuitansi)"></span>
+                            <template x-if="photoPages.length > 1">
+                                <span> &bull; Halaman Foto <span x-text="pIdx + 1"></span> dari <span x-text="photoPages.length"></span></span>
                             </template>
-                        </div>
-                    </template>
+                        </p>
+                    </div>
+
+                    <div class="flex-1 grid gap-4 content-start"
+                         :class="photoLayout === '1_col_2' ? 'grid-cols-1' : 'grid-cols-2'">
+                        <template x-for="(img, iIdx) in pagePhotos" :key="img.id">
+                            <div class="border border-black bg-white flex flex-col overflow-hidden" style="break-inside: avoid;">
+                                <div class="w-full bg-white flex items-center justify-center overflow-hidden p-1.5"
+                                     :style="photoLayout === '1_col_2' ? 'height: 102mm;' : (photoLayout === '2_col_6' ? 'height: 68mm;' : 'height: 98mm;')">
+                                    <img :src="img.url"
+                                         :class="photoFitMode === 'contain' ? 'w-full h-full object-contain' : 'w-full h-full object-cover'"
+                                         alt="Dokumentasi Kegiatan">
+                                </div>
+                                <div class="border-t border-black px-2 py-1.5 text-center bg-gray-50"
+                                     style="-webkit-print-color-adjust: exact; print-color-adjust: exact;">
+                                    <p class="text-[9pt] font-semibold text-black leading-snug"
+                                       x-text="img.caption || ('Dokumentasi ' + (pIdx * (photoLayout === '1_col_2' ? 2 : (photoLayout === '2_col_6' ? 6 : 4)) + iIdx + 1))"></p>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </template>
                 </div>
             </div>
+
+            <template x-if="spjImages.length === 0">
+                <div class="no-print w-full max-w-[210mm] rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900/60 px-4 py-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Unggah foto kegiatan melalui panel kiri jika ingin melampirkan halaman Dokumentasi Foto siap cetak.
+                </div>
+            </template>
         </div>
     </div>
 </x-app-layout>

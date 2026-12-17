@@ -29,6 +29,10 @@
                 page-break-before: always;
                 break-before: page;
             }
+            .preview-zoom-wrap {
+                zoom: 1 !important;
+                transform: none !important;
+            }
         }
 
         .a4-container {
@@ -138,6 +142,21 @@
                 presets,
                 rekananSpjs: rawRekananSpjs,
                 pejabatSpjs: rawPejabatSpjs,
+                previewZoom: (() => {
+                    try {
+                        const saved = parseFloat(localStorage.getItem('sijantung_spj_zoom'));
+                        if (!isNaN(saved) && saved >= 0.5 && saved <= 1.25) return saved;
+                    } catch (e) {}
+                    return 0.85;
+                })(),
+                setPreviewZoom(val) {
+                    const clamped = Math.min(1.25, Math.max(0.5, Math.round(Number(val) * 100) / 100));
+                    this.previewZoom = clamped;
+                    try { localStorage.setItem('sijantung_spj_zoom', String(clamped)); } catch (e) {}
+                },
+                stepPreviewZoom(delta) {
+                    this.setPreviewZoom((Number(this.previewZoom) || 1) + delta);
+                },
                 selectedMasterRekananId: '',
                 masterRekananInfo: '',
                 savingMasterRekanan: false,
@@ -1310,20 +1329,56 @@
         </div>
 
         <!-- PANEL KANAN: PRATINJAU A4 SIAP CETAK -->
-        <div class="w-full lg:flex-1 overflow-x-auto flex flex-col items-center gap-8 pb-10 print:block print:gap-0 print:pb-0" id="print-area">
+        <div class="w-full lg:flex-1 min-w-0 flex flex-col items-center gap-4 pb-10 print:block print:gap-0 print:pb-0">
+            <!-- Mini Zoom Toolbar (no-print) -->
+            <div class="no-print w-full max-w-[210mm] flex flex-wrap items-center justify-between gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 shadow-xs">
+                <div class="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <span>Pratinjau Kertas A4</span>
+                    <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#001F5B] dark:text-[#FFC000] font-bold" x-text="Math.round(previewZoom * 100) + '%'"></span>
+                </div>
+                <div class="inline-flex items-center gap-1">
+                    <span class="text-xs text-slate-500 dark:text-slate-400 mr-1">Zoom:</span>
+                    <button type="button" @click="stepPreviewZoom(-0.1)" title="Perkecil Pratinjau"
+                            class="px-2 py-1 rounded-md text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">&minus;</button>
+                    <button type="button" @click="setPreviewZoom(0.6)"
+                            :class="Math.abs(previewZoom - 0.6) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">60%</button>
+                    <button type="button" @click="setPreviewZoom(0.75)"
+                            :class="Math.abs(previewZoom - 0.75) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">75%</button>
+                    <button type="button" @click="setPreviewZoom(0.9)"
+                            :class="Math.abs(previewZoom - 0.9) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">90%</button>
+                    <button type="button" @click="setPreviewZoom(1)"
+                            :class="Math.abs(previewZoom - 1) < 0.01 ? 'border-transparent bg-[#001F5B] text-white dark:bg-[#FFC000] dark:text-[#001F5B]' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000]'"
+                            class="px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors">100%</button>
+                    <button type="button" @click="stepPreviewZoom(0.1)" title="Perbesar Pratinjau"
+                            class="px-2 py-1 rounded-md text-xs font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-[#001F5B] dark:hover:border-[#FFC000] transition-colors">+</button>
+                </div>
+            </div>
+
+            <div class="w-full overflow-x-auto flex flex-col items-center gap-8 print:block print:gap-0 print:pb-0" id="print-area">
+                <div class="preview-zoom-wrap flex flex-col items-center gap-8 print:block print:gap-0" :style="'zoom: ' + previewZoom">
 
             <!-- HALAMAN 1: KUITANSI UTAMA -->
             <div class="a4-container relative text-[11pt]">
-                <div class="flex items-center justify-between border-b-[3px] border-black pb-2 mb-1">
-                    <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-16 h-auto">
-                    <div class="text-center flex-1">
-                        <h1 class="text-lg font-bold tracking-wide">PEMERINTAH KABUPATEN TAPIN</h1>
-                        <h2 class="text-xl font-bold uppercase leading-tight">BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN</h2>
-                        <p class="text-[9.5pt]">Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114</p>
+                <div class="flex items-center gap-2.5 border-b-[2px] border-black pb-2 mb-3">
+                    <img src="{{ asset('images/logotapin.png') }}" alt="Logo" class="w-14 h-auto shrink-0">
+                    <div class="text-center flex-1 min-w-0 leading-none">
+                        <h1 class="font-bold uppercase text-[#212529]"
+                            style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; letter-spacing: 2px; line-height: 1.2;">
+                            PEMERINTAH KABUPATEN TAPIN
+                        </h1>
+                        <h2 class="font-bold uppercase text-[#212529] whitespace-nowrap"
+                            style="font-family: 'Times New Roman', Times, serif; font-size: 11.8pt; display: inline-block; transform: scaleY(1.55); transform-origin: center; margin: 5px 0 6px 0; letter-spacing: -0.2px; line-height: 1;">
+                            BADAN PERENCANAAN PEMBANGUNAN, PENELITIAN DAN PENGEMBANGAN
+                        </h2>
+                        <p class="font-bold text-[#212529]"
+                           style="font-family: Arial, Helvetica, sans-serif; font-size: 8.5pt; line-height: 1.25;">
+                            Jalan Datu Nuraya RT. 1 Kel. Rangda Malingkung, Kawasan Rantau Baru 71114
+                        </p>
                     </div>
-                    <div class="w-16"></div>
                 </div>
-                <div class="border-b-[1.5px] border-black mb-4"></div>
 
                 <table class="w-full text-[10pt] mb-4 leading-tight">
                     <tr>
@@ -1422,10 +1477,12 @@
                 </table>
 
                 <div class="flex justify-between items-end mb-6">
-                    <div class="border-[2px] border-black bg-gray-100/70 p-2.5 flex items-center min-w-[240px]">
-                        <span class="italic font-bold text-base mr-3">Terbilang</span>
-                        <span class="font-bold text-base italic">: Rp.</span>
-                        <span class="font-bold text-base ml-4" x-text="formatRupiah(totalBiaya)"></span>
+                    <div class="flex items-center min-w-[250px] px-3 py-2.5"
+                         style="background-color: #C5C6C6; border: 1px solid #000000; -webkit-print-color-adjust: exact; print-color-adjust: exact; color: #212529;">
+                        <span class="italic mr-2" style="font-size: 13pt;">Terbilang</span>
+                        <span class="italic font-bold mr-2" style="font-size: 13pt;">:</span>
+                        <span class="italic font-bold mr-1.5" style="font-size: 13pt;">Rp.</span>
+                        <span class="italic font-bold" style="font-size: 13pt;" x-text="formatRupiah(totalBiaya)"></span>
                     </div>
 
                     <div class="border border-black p-2.5 w-60 text-xs text-center">
@@ -1612,6 +1669,8 @@
                             </template>
                         </div>
                     </template>
+                </div>
+            </div>
                 </div>
             </div>
         </div>
