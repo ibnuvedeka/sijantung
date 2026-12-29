@@ -8,11 +8,6 @@
     <title>{{ config('app.name', 'SI-JANTUNG') }}</title>
     <link rel="icon" href="{{ asset('images/favicon.png') }}" type="image/png">
 
-    <!-- Fonts -->
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:300,400,500,600,700,800,900&display=swap" rel="stylesheet" />
-
-    <!-- Scripts -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 
@@ -35,51 +30,72 @@
 
     <style>
         :root {
+            --accent-primary: #001F5B;
             --livewire-progress-bar-color: #FFC000 !important;
+        }
+        .dark {
+            --accent-primary: #FFC000;
         }
         #nprogress .bar { background: #FFC000 !important; }
         #nprogress .peg { box-shadow: 0 0 10px #FFC000, 0 0 5px #FFC000 !important; }
         #nprogress .spinner-icon { border-top-color: #FFC000 !important; border-left-color: #FFC000 !important; }
-        body { font-family: 'Inter', sans-serif; }
-        .glass-card { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.5); }
-        .dark .glass-card { background: rgba(30, 41, 59, 0.7); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
-        
-        @keyframes blob {
-            0% { transform: translate(0px, 0px) scale(1); }
-            33% { transform: translate(30px, -50px) scale(1.1); }
-            66% { transform: translate(-20px, 20px) scale(0.9); }
-            100% { transform: translate(0px, 0px) scale(1); }
-        }
-        .animate-blob { animation: blob 7s infinite; }
-        .animation-delay-2000 { animation-delay: 2s; }
-        .animation-delay-4000 { animation-delay: 4s; }
+        [x-cloak] { display: none !important; }
     </style>
 </head>
-<body class="antialiased bg-slate-50 dark:bg-[#0B1120] text-slate-900 dark:text-white overflow-hidden min-h-screen flex items-center justify-center p-4 selection:bg-yellow-500/30 transition-colors duration-300">
+<body class="font-sans antialiased bg-[#F8FAFC] dark:bg-[#090e1a] text-slate-900 dark:text-slate-100 min-h-screen overflow-x-hidden selection:bg-[#FFC000]/30 flex flex-col justify-center items-center px-4 py-10 relative">
 
-    <!-- Background Animated Blobs -->
-    <div class="fixed inset-0 z-0 pointer-events-none flex items-center justify-center overflow-hidden">
-        <div class="absolute top-0 left-1/4 w-96 h-96 bg-yellow-400/30 dark:bg-yellow-400/20 rounded-full mix-blend-multiply dark:mix-blend-lighten filter blur-[100px] opacity-70 animate-blob"></div>
-        <div class="absolute top-1/4 right-1/4 w-96 h-96 bg-green-500/20 rounded-full mix-blend-multiply dark:mix-blend-lighten filter blur-[100px] opacity-70 animate-blob animation-delay-2000"></div>
-        <div class="absolute -bottom-32 left-1/3 w-96 h-96 bg-yellow-300/30 dark:bg-yellow-300/20 rounded-full mix-blend-multiply dark:mix-blend-lighten filter blur-[100px] opacity-70 animate-blob animation-delay-4000"></div>
-        
-        <!-- Subtle pattern overlay -->
-        <div class="absolute inset-0 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] dark:bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:20px_20px] opacity-40 mix-blend-multiply dark:mix-blend-screen"></div>
-    </div>
+    {{-- Theme Toggle --}}
+    <button type="button" id="guestThemeToggle" aria-label="Ganti tema tampilan" title="Ganti Mode Terang / Gelap"
+            class="fixed top-4 right-4 z-20 inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 text-[#001F5B] dark:text-[#FFC000] hover:bg-slate-100 dark:hover:bg-slate-800 shadow-sm transition-colors focus:outline-none focus:ring-2 focus:ring-[#001F5B] dark:focus:ring-[#FFC000]">
+        <svg id="guestSunIcon" class="hidden w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+        <svg id="guestMoonIcon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+    </button>
 
-    <div class="relative z-10 w-full flex flex-col items-center">
-        <div>
-            <a href="/" wire:navigate>
-                <img src="{{ asset('images/logo-sijantung.png') }}" onerror="this.src='{{ asset('images/logo.png') }}'" alt="Logo SIJANTUNG" class="h-32 w-auto mx-auto object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.8)] dark:drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]">
-            </a>
+    <div class="w-full max-w-md flex flex-col items-center">
+        <a href="/" class="flex items-center gap-3 mb-6 group">
+            <div class="w-12 h-12 rounded-xl bg-white border border-slate-200 dark:border-slate-700 p-1.5 shadow-sm flex items-center justify-center shrink-0">
+                <img src="{{ asset('images/logo.png') }}" alt="Logo SI-JANTUNG" width="40" height="40" class="w-9 h-9 object-contain">
+            </div>
+            <div class="leading-tight">
+                <span class="block text-lg font-extrabold tracking-tight text-[#001F5B] dark:text-[#FFC000]">SI-JANTUNG</span>
+                <span class="block text-xs font-medium text-slate-500 dark:text-slate-400">Bappelitbang Kabupaten Tapin</span>
+            </div>
+        </a>
+
+        <div class="w-full bg-white dark:bg-[#0f172a] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+            <div class="h-1 bg-[#FFC000]"></div>
+            <div class="px-6 py-7 sm:px-8">
+                {{ $slot }}
+            </div>
         </div>
 
-        <div class="w-full sm:max-w-md mt-8 px-8 py-8 glass-card sm:rounded-[2rem] overflow-hidden">
-            {{ $slot }}
-        </div>
+        <p class="mt-6 text-xs text-slate-500 dark:text-slate-400 text-center">
+            &copy; {{ date('Y') }} Bappelitbang Kabupaten Tapin
+        </p>
     </div>
 
     @livewireScripts
+
+    <script>
+        (function() {
+            var btn = document.getElementById('guestThemeToggle');
+            var sun = document.getElementById('guestSunIcon');
+            var moon = document.getElementById('guestMoonIcon');
+            function syncIcon() {
+                var dark = document.documentElement.classList.contains('dark');
+                if (sun) sun.classList.toggle('hidden', !dark);
+                if (moon) moon.classList.toggle('hidden', dark);
+            }
+            syncIcon();
+            if (btn) {
+                btn.addEventListener('click', function() {
+                    var dark = document.documentElement.classList.toggle('dark');
+                    try { localStorage.setItem('theme', dark ? 'dark' : 'light'); } catch(e) {}
+                    syncIcon();
+                });
+            }
+        })();
+    </script>
 
     <script data-navigate-once>
         if (!window.__sijantungThemeListenerAdded) {
